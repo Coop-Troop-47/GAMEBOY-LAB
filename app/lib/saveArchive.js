@@ -58,7 +58,8 @@ function stateRamSize(record) {
   }
 }
 
-function validateEntry(entry, ramSizes) {
+// With `measure`, also decodes the save and reports its cartridge RAM size.
+function validateEntry(entry, measure = false) {
   if (!entry || typeof entry !== "object" || typeof entry.value !== "string") {
     throw new Error("The backup contains a damaged save record.");
   }
@@ -73,30 +74,22 @@ function validateEntry(entry, ramSizes) {
     if (!entry.value) throw new Error("The backup contains an empty cartridge save.");
     // Older saves contain just the Base64 RAM, without a JSON wrapper.
     const { ram, rtc } = entry.value.startsWith("{") ? JSON.parse(entry.value) : { ram: entry.value };
-    if (ramSizes && typeof ram === "string") size = batteryRamSize(ram, rtc);
-    if (typeof ram !== "string" || (ramSizes && !isCartridgeRamSize(size))) {
+    if (measure && typeof ram === "string") size = batteryRamSize(ram, rtc);
+    if (typeof ram !== "string" || (measure && !isCartridgeRamSize(size))) {
       throw new Error("The backup contains invalid cartridge RAM or clock data.");
     }
   } else {
     const parsed = JSON.parse(entry.value);
-    if (ramSizes && parsed?.state) size = stateRamSize(parsed);
+    if (measure && parsed?.state) size = stateRamSize(parsed);
     if (
       !parsed
       || parsed.romKey !== entry.romKey
       || !parsed.state
       || !Number.isFinite(parsed.savedAt)
-      || (ramSizes && size == null)
+      || (measure && size == null)
     ) {
       throw new Error("The backup contains an incompatible save state.");
     }
-  }
-  if (ramSizes) {
-    // Even before a ROM is installed, all slots and its battery save have
-    // to agree on the size of that cartridge's RAM.
-    if (ramSizes.has(entry.romKey) && ramSizes.get(entry.romKey) !== size) {
-      throw new Error("The backup contains invalid cartridge RAM for this game.");
-    }
-    ramSizes.set(entry.romKey, size);
   }
   return {
     type: entry.type,
@@ -106,7 +99,15 @@ function validateEntry(entry, ramSizes) {
     value: entry.value,
     valueLength: entry.value.length,
     storageKey,
+    size,
   };
+}
+
+function portable(entry) {
+  const portableEntry = { ...entry };
+  delete portableEntry.storageKey;
+  delete portableEntry.size;
+  return portableEntry;
 }
 
 export function collectSaveEntries(records, titleByRomKey = new Map()) {
@@ -118,11 +119,7 @@ export function collectSaveEntries(records, titleByRomKey = new Map()) {
   }
   return entries
     .sort((left, right) => left.storageKey.localeCompare(right.storageKey))
-    .map((entry) => {
-      const portableEntry = { ...entry };
-      delete portableEntry.storageKey;
-      return portableEntry;
-    });
+    .map(portable);
 }
 
 function summarizeSaveArchive(archive) {
@@ -134,6 +131,16 @@ function summarizeSaveArchive(archive) {
     games: new Set(archive.entries.map((entry) => entry.romKey)).size,
     records: archive.entries.length,
   };
+}
+
+const NAMED_SAVES = 3;
+
+export function describeSkipped(skipped) {
+  const names = skipped.slice(0, NAMED_SAVES).map(({ type, slot, title }) => (
+    `${title || "Unknown game"} (${type === "state" ? `slot ${slot + 1}` : "cartridge save"})`
+  ));
+  const more = skipped.length - names.length;
+  return names.join(", ") + (more ? ` and ${more} more` : "");
 }
 
 export function createSaveArchive(records, titleByRomKey = new Map()) {
@@ -148,21 +155,44 @@ export function createSaveArchive(records, titleByRomKey = new Map()) {
   return { archive, summary: summarizeSaveArchive(archive) };
 }
 
-function validateRestore(entries, installedSizes) {
+// One unreadable save must not cost the player the rest. It is set aside with
+// its reason. A file that is wrong as a whole is still refused.
+function sortRestore(entries, installedSizes = new Map()) {
   if (!entries.length) throw new Error("The backup contains no saves.");
   if (entries.length > 10000) {
     throw new Error("That backup contains too many save records.");
   }
-  const ramSizes = new Map(installedSizes);
   const seen = new Set();
-  return entries.map((entry) => {
-    const validated = validateEntry(entry, ramSizes);
-    if (seen.has(validated.storageKey)) {
-      throw new Error("That backup contains duplicate save records.");
-    }
-    seen.add(validated.storageKey);
-    return validated;
+  const readable = [];
+  const skipped = [];
+  const skip = ({ type, romKey, slot, title }, storageKey, error) => skipped.push({
+    type, romKey, slot, title: typeof title === "string" ? title : "", storageKey, error,
   });
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") throw new Error("The backup contains a damaged save record.");
+    const storageKey = storageKeyForEntry(entry);
+    if (seen.has(storageKey)) throw new Error("That backup contains duplicate save records.");
+    seen.add(storageKey);
+    try {
+      readable.push(validateEntry(entry, true));
+    } catch (error) {
+      skip(entry, storageKey, error);
+    }
+  }
+  // Without the game, nothing says which save is wrong when its sizes differ,
+  // so all of that game's saves are set aside.
+  const ramSizes = new Map(installedSizes);
+  for (const { romKey, size } of readable) {
+    if (installedSizes.has(romKey)) continue;
+    ramSizes.set(romKey, !ramSizes.has(romKey) || ramSizes.get(romKey) === size ? size : null);
+  }
+  const incoming = readable.filter((entry) => {
+    if (ramSizes.get(entry.romKey) === entry.size) return true;
+    skip(entry, entry.storageKey, new Error("The backup contains invalid cartridge RAM for this game."));
+    return false;
+  });
+  if (!incoming.length) throw skipped[0].error;
+  return { incoming, skipped };
 }
 
 export function parseSaveArchive(text, ramSizes) {
@@ -182,26 +212,28 @@ export function parseSaveArchive(text, ramSizes) {
   ) {
     throw new Error("That backup format or version is not supported.");
   }
-  const entries = validateRestore(input.entries, ramSizes).map((validated) => {
-    const portableEntry = { ...validated };
-    delete portableEntry.storageKey;
-    return portableEntry;
-  });
+  const { incoming, skipped } = sortRestore(input.entries, ramSizes);
   const archive = {
     format: SAVE_ARCHIVE_FORMAT,
     version: SAVE_ARCHIVE_VERSION,
     app: typeof input.app === "string" ? input.app : "GAMEBOY LAB",
     createdAt: typeof input.createdAt === "string" ? input.createdAt : "",
-    entries,
+    entries: incoming.map(portable),
   };
   return {
     archive,
+    skipped,
     summary: summarizeSaveArchive(archive),
   };
 }
 
-export async function replaceSaveArchive(store, archive, ramSizes) {
-  const incoming = validateRestore(archive.entries, ramSizes);
-  await store.replaceAll(incoming.map((entry) => [entry.storageKey, entry.value]));
+// `skipped` comes from parseSaveArchive. Where the backup had an unreadable
+// save, the one already in this browser stays.
+export async function replaceSaveArchive(store, archive, ramSizes, skipped = []) {
+  const { incoming, skipped: damaged } = sortRestore(archive.entries, ramSizes);
+  if (damaged.length) throw damaged[0].error;
+  const keep = new Set(skipped.map(({ storageKey }) => storageKey));
+  const kept = keep.size ? (await store.records()).filter(([key]) => keep.has(key)) : [];
+  await store.replaceAll([...incoming.map((entry) => [entry.storageKey, entry.value]), ...kept]);
   return summarizeSaveArchive({ entries: incoming });
 }

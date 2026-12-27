@@ -3,7 +3,7 @@ import { powerOnCartridge } from "./lib/bootSequence";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { downloadBytes, safeFileStem } from "./lib/download";
 import { modelLabel } from "./lib/format";
-import { createSaveArchive, parseSaveArchive, replaceSaveArchive } from "./lib/saveArchive";
+import { createSaveArchive, describeSkipped, parseSaveArchive, replaceSaveArchive } from "./lib/saveArchive";
 import { decodeSaveFile, encodeSaveFile } from "./lib/saveFile";
 import { libraryRamSizes } from "./lib/saveSlots";
 import { saveStore } from "./lib/saveStore";
@@ -281,7 +281,7 @@ export function useSaveCenter({
     restoringRef.current = true;
     setBackupStatus("RESTORING");
     try {
-      const summary = await replaceSaveArchive(saveStore, pendingRestore.archive, libraryRamSizes(libraryRoms));
+      const summary = await replaceSaveArchive(saveStore, pendingRestore.archive, libraryRamSizes(libraryRoms), pendingRestore.skipped);
       refreshSaveSlots();
       setSaveDataRevision((value) => value + 1);
       let started = false;
@@ -304,7 +304,8 @@ export function useSaveCenter({
       setPendingRestore(null);
       setBackupStatus(`${summary.games} GAMES RESTORED`);
       if (!romRef.current || started) setMessage(
-        `Replaced local save data with ${summary.batterySaves} cartridge saves and ${summary.saveStates} save states.`,
+        `Replaced local save data with ${summary.batterySaves} cartridge saves and ${summary.saveStates} save states.${
+          pendingRestore.skipped.length ? ` Skipped: ${describeSkipped(pendingRestore.skipped)}.` : ""}`,
       );
       if (started && anyDrawerOpen && pauseOnMenu && (!pausedRef.current || pauseReasonRef.current === "safety")) {
         pausedRef.current = true;
