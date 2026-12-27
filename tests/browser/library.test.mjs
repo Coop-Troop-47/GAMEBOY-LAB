@@ -617,6 +617,43 @@ test("touch can scroll the shelf, hold a cartridge and drop it in the console", 
   assert.equal(await page.locator(".cartridge-held, .cartridge-flight, [data-held]").count(), 0);
 });
 
+test("a slow cartridge read owns the import until shelving, even if the label decoder stalls", async (t) => {
+  const page = await openDesk(t);
+  const add = page.getByLabel("Choose a Game Boy ROM");
+  await page.evaluate(() => {
+    const read = window.File.prototype.arrayBuffer;
+    window.reads = [];
+    window.File.prototype.arrayBuffer = async function () {
+      window.reads.push(this.name);
+      if (this.name === "FIRST.gbc") await new Promise((resolve) => { window.releaseFile = resolve; });
+      return read.call(this);
+    };
+    // This optional animation must never keep the modal over the whole app.
+    const decode = window.Image.prototype.decode;
+    window.Image.prototype.decode = function () {
+      if (!this.src.startsWith("data:image/svg+xml")) return decode.call(this);
+      window.decodingLabel = true;
+      return new Promise(() => {});
+    };
+  });
+  await add.setInputFiles(makeCart({ title: "FIRST" }));
+  await page.waitForFunction(() => window.releaseFile);
+  await add.setInputFiles(makeCart({ title: "SECOND" }));
+  assert.deepEqual(await page.evaluate(() => window.reads), ["FIRST.gbc"]);
+  await page.evaluate(() => window.releaseFile());
+  await page.waitForFunction(() => window.decodingLabel);
+  await page.locator(".catalogue-scrim").waitFor({ state: "detached", timeout: 10000 });
+  await page.getByLabel(/^Play First$/i).click();
+  await playing(page);
+  // A new import can start and release the pause again.
+  await add.setInputFiles(makeCart({ title: "SECOND" }));
+  await page.locator("#library-drawer.open").waitFor();
+  await page.locator(".catalogue-scrim").waitFor({ state: "detached" });
+  await page.getByLabel(/to load Second\./i).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator('.desk-status[data-live="true"]').waitFor();
+});
+
 test("adding a game builds it, paints its label and drops it on its place in the tray", async (t) => {
   const page = await openDesk(t);
   await page.evaluate(() => {

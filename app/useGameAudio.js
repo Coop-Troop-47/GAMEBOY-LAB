@@ -295,6 +295,9 @@ export function useGameAudio({
       // The current queue still preserves samples generated before startup.
       const pendingAudioChunks = audioRef.current.pendingAudioChunks || [];
       audioRef.current = audioState;
+      // A cartridge can be inserted while worklet setup is in flight, creating a
+      // new emulator before audioRef.current.context exists. Sync its rate now.
+      emulatorRef.current.setAudioSampleRate(context.sampleRate);
       for (const samples of pendingAudioChunks) {
         enqueueAudioIntoBackend(audioState, samples);
       }

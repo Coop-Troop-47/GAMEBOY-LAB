@@ -16,25 +16,6 @@ import {
 // Only in case the page is in the background, where nothing moves.
 const SHELVED_BY_NOW = 4000;
 
-async function decodeArtworkForAnimation(source) {
-  if (!source || typeof window === "undefined" || !window.Image) return;
-  const image = new window.Image();
-  image.decoding = "async";
-  image.src = source;
-  try {
-    if (image.decode) {
-      await image.decode();
-    } else {
-      await new Promise((resolve) => {
-        image.onload = resolve;
-        image.onerror = resolve;
-      });
-    }
-  } catch {
-    // A failed decode still falls back to the SVG/image element's normal load.
-  }
-}
-
 // Adds a ROM file to the library: reads it, finds its label and shelves it.
 export function useCatalogue({
   session, cartridge, pause, library, newEmulator, closeDrawers, openLibraryDrawer, setMessage,
@@ -45,12 +26,14 @@ export function useCatalogue({
   const {
     libraryRoms, setLibraryStatus, refreshLibrary, libraryFilter, setLibraryFilter, libraryQuery, setLibraryQuery,
   } = library;
-  const catalogueRunRef = useRef(0);
+  // A second file can arrive before the first read has even shown the overlay.
+  // Only the accepted file may pause the game or change the scene.
+  const activeFileRef = useRef(null);
   const [cataloguing, setCataloguing] = useState(null);
   const [unsupportedCart, setUnsupportedCart] = useState(null);
 
   useEffect(() => () => {
-    catalogueRunRef.current += 1;
+    activeFileRef.current = null;
   }, []);
 
   // Open the tray with this cartridge's place in it, even if a search or filter
@@ -68,7 +51,8 @@ export function useCatalogue({
   const catalogueFile = useCallback(async (file) => {
     if (
       !file
-      || cataloguing
+      || activeFileRef.current
+      || unsupportedCart
       || cartridgeSwitchingRef.current
       || cartridgeStartingRef.current
     ) return;
@@ -78,8 +62,13 @@ export function useCatalogue({
       return;
     }
 
-    const run = catalogueRunRef.current + 1;
-    catalogueRunRef.current = run;
+    activeFileRef.current = file;
+    setCataloguing({
+      phase: "reading",
+      fileName: file.name,
+      system: lower.endsWith(".gbc") ? "gbc" : "gb",
+      title: safeFileStem(file.name).replace(/-/g, " "),
+    });
     closeDrawers();
     if (runningRef.current) pauseGame("catalogue");
 
@@ -94,6 +83,7 @@ export function useCatalogue({
       const bytes = new Uint8Array(await file.arrayBuffer());
       const hash = hashBytes(bytes);
       const key = await findRomKey(bytes);
+      if (activeFileRef.current !== file) return;
       const system = romSystem(bytes);
       const chip = unsupportedChip(bytes);
       if (chip) {
@@ -114,6 +104,7 @@ export function useCatalogue({
           // The animation can still finish with a newly created library record.
         }
       }
+      if (activeFileRef.current !== file) return;
       if (cachedEntry) {
         const duplicateTitle = cachedEntry.title || readRomTitle(bytes);
         const duplicate = {
@@ -130,10 +121,8 @@ export function useCatalogue({
         setMessage("Already in your library, so nothing was added.");
         setStatus("Duplicate cartridge blocked");
         await waitForMotion(SPIN_IN_TIME + 750);
-        if (catalogueRunRef.current !== run) return;
+        if (activeFileRef.current !== file) return;
         await shelve(duplicate, "twin");
-        if (catalogueRunRef.current !== run) return;
-        setCataloguing(null);
         return;
       }
       const title = identifyRomTitle({
@@ -158,62 +147,57 @@ export function useCatalogue({
       // Look for the cover while the cartridge is being put together.
       const findingArtwork = resolveRomArtwork({ bytes, fileName: file.name, title, system, seed: hash });
       await waitForMotion(ASSEMBLY_TIME);
-      if (catalogueRunRef.current !== run) return;
+      if (activeFileRef.current !== file) return;
 
       setCataloguing({ ...baseState, phase: "checking" });
       const [{ artwork, artworkSource }] = await Promise.all([findingArtwork, waitForMotion(SEARCH_TIME)]);
-      if (catalogueRunRef.current !== run) return;
+      if (activeFileRef.current !== file) return;
 
       // A file that is not a game stops here, before anything is painted.
       const header = newEmulator(system === "gbc" ? "cgb" : "dmg").loadROM(bytes);
 
-      await decodeArtworkForAnimation(artwork);
-      if (catalogueRunRef.current !== run) return;
+      // The press decodes its own picture. Shelving must not wait for the decoder.
       const labelled = { ...baseState, artwork, artworkSource };
       if (artworkSource === "generated") {
         setCataloguing({ ...labelled, phase: "fallback" });
         await waitForMotion(1000);
-        if (catalogueRunRef.current !== run) return;
+        if (activeFileRef.current !== file) return;
       }
 
       const addedAt = Date.now();
       setCataloguing({ ...labelled, phase: "painting" });
       await waitForMotion(PAINT_TIME);
-      if (catalogueRunRef.current !== run) return;
+      if (activeFileRef.current !== file) return;
 
       await putLibraryRom(createLibraryRecord({
         id: key, fileName: file.name, title, header, rom: bytes, artwork, artworkSource, addedAt, lastPlayedAt: 0,
       }));
       await refreshLibrary();
-      if (catalogueRunRef.current !== run) return;
+      if (activeFileRef.current !== file) return;
       const shelved = shelve(labelled, "shelving");
       setLibraryStatus(`${title.toUpperCase()} · ADDED TO LIBRARY`);
       setMessage(`${title} is in your library. Choose it to play.`);
       await shelved;
-      if (catalogueRunRef.current !== run) return;
-      setCataloguing(null);
     } catch (error) {
-      if (catalogueRunRef.current !== run) return;
+      if (activeFileRef.current !== file) return;
       setCataloguing((current) => ({
-        ...(current || {
-          artwork: "",
-          artworkSource: "",
-          fileName: file.name,
-          system: lower.endsWith(".gbc") ? "gbc" : "gb",
-          title: safeFileStem(file.name).replace(/-/g, " "),
-        }),
+        ...current,
         error: error instanceof Error ? error.message : "Unable to read this cartridge.",
         phase: "error",
       }));
       setMessage(error instanceof Error ? error.message : "Unable to catalogue this cartridge.");
       setStatus("Catalogue error");
       await waitForMotion(2600);
-      if (catalogueRunRef.current !== run) return;
-      setCataloguing(null);
+      if (activeFileRef.current !== file) return;
       if (pauseReasonRef.current === "catalogue") resumeGame("catalogue");
+    } finally {
+      if (activeFileRef.current === file) {
+        activeFileRef.current = null;
+        setCataloguing(null);
+      }
     }
   }, [
-    cataloguing,
+    unsupportedCart,
     closeDrawers,
     libraryRoms,
     newEmulator,

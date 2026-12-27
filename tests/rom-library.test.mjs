@@ -5,6 +5,7 @@ import { readRomTitle } from "../app/lib/gameboy.js";
 import { readLibrarySaveMeta } from "../app/lib/saveSlots.js";
 import { SaveStore } from "../app/lib/saveStore.js";
 import {
+  getLibraryRom,
   hashBytes,
   identifyRom,
   identifyRomTitle,
@@ -158,4 +159,19 @@ test("a second game that samples alike gets its own ID, and every other game kee
   // It stays the same after the first game is removed.
   assert.equal(await identify(second, { roms: { [longer]: second.buffer } }), longer);
   assert.equal(await identify(second, { saves: [longer] }), longer);
+});
+
+test("a blocked ROM library database rejects instead of hanging", async (t) => {
+  const previous = globalThis.indexedDB;
+  t.after(() => {
+    globalThis.indexedDB = previous;
+  });
+  globalThis.indexedDB = {
+    open() {
+      const request = {};
+      globalThis.queueMicrotask(() => request.onblocked?.());
+      return request;
+    },
+  };
+  await assert.rejects(getLibraryRom("test"), /blocked/i);
 });

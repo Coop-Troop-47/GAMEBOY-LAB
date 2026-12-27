@@ -4,15 +4,29 @@ import { editsBetween, fileStem, readTitle, titleMatch } from "./gameTitles.js";
 const DATABASE_NAME = "gbc-lab-library";
 const DATABASE_VERSION = 1;
 const ROM_STORE = "roms";
+// Cataloguing waits on these calls, so a wedged IndexedDB must fail rather than hang.
+const LIBRARY_TIMEOUT_MS = 10000;
 
-function openLibraryDatabase() {
+function openLibraryDatabase(timeout = LIBRARY_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) {
       reject(new Error("This browser does not provide IndexedDB."));
       return;
     }
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      globalThis.clearTimeout(timer);
+      callback(value);
+    };
+    const timer = timeout && globalThis.setTimeout(
+      () => finish(reject, new Error("ROM library storage did not answer.")),
+      timeout,
+    );
     const request = globalThis.indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-    request.onerror = () => reject(request.error || new Error("Unable to open the ROM library."));
+    request.onerror = () => finish(reject, request.error || new Error("Unable to open the ROM library."));
+    request.onblocked = () => finish(reject, new Error("ROM library storage is blocked by another tab."));
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(ROM_STORE)) {
@@ -21,31 +35,54 @@ function openLibraryDatabase() {
         store.createIndex("addedAt", "addedAt");
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => database.close();
+      if (settled) {
+        database.close();
+        return;
+      }
+      finish(resolve, database);
+    };
   });
 }
 
-async function runStore(mode, operation) {
-  const database = await openLibraryDatabase();
+async function runStore(mode, operation, { timeout = LIBRARY_TIMEOUT_MS } = {}) {
+  const database = await openLibraryDatabase(timeout);
   try {
     return await new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        globalThis.clearTimeout(timer);
+        callback(value);
+      };
       const transaction = database.transaction(ROM_STORE, mode);
       const store = transaction.objectStore(ROM_STORE);
+      const timer = timeout && globalThis.setTimeout(() => {
+        try {
+          transaction.abort();
+        } catch {
+          // The transaction may already have finished.
+        }
+        finish(reject, new Error("ROM library storage did not answer."));
+      }, timeout);
       let request;
       let result;
       try {
         request = operation(store);
       } catch (error) {
-        reject(error);
+        finish(reject, error);
         return;
       }
-      request.onerror = () => reject(request.error || new Error("ROM library operation failed."));
+      request.onerror = () => finish(reject, request.error || new Error("ROM library operation failed."));
       request.onsuccess = () => {
         result = request.result;
       };
-      transaction.oncomplete = () => resolve(result);
-      transaction.onerror = () => reject(transaction.error || new Error("ROM library transaction failed."));
-      transaction.onabort = () => reject(transaction.error || new Error("ROM library transaction aborted."));
+      transaction.oncomplete = () => finish(resolve, result);
+      transaction.onerror = () => finish(reject, transaction.error || new Error("ROM library transaction failed."));
+      transaction.onabort = () => finish(reject, transaction.error || new Error("ROM library transaction aborted."));
     });
   } finally {
     database.close();

@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GameBoy } from "../app/lib/gameboy.js";
 import {
   createSaveArchive,
   parseSaveArchive,
   replaceSaveArchive,
 } from "../app/lib/saveArchive.js";
 import { SaveStore } from "../app/lib/saveStore.js";
+import { encodeStateValue } from "../app/lib/stateCodec.js";
+
+function snapshot(model = "dmg") {
+  const game = new GameBoy(model);
+  const bytes = new Uint8Array(32768);
+  bytes.set([0x18, 0xfe], 0x100);
+  game.loadROM(bytes);
+  return encodeStateValue(game.exportState());
+}
 
 class MemoryStorage {
   constructor(entries = []) {
@@ -72,7 +82,7 @@ test("validates and transactionally replaces save records while preserving app s
       title: "RESTORED",
       model: "cgb",
       savedAt: 5678,
-      state: { title: "RESTORED" },
+      state: snapshot("cgb"),
     })],
   ]);
   const parsed = parseSaveArchive(JSON.stringify(createSaveArchive(await new SaveStore({ localStorage: source }).records()).archive));
@@ -102,7 +112,7 @@ test("rejects malformed or duplicate backup records before storage changes", () 
     value: JSON.stringify({
       romKey: "32768:deadbeef",
       savedAt: 1,
-      state: { title: "TEST" },
+      state: snapshot(),
     }),
   };
   assert.throws(
@@ -131,13 +141,53 @@ test("a restore that does not fit puts the previous saves back", async () => {
 });
 
 test("backups carry ten slots per game and reject an eleventh", () => {
+  const state = snapshot();
   const entry = (slot) => ({
     type: "state", romKey: "game", slot,
-    value: JSON.stringify({ romKey: "game", savedAt: 1, state: { title: "TEST" } }),
+    value: JSON.stringify({ romKey: "game", savedAt: 1, state }),
   });
   const file = (slots) => JSON.stringify({
     format: "gameboy-lab-save-archive", version: 1, entries: slots.map(entry),
   });
   assert.equal(parseSaveArchive(file([...Array(10).keys()])).summary.saveStates, 10);
   assert.throws(() => parseSaveArchive(file([10])), /unknown save record/i);
+});
+
+test("a damaged save inside valid JSON cannot replace the local collection", async () => {
+  const previous = [["gbc-lab-save:old", "AQID"]];
+  const target = new MemoryStorage(previous);
+  const store = new SaveStore({ localStorage: target });
+  const state = snapshot();
+  const damaged = { ...state, memory: { ...state.memory, vram: { __bytes: "AQID" } } };
+  for (const record of [
+    ["gbc-lab-save:bad", "!wcHBwcH"],
+    ["gbc-lab-save:bad", JSON.stringify({ version: 2, ram: "!wcHBwcH", rtc: null })],
+    ["gbc-lab-save:bad", JSON.stringify({ version: 2, ram: "", rtc: null })],
+    ["gbc-lab-save:bad", JSON.stringify({ version: 2, ram: "", rtc: {} })],
+    ["gbc-lab-save:bad", JSON.stringify({ version: 2, ram: "", rtc: 123 })],
+    ["gbc-lab-save:bad", JSON.stringify({ version: 2, ram: "", rtc: { seconds: 12 } })],
+    ["gbc-lab-save:bad", JSON.stringify({ version: 2, ram: "", rtc: { seconds: 0, minutes: 0, hours: 0, days: 0, last: "bad" } })],
+    ["gbc-lab-state:bad:0", JSON.stringify({ romKey: "bad", savedAt: 1, state: damaged })],
+    ["gbc-lab-state:bad:0", JSON.stringify({ romKey: "bad", savedAt: 1, state: { title: "TEST" } })],
+  ]) {
+    // The old data remains exportable for recovery.
+    const { archive } = createSaveArchive([["gbc-lab-save:a", "AQID"], record]);
+    assert.throws(() => parseSaveArchive(JSON.stringify(archive)), /invalid cartridge|incompatible save state/i);
+    await assert.rejects(replaceSaveArchive(store, archive), /invalid cartridge|incompatible save state/i);
+    assert.deepEqual([...target.values], previous);
+  }
+});
+
+test("a timer-only cartridge and an older state with no external RAM survive a restore", async () => {
+  const state = snapshot();
+  delete state.hardwareRevision;
+  delete state.scalars.windowTriggered;
+  const records = [
+    ["gbc-lab-save:clock", JSON.stringify({ version: 2, ram: "", rtc: state.rtc })],
+    ["gbc-lab-state:clock:0", JSON.stringify({ romKey: "clock", savedAt: 1, state })],
+  ];
+  const { archive } = parseSaveArchive(JSON.stringify(createSaveArchive(records).archive));
+  const target = new MemoryStorage();
+  await replaceSaveArchive(new SaveStore({ localStorage: target }), archive);
+  assert.deepEqual([...target.values], records);
 });

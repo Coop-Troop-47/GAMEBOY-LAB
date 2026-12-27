@@ -191,6 +191,37 @@ export function buildConsoleParts(handheld, frame) {
 
   return {
     stages, arms: [armLeft, armRight], armsBehind: [behindLeft, behindRight],
+    // The layers sit on the page so the claws can reach over and under the
+    // live LCD. Reposition their origins together if the rig moves or scales.
+    followRig(target, looseCartridge) {
+      const start = target.getBoundingClientRect();
+      const armLayers = new Set([behindLeft, behindRight, armLeft, armRight]);
+      const partOrigins = [...layers.filter((layer) => !armLayers.has(layer)), looseCartridge]
+        .filter(Boolean)
+        .map(({ style }) => ({
+          style, x: parseFloat(style.left) || 0, y: parseFloat(style.top) || 0, transform: style.transform,
+        }));
+      // Keep each .parts-arms wrapper pinned to the viewport (inset: 0; overflow: clip)
+      // and transform its child arm instead, so resizing never clips or offsets the claws.
+      const armOrigins = [...armLayers]
+        .flatMap((layer) => [...layer.children])
+        .map(({ style }) => ({ style, transform: style.transform }));
+      return () => {
+        const now = target.getBoundingClientRect();
+        if (!start.width || !now.width) return;
+        const zoom = now.width / start.width;
+        for (const { style, x, y, transform } of partOrigins) {
+          style.left = `${now.left + (x - start.left) * zoom}px`;
+          style.top = `${now.top + (y - start.top) * zoom}px`;
+          style.transform = `scale(${zoom}) ${transform}`;
+        }
+        const dx = now.left - start.left * zoom;
+        const dy = now.top - start.top * zoom;
+        for (const { style, transform } of armOrigins) {
+          style.transform = `translate(${dx}px, ${dy}px) scale(${zoom}) ${transform}`;
+        }
+      };
+    },
     face, lens, shell, ribbon, latch, mats, screws, cartridge, drawnBoards,
     pull: model === "cgb" ? 1 : -1, scale, width, height, bounds,
     lcd: { left: lcd.left, top: lcd.top, width: lcd.width, height: lcd.height, rim: (frame.offsetWidth - picture) / 2 / picture },

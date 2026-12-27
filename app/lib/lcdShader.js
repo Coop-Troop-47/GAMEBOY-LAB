@@ -413,7 +413,7 @@ export class LCDShaderRenderer {
   uploadFrame(frame, { resetHistory = false } = {}) {
     if (this.disposed || !frame) return;
     this.lastFrame = frame;
-    if (this.gl) {
+    if (this.gl && !this.gl.isContextLost() && this.displayProgram) {
       this.uploadSource(frame);
       this.hasFrame = true;
       if (resetHistory) this.resetHistory = true;
@@ -425,6 +425,7 @@ export class LCDShaderRenderer {
 
   uploadSource(frame) {
     const gl = this.gl;
+    if (!gl || gl.isContextLost() || !this.currentTexture) return;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.currentTexture);
     gl.texSubImage2D(
@@ -442,7 +443,7 @@ export class LCDShaderRenderer {
 
   updatePersistence() {
     const gl = this.gl;
-    if (!gl || !this.hasFrame) return;
+    if (!gl || !this.hasFrame || gl.isContextLost() || !this.persistenceProgram) return;
     const nextIndex = 1 - this.historyIndex;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
     gl.framebufferTexture2D(
@@ -535,7 +536,7 @@ export class LCDShaderRenderer {
 
   render() {
     const gl = this.gl;
-    if (!gl || !this.hasFrame || this.disposed) return;
+    if (!gl || !this.hasFrame || this.disposed || gl.isContextLost() || !this.displayProgram) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.displayProgram);

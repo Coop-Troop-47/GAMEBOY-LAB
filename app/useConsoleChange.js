@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { modelLabel } from "./lib/format";
 import { drawBlankScreen } from "./lib/screenScenes";
@@ -11,7 +11,7 @@ const DRAWER_SLIDE_DURATION = 220;
 export function useConsoleChange({
   session, cartridge, storage, pause, display, captureConsoleSwap, newEmulator, pauseOnMenu,
   viewMode, shellColour, setPreference, anyDrawerOpen, drawerHidesConsole, closeDrawers, presentationAnimationLocked,
-  queuedModel, setQueuedModel, queuedShell, setQueuedShell,
+  queuedModel, setQueuedModel, queuedShell, setQueuedShell, setMessage,
 }) {
   const {
     emulatorRef, romRef, romKeyRef, boot, runningRef, pausedRef, pauseReasonRef, modelRef, titleRef, resumeOfferRef,
@@ -22,9 +22,10 @@ export function useConsoleChange({
   const { pauseGame, resumeGame } = pause;
   const { sourceCanvasRef, lcdRendererRef, captureDisplayTransition, releaseDisplayTransition } = display;
   const [pendingModel, setPendingModel] = useState(null);
+  const savingSwitchRef = useRef(false);
 
-  const performModelSwitch = useCallback((nextModel) => {
-    if (nextModel === model) return;
+  const performModelSwitch = useCallback(async (nextModel) => {
+    if (nextModel === model || savingSwitchRef.current) return;
     if (resumeOfferRef.current) {
       // Nothing is running yet. The question moves to the new console.
       if (captureConsoleSwap()) setCartridgePreflight(true);
@@ -32,12 +33,36 @@ export function useConsoleChange({
       modelRef.current = nextModel;
       return;
     }
-    const hasCartridge = Boolean(romRef.current);
-    cartridgeStartingRef.current = hasCartridge;
-    setCartridgeStarting(hasCartridge);
+    const rom = romRef.current;
+    const key = romKeyRef.current;
+    const hasCartridge = Boolean(rom);
     const preservePause = pausedRef.current;
     const resumeAfterSwitch = pauseReasonRef.current === "safety";
-    saveBattery();
+    if (hasCartridge) {
+      // Keep the running cartridge intact if browser storage refuses its battery save.
+      savingSwitchRef.current = true;
+      let saved;
+      try {
+        saved = await saveBattery();
+      } finally {
+        savingSwitchRef.current = false;
+      }
+      if (romRef.current !== rom || romKeyRef.current !== key || modelRef.current !== model) return;
+      if (!saved) {
+        setMessage("Battery save failed. Console not changed.");
+        if (resumeAfterSwitch) {
+          if (anyDrawerOpen && pauseOnMenu) {
+            pauseReasonRef.current = "menu";
+            setPauseReason("menu");
+          } else {
+            resumeGame("safety");
+          }
+        }
+        return;
+      }
+    }
+    cartridgeStartingRef.current = hasCartridge;
+    setCartridgeStarting(hasCartridge);
     setDiagnostics(EMPTY_DIAGNOSTICS);
     // The cartridge hops clear and follows the new console in.
     if (captureConsoleSwap() && hasCartridge) setCartridgePreflight(true);
@@ -52,9 +77,19 @@ export function useConsoleChange({
     emulatorRef.current = emulator;
 
     if (hasCartridge) {
-      const battery = readStoredBattery(romKeyRef.current);
-      const header = emulator.loadROM(romRef.current, battery);
+      const battery = readStoredBattery(key);
+      const header = emulator.loadROM(rom, battery);
       setInfo({ ...header, title: titleRef.current || header.title });
+      if ((!header.logoValid || !header.checksumValid) && !emulator.bootEnabled) {
+        setStatus("Header check failed");
+        runningRef.current = false;
+        setRunning(false);
+        cartridgeStartingRef.current = false;
+        setCartridgeStarting(false);
+        releaseDisplayTransition();
+        setMessage("Hardware lockout: cartridge logo or header checksum is invalid.");
+        return;
+      }
       boot.startCartridge(emulator.bootEnabled);
 
       setStatus(emulator.bootEnabled
@@ -98,6 +133,7 @@ export function useConsoleChange({
     releaseDisplayTransition,
     resumeGame,
     saveBattery,
+    setMessage,
   ]);
 
   // On a phone, slide the drawer away before the consoles start to move.

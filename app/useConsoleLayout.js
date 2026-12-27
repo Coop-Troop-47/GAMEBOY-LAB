@@ -33,6 +33,7 @@ const SCREEN_ONLY_CARTRIDGE_OVERHANG = 20;
 const SCREEN_ONLY_EDGE_GUARD = 1;
 
 function clearParts(transition) {
+  transition?.stopTracking?.();
   transition?.partAnimations.forEach((animation) => animation.cancel());
   transition?.parts?.remove();
   transition?.looseCartridge?.remove();
@@ -84,6 +85,7 @@ export function useConsoleLayout({
   const targetConsoleOffsetYRef = useRef(null);
   const consoleWrapRef = useRef(null);
   const queuedViewModeRef = useRef(null);
+  const [viewModeQueued, setViewModeQueued] = useState(false);
   const switchViewModeRef = useRef(null);
   const shell = SHELLS[form][model];
   const frameRatio = viewMode === "screen" ? LCD_FRAME_RATIO : 1 + 2 * shell.rim / shell.lcd;
@@ -151,6 +153,7 @@ export function useConsoleLayout({
     window.cancelAnimationFrame(viewTransitionCleanupFrameRef.current);
     viewTransitionRunRef.current += 1;
     queuedViewModeRef.current = null;
+    setViewModeQueued(false);
     viewTransitionAnimationRef.current?.cancel();
     clearParts(viewTransitionPendingRef.current);
     viewTransitionPendingRef.current = null;
@@ -213,10 +216,12 @@ export function useConsoleLayout({
     ].filter(Boolean);
     if (slides.length) {
       queuedViewModeRef.current = nextViewMode;
+      setViewModeQueued(true);
       // The console's scale is measured again a frame after it arrives.
       Promise.allSettled(slides).then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
         const queued = queuedViewModeRef.current;
         queuedViewModeRef.current = null;
+        setViewModeQueued(false);
         if (queued) switchViewModeRef.current(queued);
       })));
       return;
@@ -335,7 +340,10 @@ export function useConsoleLayout({
     const measureEnvelope = () => {
       const wrap = consoleWrapRef.current;
       const rig = deviceRigRef.current;
-      if (!wrap || !rig) {
+      const collisionAnchor = rig?.querySelector(".cartridge-collision-anchor");
+      // Without a cartridge the rig is centred again. The arms wait for this
+      // target, so leaving the old cartridge offset here stalls the next zoom.
+      if (!wrap || !rig || !collisionAnchor) {
         targetConsoleOffsetYRef.current = 0;
         setConsoleOffsetY(0);
         return;
@@ -343,12 +351,6 @@ export function useConsoleLayout({
 
       const wrapRect = wrap.getBoundingClientRect();
       const rigRect = rig.getBoundingClientRect();
-      const collisionAnchor = rig.querySelector(".cartridge-collision-anchor");
-      if (!collisionAnchor) {
-        setConsoleOffsetY(0);
-        return;
-      }
-
       const relativeEnvelopeTop = collisionAnchor.getBoundingClientRect().top - rigRect.top;
       // Compute the unshifted center directly rather than subtracting the
       // target state from an element midway through its CSS transition.
@@ -528,7 +530,6 @@ export function useConsoleLayout({
       completeViewModeTransition(pending.run);
       return;
     }
-    const ancestorScale = targetBounds.width / Math.max(1, frame.offsetWidth);
     const end = {
       left: targetBounds.left,
       top: targetBounds.top,
@@ -536,12 +537,13 @@ export function useConsoleLayout({
       height: targetBounds.height,
       ...readRim(frame),
     };
-    // Place the resting LCD over any bounds on the page, turned about its middle.
+    // Keep the path relative to the landing frame so the LCD follows it
+    // through a window resize, including while it's turned on its side.
     const transformTo = ({ left, top, width, height, roll = 0 }) => {
-      const x = (left + width / 2 - end.left) / ancestorScale;
-      const y = (top + height / 2 - end.top) / ancestorScale;
+      const x = (left + width / 2 - end.left) / end.width;
+      const y = (top + height / 2 - end.top) / end.height;
       return (
-        `translate3d(${x}px, ${y}px, 0) rotate(${roll}deg) `
+        `translate3d(${x * 100}%, ${y * 100}%, 0) rotate(${roll}deg) `
         + `scale(${width / end.width}, ${height / end.height}) translate(-50%, -50%)`
       );
     };
@@ -584,6 +586,11 @@ export function useConsoleLayout({
       picture.animate(keyframes(path, duration, pictureAt), { duration, fill: "forwards" }),
     );
     pending.partAnimations = animations;
+    if (pending.parts) {
+      const rig = deviceRigRef.current;
+      pending.align = pending.parts.followRig(rig, pending.looseCartridge);
+      pending.stopTracking = onResize(pending.align, rig, consoleWrapRef.current);
+    }
 
     frame.style.transformOrigin = "0 0";
     frame.style.transform = transformTo(pending.sourceBounds);
@@ -609,6 +616,11 @@ export function useConsoleLayout({
     viewModeTransition,
   ]);
 
+  // ResizeObserver doesn't see a scale applied to the rig by a transform.
+  useLayoutEffect(() => {
+    viewTransitionPendingRef.current?.align?.();
+  }, [consoleScale, consoleOffsetY, screenGeometry.frameWidth]);
+
   useEffect(() => {
     const animation = requestAnimationFrame(() => {
       lcdRendererRef.current?.resizeAndRender();
@@ -631,7 +643,7 @@ export function useConsoleLayout({
 
   return {
     consoleWrapRef, captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
-    setCartridgeHovered, switchViewMode, resizeWithWheel, scaleToast, resolvedFrameWidth,
+    setCartridgeHovered, switchViewMode, viewModeQueued, resizeWithWheel, scaleToast, resolvedFrameWidth,
     resolvedContentWidth, resolvedBezelWidth,
   };
 }

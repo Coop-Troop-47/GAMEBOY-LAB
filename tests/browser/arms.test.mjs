@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { geometry, openDesk, waitForControls } from "./helpers.mjs";
+import { PROGRAMS, addCart, ejectGame, geometry, openDesk, waitForControls } from "./helpers.mjs";
 
 // The LCD's true size and turn. Its bounding box grows as it turns.
 const installLcdPose = (page) => page.evaluate(() => {
@@ -251,15 +251,15 @@ test("every big part is carried by a claw with one jaw on each side of it", asyn
   }
 });
 
-test("a seated cartridge leaves before the console opens and returns afterwards", async (t) => {
-  const page = await openDesk(t);
-  await page.locator(".idle-open").click();
-  await page.locator("#library-drawer.open").waitFor();
-  const cart = page.locator('.tabletop-cartridge[aria-label="Play Tetris"]');
-  if (!(await cart.count())) return t.skip("Local Tetris fixture unavailable");
-  await cart.click();
+async function seatCartridge(page) {
+  await (await addCart(page, { title: "ZOOM", program: PROGRAMS.flicker })).click();
   await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
   await waitForControls(page);
+}
+
+test("the console comes apart and returns both with a cartridge and after ejecting it", async (t) => {
+  const page = await openDesk(t);
+  await seatCartridge(page);
   for (const name of ["Screen only", "Show console"]) {
     await page.locator(".topbar button:not(:disabled)").nth(1).waitFor();
     await recordTeardown(page, name);
@@ -268,17 +268,18 @@ test("a seated cartridge leaves before the console opens and returns afterwards"
     assert.equal(await page.locator(".game-cartridge").count(), 1);
     assert.ok(await page.locator(".game-cartridge").isVisible());
   }
+  await ejectGame(page);
+  for (const name of ["Screen only", "Show console"]) {
+    const frames = await recordTeardown(page, name);
+    assert.ok(frames.some(({ arms }) => arms === 2), `${name} runs after eject`);
+    assert.ok(frames.some(({ lcdUpright }) => lcdUpright < -0.8), "the LCD still turns over");
+    assert.equal(await page.locator(".game-cartridge").count(), 0);
+  }
 });
 
 test("the game stands still, without a pause screen, until the cartridge is back in", async (t) => {
   const page = await openDesk(t);
-  await page.locator(".idle-open").click();
-  await page.locator("#library-drawer.open").waitFor();
-  const cart = page.locator('.tabletop-cartridge[aria-label="Play Tetris"]');
-  if (!(await cart.count())) return t.skip("Local Tetris fixture unavailable");
-  await cart.click();
-  await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
-  await waitForControls(page);
+  await seatCartridge(page);
   await installLcdPose(page);
   // Every new game picture is uploaded to the LCD once. Redrawing the same
   // picture at a new size uploads nothing.
@@ -339,19 +340,53 @@ test("the game stands still, without a pause screen, until the cartridge is back
   }
 });
 
+// The hole cut in the lens is the shell's LCD opening.
+const installLensGap = (page) => page.evaluate(() => {
+  window.lensGap = (lens) => {
+    const [,,,,, from,, to] = lens.style.clipPath.match(/-?[\d.]+/g).map(Number);
+    const { left, width } = lens.getBoundingClientRect();
+    const centre = left + (from + to) / 2 * width / lens.offsetWidth;
+    const lcd = document.querySelector(".device-rig .screen-frame").getBoundingClientRect();
+    return Math.abs(lcd.left + lcd.width / 2 - centre);
+  };
+});
+
+test("resizing mid-zoom keeps the LCD in the lens in both directions", async (t) => {
+  const page = await openDesk(t);
+  await installLensGap(page);
+  for (const [name, time, width] of [["Screen only", 0, 1080], ["Show console", 2730, 1280]]) {
+    await page.getByRole("button", { name, exact: true }).first().click();
+    await page.locator(".robot-arm").first().waitFor({ state: "attached" });
+    // Hold the parts together so a displaced screen can't be mistaken for the toss.
+    await page.evaluate((at) => {
+      window.moving = document.getAnimations().filter(({ effect }) => effect.target.closest(".console-parts, .screen-frame"));
+      for (const animation of window.moving) {
+        animation.pause();
+        animation.currentTime = at;
+      }
+    }, time);
+    await page.setViewportSize({ width, height: 775 });
+    await page.waitForFunction((w) => window.innerWidth === w && window.lensGap(document.querySelector(".part-lens")) < 2, width,
+      { timeout: 2000 });
+    const armWrappers = await page.evaluate(() => [...document.querySelectorAll(".parts-arms")].map((node) => {
+      const box = node.getBoundingClientRect();
+      return { left: box.left, top: box.top, width: box.width, height: box.height, w: window.innerWidth, h: window.innerHeight };
+    }));
+    assert.ok(armWrappers.length === 4 && armWrappers.every(({ left, top, width: w, height: h, w: vw, h: vh }) => (
+      Math.abs(left) < 1 && Math.abs(top) < 1 && Math.abs(w - vw) < 1 && Math.abs(h - vh) < 1
+    )), `${name}: .parts-arms must stay full-viewport on resize`);
+    await page.evaluate(() => window.moving.forEach((animation) => animation.finish()));
+    await page.waitForFunction(() => !document.querySelector(".console-parts, .view-zoom-in, .view-zoom-out"));
+  }
+});
+
 test("the LCD stays in the console when full screen is pressed as a drawer slides", async (t) => {
   const page = await openDesk(t, { viewport: { width: 1280, height: 800 } });
+  await installLensGap(page);
   // How far the LCD is from the middle of the shell's own LCD opening, as the parts appear.
   const gap = async (name) => {
     await page.evaluate((label) => {
       window.lcdGap = null;
-      // The hole cut in the lens is the shell's LCD opening.
-      const opening = (lens) => {
-        const [,,,,, from,, to] = lens.style.clipPath.match(/-?[\d.]+/g).map(Number);
-        const { left, width } = lens.getBoundingClientRect();
-        return left + (from + to) / 2 * width / lens.offsetWidth;
-      };
-      const middle = ({ left, width }) => left + width / 2;
       // The shell is only the same shape around the LCD while its lens is on.
       const [first, last] = label === "Screen only" ? [0, 200] : [2300, 2350];
       let start = 0;
@@ -361,7 +396,7 @@ test("the LCD stays in the console when full screen is pressed as a drawer slide
         start ||= window.performance.now();
         const time = window.performance.now() - start;
         if (time >= first && (time <= last || window.lcdGap === null)) {
-          window.lcdGap = Math.max(window.lcdGap ?? 0, Math.abs(middle(document.querySelector(".device-rig .screen-frame").getBoundingClientRect()) - opening(lens)));
+          window.lcdGap = Math.max(window.lcdGap ?? 0, window.lensGap(lens));
         }
         return window.requestAnimationFrame(look);
       };

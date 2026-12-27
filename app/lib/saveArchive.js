@@ -1,4 +1,6 @@
+import { GameBoy } from "./gameboy.js";
 import { MAX_SLOTS, batteryKey, parseSaveKey, stateKey } from "./saveStore.js";
+import { base64ToBytes, decodeStateValue } from "./stateCodec.js";
 
 const SAVE_ARCHIVE_FORMAT = "gameboy-lab-save-archive";
 const SAVE_ARCHIVE_VERSION = 1;
@@ -29,18 +31,56 @@ function storageKeyForEntry(entry) {
   throw new Error("The backup contains an unknown save record.");
 }
 
-function validateEntry(entry) {
+// A backup can include games that aren't installed here. Check the bytes before
+// replacing any saves, leaving compatibility with a particular ROM to insertion.
+function validBattery(ram, rtc) {
+  if (rtc != null) {
+    if (
+      typeof rtc !== "object"
+      || !Number.isFinite(rtc.seconds)
+      || !Number.isFinite(rtc.minutes)
+      || !Number.isFinite(rtc.hours)
+      || !Number.isFinite(rtc.days)
+      || (rtc.last != null && !Number.isFinite(rtc.last))
+    ) {
+      return false;
+    }
+  }
+  try {
+    // A timer-only cartridge has a clock but no RAM.
+    return base64ToBytes(ram).length > 0 || Boolean(rtc);
+  } catch {
+    return false;
+  }
+}
+
+function validState(record) {
+  try {
+    const snapshot = decodeStateValue(record.state);
+    if (!["dmg", "cgb"].includes(snapshot.model) || typeof snapshot.title !== "string"
+      || !(snapshot.memory?.eram instanceof Uint8Array) || !Number.isInteger(snapshot.scalars?.pc)) return false;
+    // Use the core's own version and memory checks on a disposable machine.
+    // Only the title and external RAM size would normally come from the ROM.
+    const machine = new GameBoy(snapshot.model);
+    machine.title = snapshot.title;
+    machine.eram = snapshot.memory.eram;
+    return machine.importState(snapshot);
+  } catch {
+    return false;
+  }
+}
+
+function validateEntry(entry, { restoring = false } = {}) {
   if (!entry || typeof entry !== "object" || typeof entry.value !== "string") {
     throw new Error("The backup contains a damaged save record.");
   }
   const storageKey = storageKeyForEntry(entry);
   if (entry.type === "battery") {
     if (!entry.value) throw new Error("The backup contains an empty cartridge save.");
-    if (entry.value.startsWith("{")) {
-      const parsed = JSON.parse(entry.value);
-      if (!parsed || typeof parsed.ram !== "string") {
-        throw new Error("The backup contains invalid cartridge RAM.");
-      }
+    // Older saves contain just the Base64 RAM, without a JSON wrapper.
+    const { ram, rtc } = entry.value.startsWith("{") ? JSON.parse(entry.value) : { ram: entry.value };
+    if (typeof ram !== "string" || (restoring && !validBattery(ram, rtc))) {
+      throw new Error("The backup contains invalid cartridge RAM or clock data.");
     }
   } else {
     const parsed = JSON.parse(entry.value);
@@ -49,6 +89,7 @@ function validateEntry(entry) {
       || parsed.romKey !== entry.romKey
       || !parsed.state
       || !Number.isFinite(parsed.savedAt)
+      || (restoring && !validState(parsed))
     ) {
       throw new Error("The backup contains an incompatible save state.");
     }
@@ -126,7 +167,7 @@ export function parseSaveArchive(text) {
   }
   const seen = new Set();
   const entries = input.entries.map((entry) => {
-    const validated = validateEntry(entry);
+    const validated = validateEntry(entry, { restoring: true });
     if (seen.has(validated.storageKey)) {
       throw new Error("That backup contains duplicate save records.");
     }
@@ -149,7 +190,7 @@ export function parseSaveArchive(text) {
 }
 
 export async function replaceSaveArchive(store, archive) {
-  const incoming = archive.entries.map(validateEntry);
+  const incoming = archive.entries.map((entry) => validateEntry(entry, { restoring: true }));
   await store.replaceAll(incoming.map((entry) => [entry.storageKey, entry.value]));
   return summarizeSaveArchive({ entries: incoming });
 }

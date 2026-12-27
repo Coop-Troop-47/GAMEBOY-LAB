@@ -6,11 +6,11 @@ import { RESUME_MENU_DURATION } from "./useLcd";
 // The question on the LCD when a game was left part way: resume, or power on.
 export function useResumeMenu({
   session, cartridge, pause, audio, readStoredBattery, resetPersistence, captureConsoleSwap, newEmulator,
-  anyDrawerOpen, pauseOnMenu, menuInputRef,
+  anyDrawerOpen, pauseOnMenu, menuInputRef, setMessage,
 }) {
   const {
-    emulatorRef, romRef, romKeyRef, boot, modelRef, titleRef, resumeOfferRef,
-    setModelState, setInfo, setStatus, resumeOffer, updateResumeOffer,
+    emulatorRef, romRef, romKeyRef, boot, runningRef, modelRef, titleRef, resumeOfferRef,
+    setModelState, setInfo, setStatus, setRunning, resumeOffer, updateResumeOffer,
   } = session;
   const { cartridgeSwitchingRef, setCartridgePreflight } = cartridge;
   const { pauseGame, dropResumeOffer } = pause;
@@ -45,10 +45,19 @@ export function useResumeMenu({
     if (!resumeOfferRef.current || cartridgeSwitchingRef.current) return;
     if (choice === "power") {
       const emulator = newEmulator(modelRef.current);
-      emulator.loadROM(romRef.current, readStoredBattery(romKeyRef.current));
+      const header = emulator.loadROM(romRef.current, readStoredBattery(romKeyRef.current));
       emulatorRef.current = emulator;
+      setInfo({ ...header, title: titleRef.current || header.title });
       resetPersistence();
       flushAudio();
+      if ((!header.logoValid || !header.checksumValid) && !emulator.bootEnabled) {
+        dropResumeOffer();
+        runningRef.current = false;
+        setRunning(false);
+        setStatus("Header check failed");
+        setMessage?.("Hardware lockout: cartridge logo or header checksum is invalid.");
+        return;
+      }
       boot.startCartridge(emulator.bootEnabled);
       setStatus(`${modelLabel(modelRef.current)} ${emulator.bootEnabled ? "BIOS running" : "fallback startup"}`);
     } else {

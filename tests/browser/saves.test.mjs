@@ -7,6 +7,24 @@ import {
   waitForControls, waitForMotion,
 } from "./helpers.mjs";
 
+async function refuseBatteryWrites(page) {
+  await page.evaluate(() => {
+    const write = window.Storage.prototype.setItem;
+    const put = window.IDBObjectStore.prototype.put;
+    const full = () => { throw new window.DOMException("test quota", "QuotaExceededError"); };
+    window.Storage.prototype.setItem = function (key, value) {
+      return key.startsWith("gbc-lab-save:") ? full() : write.call(this, key, value);
+    };
+    window.IDBObjectStore.prototype.put = function (value, key) {
+      return String(key).startsWith("gbc-lab-save:") ? full() : put.call(this, value, key);
+    };
+    window.restoreTestStorage = () => {
+      window.Storage.prototype.setItem = write;
+      window.IDBObjectStore.prototype.put = put;
+    };
+  });
+}
+
 test("eject stops on a failed battery write and a completed hold keeps the library save", async (t) => {
   const page = await openDesk(t);
   await page.locator(".idle-open").click();
@@ -31,21 +49,7 @@ test("eject stops on a failed battery write and a completed hold keeps the libra
   await page.mouse.move(button.x - 20, button.y);
   await page.locator(".eject-button[data-holding=false]").waitFor();
   await page.mouse.up();
-  await page.evaluate(() => {
-    const write = window.Storage.prototype.setItem;
-    const put = window.IDBObjectStore.prototype.put;
-    const full = () => { throw new window.DOMException("test quota", "QuotaExceededError"); };
-    window.Storage.prototype.setItem = function (key, value) {
-      return key.startsWith("gbc-lab-save:") ? full() : write.call(this, key, value);
-    };
-    window.IDBObjectStore.prototype.put = function (value, key) {
-      return String(key).startsWith("gbc-lab-save:") ? full() : put.call(this, value, key);
-    };
-    window.restoreTestStorage = () => {
-      window.Storage.prototype.setItem = write;
-      window.IDBObjectStore.prototype.put = put;
-    };
-  });
+  await refuseBatteryWrites(page);
   // Loading a state changes the cartridge memory, so there is something to save.
   await page.getByLabel("Next save").click();
   await page.getByRole("button", { name: "Load", exact: true }).click();
@@ -64,6 +68,72 @@ test("eject stops on a failed battery write and a completed hold keeps the libra
   assert.ok((await savedRecords(page)).some(([key]) => key.startsWith("gbc-lab-save:")));
   await page.locator(".idle-open").click();
   assert.equal(await game.count(), 1);
+});
+
+test("a cartridge swap waits for the current save and can be retried after storage recovers", async (t) => {
+  const page = await openDesk(t);
+  await addCart(page, { title: "SECOND", banks: 4 });
+  await page.keyboard.press("Escape");
+  await waitForControls(page);
+  await playCart(page, { title: "FIRST", type: 3, ram: 2 });
+  await openRing(page);
+  await refuseBatteryWrites(page);
+  const bytes = globalThis.Buffer.alloc(8192, 7);
+  await page.getByLabel("Import cartridge save file").setInputFiles({
+    name: "first.sav", mimeType: "application/octet-stream", buffer: bytes,
+  });
+  await page.getByText("Save loaded into memory only.").waitFor();
+  await closeRing(page);
+
+  const swap = async () => {
+    await page.locator(".tray-handle").click();
+    await waitForControls(page);
+    await page.getByLabel("Search game library").fill("SECOND");
+    await page.locator(".tabletop-cartridge").click({ delay: 1150 });
+  };
+  await swap();
+  await page.getByText("Battery save failed. Cartridge still inserted.").waitFor();
+  await waitForControls(page);
+  await page.locator('.cartridge-hover-target[aria-label$="FIRST"]').waitFor();
+  assert.equal(await page.locator(".cartridge-flight").count(), 0);
+
+  await page.evaluate(() => window.restoreTestStorage());
+  await swap();
+  await page.locator('.cartridge-hover-target[aria-label$="SECOND"]').waitFor();
+  await waitForControls(page);
+  const [, value] = (await savedRecords(page)).find(([key]) => key.startsWith("gbc-lab-save:"));
+  assert.equal(JSON.parse(value).ram, bytes.toString("base64"));
+});
+
+test("switching consoles stops on a failed battery write and succeeds after storage recovers", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "SWITCHSAFE", type: 3, ram: 2 });
+  await openRing(page);
+  await refuseBatteryWrites(page);
+  const bytes = globalThis.Buffer.alloc(8192, 9);
+  await page.getByLabel("Import cartridge save file").setInputFiles({
+    name: "switchsafe.sav", mimeType: "application/octet-stream", buffer: bytes,
+  });
+  await page.getByText("Save loaded into memory only.").waitFor();
+  await closeRing(page);
+
+  const switchToGbc = async () => {
+    await openMenu(page, "Options");
+    await page.locator(".model-switch button", { hasText: "GBC" }).click();
+    const prompt = page.getByRole("alertdialog");
+    await prompt.getByRole("button", { name: "SWITCH TO GBC" }).click();
+  };
+  await switchToGbc();
+  await page.getByText("Battery save failed. Console not changed.").waitFor();
+  await page.locator(".console-wrap.model-dmg").waitFor();
+
+  await closeMenu(page);
+  await page.evaluate(() => window.restoreTestStorage());
+  await switchToGbc();
+  await page.locator(".console-wrap.model-cgb").waitFor();
+  await waitForControls(page);
+  const [, value] = (await savedRecords(page)).find(([key]) => key.startsWith("gbc-lab-save:"));
+  assert.equal(JSON.parse(value).ram, bytes.toString("base64"));
 });
 
 test("older saves move across once, stay as a backup and follow later changes", async (t) => {
@@ -241,6 +311,18 @@ test("one backup file brings back every save, and a damaged one changes nothing"
   const backup = readFileSync(await (await download).path());
   const saves = await stored();
   assert.equal(saves.length, 2);
+
+  // The file still parses, but one bad character makes the RAM unreadable.
+  const damaged = JSON.parse(backup.toString());
+  const battery = damaged.entries.find((entry) => entry.type === "battery");
+  const data = JSON.parse(battery.value);
+  battery.value = JSON.stringify({ ...data, ram: "!" + data.ram.slice(1) });
+  await page.getByLabel("Restore all GAMEBOY LAB saves from backup").setInputFiles({
+    name: "damaged.json", mimeType: "application/json", buffer: globalThis.Buffer.from(JSON.stringify(damaged)),
+  });
+  await page.locator(".app-data-status").filter({ hasText: "INVALID BACKUP" }).waitFor();
+  assert.equal(await page.getByRole("alertdialog").count(), 0);
+  assert.deepEqual(await stored(), saves);
 
   // A new browser with nothing in it.
   const other = await openDesk(t);

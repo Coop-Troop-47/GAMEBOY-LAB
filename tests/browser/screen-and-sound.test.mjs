@@ -199,6 +199,9 @@ test("console buttons are quiet until they are switched on, and in screen-only m
   await page.getByRole("button", { name: "Button sounds" }).click();
   await page.keyboard.press("Escape");
   await waitForControls(page);
+  // Let the closing Options drawer finish its slide before recording button clicks.
+  await page.waitForFunction(() => document.querySelector("#options-drawer")?.getAnimations().length === 0);
+  await page.waitForTimeout(80);
   assert.deepEqual(await press(), ["buttonDown", "buttonUp"], "once down and once up");
 
   await page.locator('.desk-button[aria-label="Screen only"]:enabled').click();

@@ -5,6 +5,7 @@ import { modelLabel } from "./lib/format";
 import { createSaveArchive, parseSaveArchive, replaceSaveArchive } from "./lib/saveArchive";
 import { decodeSaveFile, encodeSaveFile } from "./lib/saveFile";
 import { saveStore } from "./lib/saveStore";
+import { drawBlankScreen } from "./lib/screenScenes";
 import { decodeStateValue, encodeStateValue } from "./lib/stateCodec";
 
 // One frozen instant of a game, with the picture that was on its LCD.
@@ -43,7 +44,7 @@ export function useSaveCenter({
   } = storage;
   const { pauseGame, resumeGame, dropResumeOffer } = pause;
   const { flushAudio } = audio;
-  const { lcdRendererRef, presentFrame } = display;
+  const { sourceCanvasRef, lcdRendererRef, presentFrame } = display;
 
   const [backupStatus, setBackupStatus] = useState("READY");
   const [confirmingSlot, setConfirmingSlot] = useState(null);
@@ -278,20 +279,27 @@ export function useSaveCenter({
       if (romRef.current) {
         const displayTitle = titleRef.current;
         const currentModel = modelRef.current;
+        const restoredBattery = readStoredBattery(romKeyRef.current);
         const emulator = newEmulator(currentModel);
-        const header = emulator.loadROM(
-          romRef.current,
-          readStoredBattery(romKeyRef.current),
-        );
+        const header = emulator.loadROM(romRef.current, restoredBattery);
         emulatorRef.current = emulator;
         dropResumeOffer();
         setInfo({ ...header, title: displayTitle || header.title });
         setSaveStatus(header.battery
-          ? readStoredBattery(romKeyRef.current) ? "RESTORED" : "READY"
+          ? restoredBattery ? "RESTORED" : "READY"
           : "NOT SUPPORTED");
         lcdRendererRef.current?.resetPersistence();
 
         flushAudio();
+        boot.waitForPicture(true);
+        const context = sourceCanvasRef.current?.getContext("2d", { alpha: false });
+        if (context) {
+          drawBlankScreen(context, currentModel);
+          lcdRendererRef.current?.uploadFrame(
+            context.getImageData(0, 0, GAMEBOY_WIDTH, GAMEBOY_HEIGHT).data,
+            { resetHistory: true },
+          );
+        }
         boot.startCartridge(emulator.bootEnabled);
 
         runningRef.current = true;

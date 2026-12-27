@@ -23,7 +23,7 @@ export function useCartridgeLoader({
   setCartridgeHovered, setConfirmingSlot, setSaveFeedback, setUnsupportedCart, setMessage,
 }) {
   const {
-    emulatorRef, romRef, romKeyRef, romNameRef, boot, runningRef, modelRef, resumeOfferRef,
+    emulatorRef, romRef, romKeyRef, romNameRef, boot, runningRef, pausedRef, pauseReasonRef, modelRef, resumeOfferRef,
     model, setModelState, setInfo, status, setStatus, setRunning, setDiagnostics, updateResumeOffer,
   } = session;
   const {
@@ -51,6 +51,7 @@ export function useCartridgeLoader({
       present: cartridgePresent,
     };
     const previousStatus = status;
+    const previousPauseReason = pausedRef.current ? pauseReasonRef.current : null;
     const hadRunningCartridge = Boolean(runningRef.current && romRef.current);
     const powerDownStarted = window.performance.now();
     const flight = liftCartridge(entry.id, deviceRigRef.current, drop);
@@ -67,7 +68,7 @@ export function useCartridgeLoader({
     setCartridgeSwitching(true);
     setCartridgeStarting(true);
     setStatus("Changing cartridge");
-    saveBattery();
+    const savingBattery = saveBattery();
     const keepingPlace = keepPlace();
     flushAudio();
     closeDrawers();
@@ -94,6 +95,11 @@ export function useCartridgeLoader({
       const { artwork, artworkSource } = entry.artwork
         ? { artwork: entry.artwork, artworkSource: entry.artworkSource || "cached" }
         : await resolveRomArtwork({ bytes, fileName, title: romTitle, system, seed: hash });
+      // Save during the lift. As with eject, keep the old game available for
+      // download if neither browser store could take its cartridge save.
+      if (hadRunningCartridge && !await savingBattery) {
+        throw new Error("Battery save failed. Cartridge still inserted.");
+      }
       if (!switchIsCurrent()) return;
 
       const remainingPowerFade = Math.max(
@@ -294,6 +300,7 @@ export function useCartridgeLoader({
         runningRef.current = true;
         setRunning(true);
         if (pauseRestoredGame) pauseGame("menu");
+        else if (previousPauseReason && previousPauseReason !== "menu") pauseGame(previousPauseReason);
         else if (!resumeOfferRef.current) resumeGame();
         setStatus(previousStatus);
       } else {

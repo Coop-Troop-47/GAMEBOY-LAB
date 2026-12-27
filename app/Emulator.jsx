@@ -122,7 +122,36 @@ export default function Emulator() {
   const [wornShell, shellTurning] = useShellColour({
     rigRef: deviceRigRef, model, colour: shellColour, wide: sideways, viewMode, lockUntil,
   });
-  const settingsLocked = Boolean(viewModeTransition || cartridgeSwitching || motionLocked || queuedModel || queuedShell);
+  const presentationAnimationLocked = Boolean(
+    viewModeTransition
+    || cartridgeSwitching
+    || cartridgePreflight
+    || cartridgeInserting
+    || showSaveTooltip
+    || saveTooltipFading
+  );
+  const display = useLcd({
+    preferences, emulatorRef, runningRef, modelRef, cartridgeSwitchingRef, model, running, paused,
+    pauseReason, dragging, cartridgePresent, cartridgeSwitching, cartridgeBusy,
+    cartridgeScreenCovered, excited: Boolean(pickedCart), resumeOffer,
+  });
+  const {
+    canvasRef, transitionCanvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
+    resetPersistence,
+  } = display;
+  const settingsLockedBase = Boolean(viewModeTransition || cartridgeSwitching || motionLocked || queuedModel || queuedShell);
+  const {
+    consoleWrapRef, captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
+    setCartridgeHovered, switchViewMode, viewModeQueued, resizeWithWheel, scaleToast, resolvedFrameWidth,
+    resolvedContentWidth, resolvedBezelWidth,
+  } = useConsoleLayout({
+    model, form, viewMode, viewModeTransition, setViewModeTransition, setViewMode: setPreference.viewMode, integerScaling,
+    manualScale, setManualScale: setPreference.manualScale, anyDrawerOpen, cartridgePresent, cartridgeInserting,
+    showSaveTooltip, cartridgePreflight, presentationAnimationLocked,
+    scaleAnimationLocked: presentationAnimationLocked || settingsLockedBase || cartridgeStarting,
+    screenFrameRef, deviceRigRef, lcdRendererRef, replayCartridgeInsertion, lockUntil, tray,
+  });
+  const settingsLocked = settingsLockedBase || viewModeQueued;
   const navigationLocked = settingsLocked || cartridgeStarting;
   // The game stands still while the arms move the LCD, until the cartridge is
   // back in, and until the console is back after the save ring. This is not a
@@ -144,35 +173,7 @@ export default function Emulator() {
     // Full screen has no buttons to hear, unless they are on a touch screen.
     buttonSounds: preferences.buttonSounds && (viewMode === "console" || touch),
   });
-  const presentationAnimationLocked = Boolean(
-    viewModeTransition
-    || cartridgeSwitching
-    || cartridgePreflight
-    || cartridgeInserting
-    || showSaveTooltip
-    || saveTooltipFading
-  );
   const scaleAnimationLocked = presentationAnimationLocked || navigationLocked;
-
-  const display = useLcd({
-    preferences, emulatorRef, runningRef, modelRef, cartridgeSwitchingRef, model, running, paused,
-    pauseReason, dragging, cartridgePresent, cartridgeSwitching, cartridgeBusy,
-    cartridgeScreenCovered, excited: Boolean(pickedCart), resumeOffer,
-  });
-  const {
-    canvasRef, transitionCanvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
-    resetPersistence,
-  } = display;
-  const {
-    consoleWrapRef, captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
-    setCartridgeHovered, switchViewMode, resizeWithWheel, scaleToast, resolvedFrameWidth,
-    resolvedContentWidth, resolvedBezelWidth,
-  } = useConsoleLayout({
-    model, form, viewMode, viewModeTransition, setViewModeTransition, setViewMode: setPreference.viewMode, integerScaling,
-    manualScale, setManualScale: setPreference.manualScale, anyDrawerOpen, cartridgePresent, cartridgeInserting,
-    showSaveTooltip, cartridgePreflight, presentationAnimationLocked, scaleAnimationLocked,
-    screenFrameRef, deviceRigRef, lcdRendererRef, replayCartridgeInsertion, lockUntil, tray,
-  });
 
   const pause = usePause({ session, flushAudio, anyDrawerOpen, pauseOnMenu: menuHoldsGame, backgroundPause });
   const storage = useSaveStorage({ session, offerResume });
@@ -229,11 +230,11 @@ export default function Emulator() {
   } = useConsoleChange({
     session, cartridge, storage, pause, display, captureConsoleSwap, newEmulator, pauseOnMenu,
     viewMode, shellColour, setPreference, anyDrawerOpen, drawerHidesConsole, closeDrawers, presentationAnimationLocked,
-    queuedModel, setQueuedModel, queuedShell, setQueuedShell,
+    queuedModel, setQueuedModel, queuedShell, setQueuedShell, setMessage,
   });
   const { highlightStart, chooseStart } = useResumeMenu({
     session, cartridge, pause, audio, readStoredBattery, resetPersistence, captureConsoleSwap, newEmulator,
-    anyDrawerOpen, pauseOnMenu: menuHoldsGame, menuInputRef,
+    anyDrawerOpen, pauseOnMenu: menuHoldsGame, menuInputRef, setMessage,
   });
 
   const chooseCompatibilityPalette = useCallback((id) => {

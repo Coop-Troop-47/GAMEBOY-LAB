@@ -9,10 +9,16 @@ import { LabelPress } from "./LabelPress";
 import "./catalogue.css";
 
 export function CataloguingOverlay({ cataloguing }) {
+  const reading = cataloguing?.phase === "reading";
   return (
     <>
-      {cataloguing && <CataloguingScene cataloguing={cataloguing} />}
-      <CatalogueSign cataloguing={cataloguing} />
+      {reading && (
+        <div className="catalogue-scrim" role="status" aria-label="Reading cartridge">
+          <span className="library-loader" aria-hidden="true" />
+        </div>
+      )}
+      {cataloguing && !reading && <CataloguingScene cataloguing={cataloguing} />}
+      <CatalogueSign cataloguing={reading ? null : cataloguing} />
     </>
   );
 }
@@ -52,7 +58,10 @@ function CataloguingScene({ cataloguing }) {
     if (phase === "checking") press.search();
     if (phase === "painting") press.paint(artwork);
     if (phase === "error") return throwOut(mount, press.reject());
-    if (phase === "shelving" || phase === "twin") return shelveCartridge(mount, id, { duplicate: phase === "twin", onDone: onShelved });
+    if (phase === "shelving" || phase === "twin") {
+      press.stop();
+      return shelveCartridge(mount, id, { duplicate: phase === "twin", onDone: onShelved });
+    }
   }, [phase, artwork, id, onShelved]);
 
   useLayoutEffect(() => () => buildRef.current?.(), []);

@@ -388,6 +388,8 @@ export function createLabelPress(mount) {
     },
     stop() {
       stopped = true;
+      // If decoding ran late, show the actual label under the unfinished plates.
+      canvas.hidden = true;
       window.cancelAnimationFrame(frame);
       grip?.cancel();
       sounds.forEach((stop) => stop());

@@ -103,7 +103,7 @@ one.
 
 <sub>
 
-[Release notes](release/v4.0.0.md) · [Accuracy](docs/accuracy-scorecard.md) · [For developers](docs/workbench.md) · [Licence](LICENSE.md) · [Third-party notices](docs/third-party-notices.md)
+[Release notes](release/v4.0.1.md) · [Accuracy](docs/accuracy-scorecard.md) · [For developers](docs/workbench.md) · [Licence](LICENSE.md) · [Third-party notices](docs/third-party-notices.md)
 
 GAMEBOY LAB is a fan project by Cooper Matthews and is not affiliated with Nintendo. Games,
 names and artwork shown in the pictures belong to their owners.
