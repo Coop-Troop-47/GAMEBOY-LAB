@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.png">
-  <img src="docs/images/readme/hero-light.png" alt="A Game Boy console on the GAMEBOY LAB desk, beside the open cartridge library">
-</picture>
+<img src="docs/images/readme/hero-dark.png" alt="A Game Boy Color on the GAMEBOY LAB desk, beside the open cartridge library">
 
 # GAMEBOY LAB
 
