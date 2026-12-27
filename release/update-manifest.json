@@ -1,12 +1,12 @@
 {
-  "version": "4.0.1",
-  "downloadUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/download/v4.0.1/gbc-lab.html",
-  "notesUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/tag/v4.0.1",
+  "version": "4.0.2",
+  "downloadUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/download/v4.0.2/gbc-lab.html",
+  "notesUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/tag/v4.0.2",
   "changes": [
     "Full screen works after ejecting a game and stays aligned during resizing.",
     "Adding a game no longer gets stuck on a second file or a slow cover.",
     "Cartridge and console swaps stop if the current game can’t save.",
-    "Restore checks for empty backups, damaged saves and invalid clocks.",
+    "Restoring a backup skips and names any damaged save, and brings back the rest.",
     "Loading a slot no longer leaves old button presses held down.",
     "The LCD recovers after a graphics reset, even during startup."
   ]
