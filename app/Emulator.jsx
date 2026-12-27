@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { CGB_COMPATIBILITY_PALETTES, GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { modelLabel } from "./lib/format";
+import { describeSkipped } from "./lib/saveArchive";
 import { saveStore } from "./lib/saveStore";
 import { createEmulator } from "./lib/session";
 import { CartridgeDock } from "./CartridgeControls";
@@ -535,7 +536,9 @@ export default function Emulator() {
         <SafetyPrompt
           eyebrow="REPLACE LOCAL SAVE DATA"
           title="Restore complete backup?"
-          detail={`${pendingRestore.fileName} contains ${pendingRestore.summary.batterySaves} cartridge saves and ${pendingRestore.summary.saveStates} save states across ${pendingRestore.summary.games} games. Continuing replaces every save currently cached by GAMEBOY LAB.`}
+          detail={`${pendingRestore.fileName} contains ${pendingRestore.summary.batterySaves} cartridge saves and ${pendingRestore.summary.saveStates} save states across ${pendingRestore.summary.games} games. ${pendingRestore.skipped.length
+            ? `These can't be read and will be skipped: ${describeSkipped(pendingRestore.skipped)}. Continuing replaces every other save currently cached by GAMEBOY LAB.`
+            : "Continuing replaces every save currently cached by GAMEBOY LAB."}`}
           busy={backupStatus === "RESTORING"}
           confirmLabel={backupStatus === "RESTORING" ? "RESTORING…" : "REPLACE & RESTORE"}
           onCancel={cancelSaveRestore}

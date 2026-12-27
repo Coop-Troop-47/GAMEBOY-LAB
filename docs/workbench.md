@@ -334,6 +334,7 @@ the emulator framebuffer, save previews or LCD persistence history.
   changed since the last visit is copied in, so progress made in an older build
   is kept. Without IndexedDB, everything falls back to localStorage.
 - `saveArchive.js` checks a backup before confirmation and again before writing.
+  An unreadable save is skipped and named, and any local copy of it stays.
   A game's records must agree on RAM size, including when the ROM is absent.
   `GameBoy.importState` checks the CPU registers, memory and clock for backups,
   resume points and slot loads before copying state into the machine.

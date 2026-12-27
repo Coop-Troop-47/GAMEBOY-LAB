@@ -325,8 +325,10 @@ test("one backup file brings back every save, and a damaged one changes nothing"
   await page.getByLabel("Restore all GAMEBOY LAB saves from backup").setInputFiles({
     name: "damaged.json", mimeType: "application/json", buffer: globalThis.Buffer.from(JSON.stringify(damaged)),
   });
-  await page.locator(".app-data-status").filter({ hasText: "INVALID BACKUP" }).waitFor();
-  assert.equal(await page.getByRole("alertdialog").count(), 0);
+  // The rest can still be restored, but only after the player is told.
+  await page.getByRole("alertdialog").filter({ hasText: "will be skipped: BACKUP (cartridge save)." }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".app-data-status").filter({ hasText: "RESTORE CANCELLED" }).waitFor();
   assert.deepEqual(await stored(), saves);
 
   // A new browser with nothing in it.
@@ -347,6 +349,16 @@ test("one backup file brings back every save, and a damaged one changes nothing"
   await choose(backup);
   await question.getByRole("button", { name: "REPLACE & RESTORE" }).click();
   await other.locator(".app-data-status").filter({ hasText: "1 GAMES RESTORED" }).waitFor();
+  assert.deepEqual(await savedRecords(other), saves);
+
+  // One unreadable slot is named and skipped. The slot already here stays.
+  const mixed = JSON.parse(backup.toString());
+  const slot = mixed.entries.find((entry) => entry.type === "state");
+  slot.value = slot.value.slice(0, -20);
+  await choose(globalThis.Buffer.from(JSON.stringify(mixed)));
+  await question.filter({ hasText: "will be skipped: BACKUP (slot 1)." }).waitFor();
+  await question.getByRole("button", { name: "REPLACE & RESTORE" }).click();
+  await other.getByText("Skipped: BACKUP (slot 1).").waitFor();
   assert.deepEqual(await savedRecords(other), saves);
 });
 
