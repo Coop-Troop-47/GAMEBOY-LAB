@@ -1,0 +1,154 @@
+.capture-button {
+  position: relative;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.capture-button:disabled {
+  cursor: default;
+}
+.capture-button:disabled svg {
+  opacity: 0.35;
+}
+.capture-button svg {
+  position: relative;
+}
+.capture-button svg circle {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: scale 180ms var(--ease-spring);
+}
+.capture-button:active:not(:disabled) svg circle {
+  scale: 0.35;
+}
+/* Holding fills the button from below, then the clip starts. */
+.capture-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: var(--magenta);
+  clip-path: inset(100% 0 0);
+}
+.capture-button[data-holding="true"]::before {
+  clip-path: inset(0);
+  transition: clip-path 330ms steps(8, end) 120ms;
+}
+.desk-button.capture-button[data-recording="true"],
+.desk-button.capture-button[data-recording="true"]:hover:not(:disabled) {
+  background: var(--magenta);
+}
+.capture-button time {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.capture-button time::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--pen);
+  animation: clip-blink 1s steps(2, jump-none) infinite;
+}
+.capture-button[data-paused="true"] time::before {
+  animation-play-state: paused;
+}
+@keyframes clip-blink {
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* The print feeds out from under the top bar a line at a time, waits, then
+   tears off and drops away. */
+.app-shell .topbar {
+  position: relative;
+}
+.print-slot {
+  position: absolute;
+  z-index: 60;
+  top: 100%;
+  right: calc(var(--print-right) - 8px);
+  padding: 2px 8px 40px 40px;
+  clip-path: inset(2px -100vw -100vh -100vw);
+  filter: drop-shadow(-1px 0 var(--pen)) drop-shadow(3px 3px var(--pen));
+  pointer-events: none;
+}
+.game-print {
+  width: 152px;
+  margin: 0;
+  padding: 12px 10px 16px;
+  background: var(--card);
+  color: var(--pen);
+  --teeth: conic-gradient(from -45deg at 50% 100%, #0000 0 90deg, #000 0) 0 100% / 8px 5px repeat-x;
+  mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 4px) no-repeat, var(--teeth);
+  animation:
+    print-feed 900ms steps(18, end) both,
+    print-drop 520ms var(--ease-toss) 3600ms forwards;
+}
+.theme-dark .print-slot {
+  filter: drop-shadow(3px 3px var(--cyan));
+}
+.game-print img {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+.game-print figcaption {
+  display: grid;
+  gap: 5px;
+  padding-top: 10px;
+  font: 600 11px/1 var(--font-mono);
+  text-transform: uppercase;
+}
+.game-print small {
+  min-height: 1em;
+  font-size: 9.5px;
+}
+@keyframes print-feed {
+  from {
+    transform: translateY(-103%);
+  }
+}
+@keyframes print-drop {
+  to {
+    translate: 14px 60vh;
+    rotate: 19deg;
+    opacity: 0;
+  }
+}
+@media (max-width: 740px), (max-height: 530px) {
+  .capture-button time {
+    gap: 3px;
+    font-size: 10px;
+  }
+  .game-print {
+    width: 104px;
+    padding: 8px 7px 12px;
+  }
+  .game-print figcaption {
+    padding-top: 7px;
+    font-size: 9.5px;
+  }
+  .game-print small {
+    font-size: 8px;
+  }
+}
+/* Wider and shorter, so it stops above the game where the console sits under the
+   button. */
+@media (max-width: 1240px) and (min-height: 531px) {
+  .game-print {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: center;
+    gap: 8px;
+    width: 146px;
+    padding: 8px 7px 12px;
+  }
+  .game-print figcaption {
+    padding: 0;
+    line-height: 1.25;
+  }
+}

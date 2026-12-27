@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { FrameClock, FRAME_DURATION } from "../app/lib/frameClock.js";
+import { BootSequence } from "../app/lib/bootSequence.js";
+
+test("catch-up respects the CPU budget and bounds the backlog after a long stall", () => {
+  let time = 0;
+  const clock = new FrameClock(() => time);
+  const core = { runFrame() { time += 3; } };
+  assert.equal(clock.advance(core, 0, 4), 0);
+  assert.equal(clock.advance(core, 2000, 4), 2);
+  assert.equal(time, 6);
+  assert.equal(clock.backlog, 12 * FRAME_DURATION);
+  clock.reset(5000);
+  assert.equal(clock.advance(core, 5016, 4), 0);
+  assert.equal(clock.advance(core, 5017, 4), 1);
+});
+
+test("fixed frame skipping only changes presentation, and changing presets resets the phase", () => {
+  let calls = 0;
+  const core = { runFrame() { calls++; } };
+  const clock = new FrameClock(() => 0);
+  clock.reset(0);
+  const visible = [];
+  for (let i = 1; i <= 7; i++) {
+    const frames = clock.advance(core, 17 * i, 8);
+    if (clock.shouldPresent(frames, 2)) visible.push(i);
+  }
+  assert.equal(calls, 7);
+  assert.deepEqual(visible, [3, 6]);
+  clock.resetPresentation();
+  assert.equal(clock.shouldPresent(1, 1), false);
+  assert.equal(clock.shouldPresent(1, 1), true);
+});
+
+test("auto mode still presents under load after 50 ms", () => {
+  const clock = new FrameClock(() => 0);
+  const core = { runFrame() {} };
+  clock.reset(0);
+  assert.equal(clock.shouldPresent(clock.advance(core, 34, 4), "auto"), false);
+  assert.equal(clock.shouldPresent(clock.advance(core, 68, 4), "auto"), true);
+  clock.lastPresent = 68;
+  assert.equal(clock.shouldPresent(clock.advance(core, 85, 4), "auto"), true);
+});
+
+test("a restored state bypasses the fallback intro and clears the old frame wait", () => {
+  const boot = new BootSequence();
+  boot.waitForPicture(true);
+  boot.startCartridge(false);
+  assert.ok(boot.active && boot.pending);
+  boot.waited = 20;
+  boot.reset(true);
+  assert.ok(boot.native);
+  assert.equal(boot.active, false);
+  assert.equal(boot.pending, false);
+  assert.equal(boot.waited, 0);
+});

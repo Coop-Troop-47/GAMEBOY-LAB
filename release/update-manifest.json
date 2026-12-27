@@ -1,0 +1,13 @@
+{
+  "version": "4.0.0",
+  "downloadUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/download/v4.0.0/gbc-lab.html",
+  "notesUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/tag/v4.0.0",
+  "changes": [
+    "4.0.0 has no built-in games. To keep playing those, keep a copy of this file somewhere safe.",
+    "Press Download all saves before you update. If your saves are missing in 4.0.0, use Restore backup and add your games again.",
+    "Pick up cartridges, swap consoles and watch robotic arms take the whole thing apart.",
+    "The most accurate version yet: it passes every SameSuite and Mooneye acceptance test we run.",
+    "Up to ten save states per game, and Resume picks up where you left off.",
+    "Gamepads, sideways phone controls, new shell colours, desk sounds, screenshots and clips."
+  ]
+}

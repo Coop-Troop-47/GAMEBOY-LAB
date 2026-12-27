@@ -1,0 +1,36 @@
+/* The colours that more than one part of the app shares. They stay the same in
+   light and dark mode, and globals.css builds each theme from them. A colour
+   used in one place stays beside the part it paints, and every console case has
+   its own set at the top of hardware.css. */
+:root {
+  /* Paper and print. */
+  --night: #17191e; /* text on pale or bright colours */
+  --chalk: #f1f0e9; /* pale paper, and text on dark colours */
+  --moon: #f2f1e9; /* text in dark mode */
+  --card: #fdfcf5; /* top bar buttons and printed pictures */
+
+  /* Cartridges. */
+  --cart-ink: #24272e; /* outline, label and tags */
+  --cart-lift: #252632; /* side of a cartridge on the shelf or in the hand */
+  --cart-cast: #17182133; /* shadow it throws on the tray */
+
+  /* Consoles. */
+  --lcd-surround-dmg: #121719;
+  --lcd-surround-gbc: #0d0f13;
+  --desk-shadow: #1a1b2426; /* shadow a console or touch plate throws */
+  --plastic-shadow: #22123a; /* mixed in to darken any plastic */
+  --plastic-hole: #1d1a2b; /* mixed in for grooves and speaker holes */
+  --button-well: #1e1b29; /* behind the D-pad and an empty button hole */
+  --lettering: #f2ecd9; /* cream print on dark plastic */
+  --power-red: #ff394c;
+}
+
+/* The four inks of the drawing style. Pieces lifted out of the app for the
+   robotic arms do not inherit these, so consoleParts.js hands over the ones they
+   need. Defining them on :root would recolour the loose cartridge's shadow. */
+.app-shell {
+  --pen: #1a1b24; /* outlines and hard shadows */
+  --acid: #c3fa43;
+  --cyan: #42dfd4;
+  --magenta: #ff5081;
+}

@@ -1,0 +1,320 @@
+/* Adding a ROM. A blank cartridge spins in, a machine paints its label and it
+   goes to the shelf. */
+.catalogue-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 115;
+  padding: clamp(12px, 2vw, 28px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 44%, transparent);
+  backdrop-filter: blur(5px);
+}
+
+.catalogue-stage {
+  --catalogue-cart-width: min(430px, 72vw, calc((100dvh - 160px) * .8636));
+  position: relative;
+  width: min(980px, 100%);
+  min-height: min(610px, calc(100dvh - 24px));
+  display: grid;
+  place-items: center;
+}
+
+.catalogue-machine {
+  position: relative;
+  width: var(--catalogue-cart-width);
+  aspect-ratio: 57 / 66;
+  translate: 0 44px;
+}
+
+/* The arms work in page coordinates. The rear jaws are behind the cartridge. */
+.catalogue-arms {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: clip;
+  pointer-events: none;
+}
+.catalogue-arms.behind {
+  z-index: auto;
+}
+
+.catalogue-mount {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: perspective(1200px);
+}
+
+.catalogue-mount .inspection-tilt {
+  --cart-width: var(--catalogue-cart-width);
+  transition: none;
+}
+
+/* Covers exactly the area CartridgeGraphic gives the artwork. */
+.label-plates {
+  position: absolute;
+  left: calc(90 / 570 * 100%);
+  top: calc(120 / 660 * 100%);
+  width: calc(380 / 570 * 100%);
+  height: calc(380 / 660 * 100%);
+}
+
+/* The tray opens underneath while the cartridge flies to it. */
+.catalogue-scrim:is(.catalogue-shelving, .catalogue-twin) {
+  background: transparent;
+  backdrop-filter: none;
+  transition: background-color 220ms;
+}
+/* A cartridge lying in the tray has no glint. */
+.catalogue-shelving .inspection-front::after {
+  opacity: 0;
+  transition: opacity 500ms;
+}
+/* The empty spot keeps the outline of the cartridge on its way. */
+[data-arriving] :is(.tabletop-cartridge-graphic, .library-cartridge-graphic) {
+  filter: brightness(0);
+  opacity: 0.1;
+}
+
+/* An open cartridge is its front shell and the front half of its sides. The lid has
+   the back and the other half. */
+.cart-inside,
+.cart-board,
+.cart-lid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cart-lid {
+  transform-style: preserve-3d;
+}
+.inspection-tilt:not([data-open]) .cart-inside,
+.cart-board,
+.cart-lid,
+.loose-screw,
+/* Until the screw is in, its hole is empty. */
+.inspection-tilt[data-unscrewed] .back-screw :is(.screw-head, .screw-lobe, .screw-glint),
+.loose-screw :is(.screw-well, .screw-hole),
+.inspection-tilt[data-open] > .inspection-back {
+  visibility: hidden;
+}
+.inspection-tilt[data-open] > :is(.cart-edge, .cart-chamfer) {
+  clip-path: inset(0 50% 0 0);
+}
+.inspection-tilt[data-open] > .cart-end {
+  clip-path: inset(50% 0 0);
+}
+/* The lid is turned round to face you, so its half is the same one. */
+.cart-lid > :is(.cart-edge, .cart-chamfer) {
+  clip-path: inset(0 50% 0 0);
+}
+.cart-lid > .cart-end {
+  clip-path: inset(50% 0 0);
+}
+.cart-lid > .cart-edge.left {
+  left: 3.3%;
+}
+.cart-lid > .cart-edge.right {
+  left: 98.6%;
+}
+.cart-lid > .cart-chamfer.left {
+  left: 6.1%;
+}
+.cart-lid > .cart-chamfer.right {
+  left: 95.75%;
+}
+.cart-lid > .inspection-back {
+  transform: translateZ(calc(var(--thickness) * .5));
+  inset: .4% 1.4% 2.6% 3.3%;
+}
+.cart-inside {
+  transform: translateZ(calc(var(--thickness) * .38)) rotateY(180deg);
+  backface-visibility: hidden;
+}
+/* The connector is on the board, so an empty shell has no contacts. */
+.inspection-tilt[data-open] .cart-end.bottom {
+  background: var(--cart-notch);
+}
+.inside-floor {
+  fill: var(--cart-shell);
+  stroke: var(--cart-outline);
+  stroke-width: 8;
+}
+.inside-well {
+  fill: color-mix(in srgb, var(--cart-notch) 82%, var(--cart-highlight));
+}
+.inside-ribs {
+  fill: none;
+  stroke: var(--cart-highlight);
+  stroke-width: 8;
+}
+.inside-post {
+  fill: var(--cart-grip);
+  stroke: var(--cart-outline);
+  stroke-width: 4;
+}
+.inside-hole {
+  fill: var(--night);
+}
+.cart-board .finger {
+  fill: #dcb25a;
+  stroke: #8a6a26;
+}
+.cart-board .battery-ring {
+  fill: #f4cf2f;
+}
+.cart-board .battery-can {
+  fill: #9a9daa;
+}
+.cart-board .battery-weld {
+  fill: #c9c7cf;
+}
+.cart-board .ink-text {
+  fill: #b9b6c6;
+}
+.cart-board .hole {
+  fill: var(--cart-groove);
+}
+
+.label-press {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  visibility: hidden;
+  stroke: var(--pen);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.press-shade {
+  fill: #1a1b2440;
+  stroke: none;
+}
+.press-rail {
+  fill: #8f8a9e;
+}
+.press-shine {
+  fill: none;
+  stroke: #ffffff90;
+  stroke-width: 4;
+}
+.press-groove {
+  fill: none;
+  stroke: #1a1b2466;
+  stroke-width: 4;
+}
+.press-head {
+  --press: var(--acid);
+}
+.press-left {
+  --press: var(--cyan);
+}
+.press-right {
+  --press: var(--magenta);
+}
+.press-panel {
+  fill: var(--acid);
+}
+.press-bolt {
+  fill: var(--pen);
+  stroke: none;
+}
+.press-post,
+.press-body {
+  fill: var(--press);
+}
+.press-side {
+  fill: color-mix(in srgb, var(--press) 58%, var(--pen));
+}
+.press-shoe {
+  fill: var(--lettering);
+}
+.press-bed {
+  fill: #23202b;
+}
+.press-pin {
+  fill: #5b5768;
+  stroke: none;
+}
+
+/* The sign outlasts the scene, so it hangs from the page on two rods of its own. */
+.catalogue-sign {
+  --dot: min(5px, (100vw - 40px) / 89);
+  --rods: clamp(8px, 2.6vh, 24px);
+  position: fixed;
+  top: var(--rods);
+  left: 50%;
+  z-index: 116;
+  translate: -50% 0;
+  padding: 5px;
+  border: 2.5px solid var(--pen);
+  border-radius: 6px;
+  background: #4a4755;
+  box-shadow: inset 0 2px #ffffff38, inset 0 -3px #00000038, 5px 5px 0 var(--desk-shadow);
+  transform-origin: 50% calc(-1 * var(--rods));
+  pointer-events: none;
+  animation: catalogue-sign-down 420ms both;
+}
+.catalogue-sign::before {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 14%;
+  right: 14%;
+  height: 100px;
+  content: "";
+  border: solid var(--pen);
+  border-width: 0 5px;
+}
+.catalogue-sign canvas {
+  display: block;
+  width: calc(var(--dot) * 89);
+  height: calc(var(--dot) * 13);
+  border-radius: 2px;
+  color: #30333d; /* dark side of a dot */
+  background: var(--cart-ink);
+}
+.catalogue-sign[data-leaving] {
+  animation: catalogue-sign-up 260ms cubic-bezier(.5, 0, .85, .6) both;
+}
+@keyframes catalogue-sign-down {
+  from { transform: translateY(-160px); animation-timing-function: cubic-bezier(.5, 0, .8, .7); }
+  45% { transform: translateY(5px); animation-timing-function: ease-out; }
+  70% { transform: translateY(-3px); animation-timing-function: ease-in-out; }
+  to { transform: none; }
+}
+@keyframes catalogue-sign-up {
+  25% { transform: translateY(5px); }
+  to { transform: translateY(-160px); }
+}
+
+/* Why a file was turned away, on a slip under the sign. */
+.catalogue-reason {
+  position: fixed;
+  top: calc(clamp(8px, 2.6vh, 24px) + 100px);
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: min(440px, 88vw);
+  margin: 0;
+  translate: -50% 0;
+  padding: 9px 14px;
+  color: var(--night);
+  border: 2px solid var(--pen);
+  border-radius: 3px;
+  background: var(--card);
+  font: 700 14px/1.3 var(--sans);
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (max-width: 700px) {
+  .catalogue-stage {
+    min-height: calc(100dvh - 24px);
+  }
+}

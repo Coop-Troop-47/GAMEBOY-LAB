@@ -1,0 +1,1238 @@
+/* Shared type, focus treatment and edge colour across all four drawers. */
+.app-shell .control-deck {
+  --edge-accent: var(--cyan);
+  font-family: var(--sans);
+  background: var(--paper);
+  border-color: var(--pen);
+  border-width: 2px;
+  overscroll-behavior: contain;
+  --panel: color-mix(in srgb, var(--paper) 55%, white);
+  --soft: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  --rule: color-mix(in srgb, var(--ink) 26%, var(--paper));
+  --muted: color-mix(in srgb, var(--ink) 71%, var(--paper));
+  --gutter: 26px;
+  --radius: 5px;
+  padding: 0 var(--gutter) 32px;
+  scrollbar-color: var(--rule) transparent;
+  scrollbar-width: thin;
+  scroll-padding-top: 90px;
+}
+.app-shell .emulation-deck {
+  --edge-accent: var(--acid);
+}
+.app-shell .library-deck,
+.app-shell .save-deck {
+  --edge-accent: var(--magenta);
+}
+/* The line on a drawer's leading edge belongs to the drawer, so it is always there
+   and rides in and out with it. Away, a drawer rests more than a line's width off
+   the page. The tray rests right at the edge, so its line comes out with it. */
+.app-shell .control-deck {
+  box-shadow: -5px 0 var(--edge-accent);
+}
+.app-shell .library-deck {
+  box-shadow: min(5px, var(--tray-width) * var(--tray-out)) 0 var(--edge-accent);
+}
+.shell-picker {
+  margin-top: 18px;
+}
+.shell-picker > div {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 54px));
+  gap: 2px;
+}
+.shell-picker > div > .option-label {
+  grid-column: 1/-1;
+  margin: 12px 0 2px;
+}
+.control-deck .shell-picker .option-label b {
+  margin-left: 6px;
+  color: var(--ink);
+}
+.shell-picker button {
+  height: 58px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+.shell-picker .console-option-icon {
+  width: 30px;
+  height: 40px;
+  transition: translate 160ms var(--ease-rise);
+}
+.shell-picker .console-icon-shell {
+  stroke: var(--pen);
+  stroke-width: 2.5;
+}
+/* At this size a see-through case is mostly the colour of its board. */
+.console-option-icon[data-shell="transparent"] .console-icon-shell {
+  fill: #86bfaa;
+}
+.console-option-icon[data-shell="clear"] .console-icon-shell {
+  fill: #d6eade;
+}
+.shell-picker button:not(:disabled):hover .console-option-icon,
+.shell-picker button[aria-pressed="true"] .console-option-icon {
+  translate: 0 -3px;
+}
+.shell-picker button[aria-pressed="true"] {
+  background: var(--soft);
+  box-shadow: inset 0 -4px var(--edge-accent);
+}
+.shell-picker button:disabled {
+  cursor: default;
+}
+.control-deck .palette-picker {
+  border: none;
+  padding: 0;
+  margin-top: 18px;
+}
+.control-deck .palette-picker :is(span:first-child, select, small) {
+  font: 600 11px/1.4 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+.control-deck .palette-picker select {
+  border-radius: 3px;
+}
+.control-deck .palette-picker small {
+  text-transform: none;
+}
+.control-deck .palette-swatches {
+  position: static;
+  gap: 2px;
+}
+.control-deck .palette-swatches i {
+  flex: 1;
+  height: 10px;
+}
+.app-shell[data-hints="false"] .palette-picker small {
+  display: none;
+}
+
+.control-deck .keybind-grid > div {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+.control-deck .keybind-grid span {
+  font: 600 11px/1.3 var(--font-mono);
+  letter-spacing: 0;
+}
+.app-shell .safety-prompt {
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  border-radius: 6px;
+  box-shadow: 5px 5px var(--magenta);
+}
+.app-shell .safety-prompt h2 {
+  font:
+    400 24px/1.05 "Archivo Black",
+    sans-serif;
+  letter-spacing: -0.045em;
+  text-transform: none;
+}
+.app-shell .safety-prompt > span,
+.app-shell .safety-prompt-actions button {
+  font: 600 12px/1.2 var(--font-mono);
+  letter-spacing: 0;
+}
+/* All drawers use the same header, page spacing and input states. */
+.theme-dark .control-deck {
+  --panel: #242630;
+}
+.app-shell .control-deck [hidden] {
+  display: none !important;
+}
+.app-shell .control-deck .drawer-heading {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 76px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 14px var(--gutter);
+  background: var(--paper);
+  color: var(--ink);
+  border: none;
+  box-shadow: none;
+}
+.drawer-heading .drawer-symbol {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--pen);
+  background: var(--edge-accent);
+}
+.drawer-heading .drawer-symbol svg {
+  width: 24px;
+  height: 24px;
+}
+.app-shell .drawer-heading h2 {
+  font:
+    400 25px/1.05 "Archivo Black",
+    sans-serif;
+  letter-spacing: -0.055em;
+  text-transform: none;
+  margin: 0;
+}
+.drawer-heading .drawer-count {
+  font: 600 13px/1 var(--font-mono);
+  padding: 6px 9px;
+  letter-spacing: 0;
+}
+.app-shell .control-deck .drawer-heading button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 36px;
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  border-radius: var(--radius);
+  transition:
+    color 140ms,
+    background 140ms,
+    scale 85ms ease-out;
+  cursor: pointer;
+}
+.app-shell .control-deck .drawer-heading button:is(:hover, :focus-visible) {
+  background: var(--edge-accent);
+  color: var(--pen);
+  box-shadow: none;
+  translate: none;
+}
+.app-shell .control-deck .drawer-heading button:active {
+  scale: 0.95;
+}
+.app-shell .control-deck .deck-section {
+  border: 0;
+  padding: 24px 0 0;
+}
+.control-deck .deck-section:not([hidden]) ~ .deck-section:not([hidden]) {
+  margin-top: 6px;
+}
+.control-deck .section-heading {
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.control-deck .section-heading > span {
+  display: none;
+}
+.control-deck .section-heading .setting-icon {
+  width: 25px;
+  height: 25px;
+  stroke-width: 2.25;
+  color: var(--ink);
+}
+.control-deck .section-heading h2 {
+  font: 700 21px/1.15 var(--sans);
+  text-transform: none;
+  letter-spacing: -0.045em;
+}
+.control-deck .section-heading p,
+.control-deck .insert-tip {
+  font: 600 11px/1.5 var(--font-mono);
+  color: var(--muted);
+  letter-spacing: 0;
+  text-transform: none;
+  margin: 3px 0 0;
+}
+.control-deck .drawer-tabs,
+.control-deck .segmented,
+.tabletop-filter-tabs,
+.library-views {
+  background: var(--soft);
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.control-deck .drawer-tabs {
+  display: flex;
+  margin-top: 12px;
+}
+@media (min-height: 521px) {
+  #options-drawer {
+    scroll-padding-top: 156px;
+  }
+  #options-drawer .drawer-tabs {
+    position: sticky;
+    top: 88px;
+    z-index: 9;
+    box-shadow: 0 0 0 13px var(--paper);
+  }
+}
+@media (max-width: 480px) and (min-height: 521px) {
+  #options-drawer .drawer-tabs {
+    top: 76px;
+  }
+}
+.control-deck .drawer-tabs button,
+.control-deck .segmented button,
+.tabletop-filter-tabs button,
+.library-views button {
+  cursor: pointer;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  border: 0;
+  min-height: 34px;
+  min-width: 0;
+  padding: 0 7px;
+  background: none;
+  border-radius: 5px;
+  font: 700 14px/1.1 var(--sans);
+  letter-spacing: -0.02em;
+  text-transform: none;
+  transition:
+    background-color 140ms,
+    color 140ms;
+}
+.control-deck .drawer-tabs button {
+  flex: auto;
+  white-space: nowrap;
+}
+.control-deck .segmented::before {
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--segment-count));
+  background: var(--panel);
+  box-shadow: 0 1px 3px #0002;
+  border-radius: 5px;
+}
+.control-deck .segmented button.active {
+  color: var(--ink);
+}
+.control-deck .segmented button:not(:disabled):hover,
+.control-deck :is(.drawer-tabs, .tabletop-filter-tabs, .library-views) button:hover {
+  background: var(--rule);
+  color: var(--ink);
+}
+
+.control-deck .segmented button.active:not(:disabled):hover {
+  background: var(--edge-accent);
+  color: var(--pen);
+}
+.control-deck .segmented.model-switch button {
+  min-height: 72px;
+  gap: 12px;
+}
+.control-deck .segmented.model-switch button b {
+  font:
+    400 19px/1 "Archivo Black",
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.control-deck .segmented.model-switch button :is(b, small) {
+  color: inherit;
+}
+.control-deck .segmented.model-switch button small {
+  font: 600 11px/1 var(--font-mono);
+}
+.control-deck .segmented button:first-letter {
+  text-transform: uppercase;
+}
+.control-deck .option-stack {
+  gap: 17px 14px;
+}
+.control-deck .surface-picker,
+.control-deck :is(.hints-toggle, .touch-controls-toggle) {
+  grid-column: 1/-1;
+}
+.control-deck .option-label,
+.control-deck .range-control > span,
+.control-deck .range-control output,
+.control-deck .advanced-choice-heading {
+  font: 600 12px/1.3 var(--font-mono);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.control-deck .range-control output,
+.control-deck .advanced-choice-heading b {
+  color: var(--ink);
+}
+.control-deck .advanced-settings {
+  gap: 14px;
+}
+.control-deck .advanced-setting {
+  border: 0;
+  background: none;
+}
+.control-deck .advanced-choice {
+  padding: 0;
+}
+.control-deck .advanced-choice .setting-info {
+  margin: 4px 0 0;
+}
+.control-deck .advanced-setting .manual-scale-control {
+  padding: 0;
+}
+.manual-scale-control small {
+  color: var(--muted);
+  font: 600 11px/1.35 var(--font-mono);
+}
+.manual-scale-control .scale-default {
+  margin-left: auto;
+  min-height: 32px;
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: 600 12px/1 var(--font-mono);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    opacity 140ms,
+    transform 180ms ease-out,
+    background-color 140ms,
+    color 140ms;
+}
+.manual-scale-control .scale-default[data-default="true"] {
+  pointer-events: none;
+  opacity: 0;
+}
+.manual-scale-control .scale-default:enabled:is(:hover, :focus-visible) {
+  background: var(--edge-accent);
+  color: var(--pen);
+}
+.manual-scale-control .scale-default:enabled:active {
+  transform: translateY(2px);
+}
+.control-deck .advanced-choice .segmented button {
+  font-size: 13px;
+  padding-inline: 2px;
+}
+.control-deck .segmented.five-way button {
+  font-size: 12px;
+}
+.control-deck .segmented button:disabled {
+  cursor: default;
+}
+.control-deck .segmented .console-option-icon {
+  flex: none;
+}
+/* The stencil moves in whole 8px cells. Its leading 192px scatter pixels
+   along a diagonal. A delayed item starts on the fully transparent frame. */
+.control-deck:is(.open, .out) [data-reveal-pending] {
+  opacity: 0;
+}
+.control-deck:is(.open, .out) :is([data-revealed="pixel"]:not(.is-deleting), .library-empty p),
+.control-deck.open
+  :is(.setting-info[open] > p, .manual-scale-control, .scale-default[data-default="false"]),
+.control-deck.open :is(.palette-swatches, [data-feedback="true"]),
+.desk-message,
+.technical-readout.visible dl {
+  animation: pixel-reveal var(--reveal-time, 300ms) steps(var(--pixel-steps, 72), end)
+    var(--reveal-delay, 0ms) backwards;
+}
+.desk-message[data-leaving] {
+  animation: pixel-hide 260ms steps(72, end) both;
+}
+@keyframes pixel-reveal {
+  from,
+  to {
+    mask-image: url("./pixel-sweep.svg");
+    mask-repeat: no-repeat;
+    mask-size: 2048px 2048px;
+    /* Shadows appear with what casts them. */
+    mask-clip: no-clip;
+  }
+  from {
+    mask-position: -1024px -1024px;
+  }
+  to {
+    mask-position: calc(-1024px + 8px * var(--pixel-steps, 72))
+      calc(-1024px + 8px * var(--pixel-steps, 72));
+  }
+}
+
+/* The same squares, the other way. */
+@keyframes pixel-hide {
+  from,
+  to {
+    mask-image: url("./pixel-sweep.svg");
+    mask-repeat: no-repeat;
+    mask-size: 2048px 2048px;
+    mask-clip: no-clip;
+  }
+  from {
+    mask-position: calc(-1024px + 8px * 72) calc(-1024px + 8px * 72);
+  }
+  to {
+    mask-position: -1024px -1024px;
+  }
+}
+
+/* A new theme crosses the whole desk in the same pattern. themeSweep.js
+   sizes the pixels to the window. The old theme waits underneath. */
+html[data-theme-sweep]::view-transition {
+  pointer-events: none;
+}
+/* A game in play keeps its own live screen while the desk changes around it. */
+html[data-theme-sweep] .app-shell:not(.is-paused, .drawer-open) .screen-frame {
+  view-transition-name: lcd;
+}
+html[data-theme-sweep]::view-transition-old(lcd) {
+  display: none;
+}
+html[data-theme-sweep]::view-transition-new(lcd) {
+  animation: none;
+}
+html[data-theme-sweep]::view-transition-image-pair(root) {
+  isolation: auto;
+}
+html[data-theme-sweep]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-sweep]::view-transition-new(root) {
+  animation: theme-sweep 640ms steps(var(--sweep-steps)) both;
+  mix-blend-mode: normal;
+}
+@keyframes theme-sweep {
+  from,
+  to {
+    mask-image: url("./pixel-sweep.svg");
+    mask-repeat: no-repeat;
+    mask-size: calc(256 * var(--sweep-cell)) calc(256 * var(--sweep-cell));
+  }
+  from {
+    mask-position: calc(-128 * var(--sweep-cell)) calc(-128 * var(--sweep-cell));
+  }
+  to {
+    mask-position: calc((var(--sweep-steps) - 128) * var(--sweep-cell))
+      calc((var(--sweep-steps) - 128) * var(--sweep-cell));
+  }
+}
+
+/* The outer row clips the flat strip. Only its vertical extent changes.
+   A separate radius on the strip would leave a gap at the corners. */
+.control-deck :is(.preference-toggle, .sound-toggle) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 9px 12px 9px 17px;
+  min-height: 50px;
+  gap: 10px;
+  font: 700 15px/1.25 var(--sans);
+  letter-spacing: -0.018em;
+  text-transform: none;
+  text-align: left;
+  transition:
+    border-color 140ms,
+    background-color 140ms;
+}
+.control-deck :is(.preference-toggle, .sound-toggle)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  border-radius: 0;
+  background: var(--edge-accent);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 180ms var(--ease-glide);
+  pointer-events: none;
+}
+.control-deck :is(.preference-toggle, .sound-toggle)[aria-pressed="true"]::before {
+  transform: scaleY(1);
+}
+.control-deck :is(.preference-toggle, .sound-toggle):not(:disabled):is(:hover, :focus-visible) {
+  border-color: var(--ink);
+  background-color: color-mix(in srgb, var(--panel) 90%, var(--edge-accent));
+}
+.control-deck :is(.preference-toggle, .sound-toggle) b {
+  font: 600 11px/1 var(--font-mono);
+  min-width: 45px;
+  flex: none;
+  translate: -5px 0;
+  border-radius: 5px;
+  padding: 7px 8px;
+  text-align: center;
+  background: var(--soft);
+  color: var(--muted);
+  transition:
+    translate 180ms steps(5),
+    color 180ms,
+    background 180ms;
+}
+.control-deck :is(.preference-toggle, .sound-toggle)[aria-pressed="true"] b {
+  translate: 0 0;
+  background: var(--acid);
+  color: var(--pen);
+}
+.control-deck .setting-info {
+  border: 0;
+  margin: 4px 0 0;
+  border-radius: var(--radius);
+}
+.control-deck .setting-info + :is(.preference-toggle, .advanced-setting, .manual-scale-control) {
+  margin-top: 12px;
+}
+.control-deck .setting-info summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 9px 35px 9px 16px;
+  font: 700 13px/1.4 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 6px;
+  color: var(--muted);
+  transition:
+    background-color 140ms,
+    color 140ms;
+}
+.control-deck .setting-info summary::after {
+  content: "";
+  right: 18px;
+  top: 46%;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  width: 7px;
+  height: 7px;
+  transform: translateY(-50%) rotate(45deg);
+  transition: transform 180ms;
+}
+.control-deck .setting-info[open] summary::after {
+  transform: translateY(-10%) rotate(225deg);
+}
+.control-deck .setting-info[open] {
+  background: var(--soft);
+}
+.control-deck .setting-info[open] summary {
+  color: var(--ink);
+}
+.control-deck .setting-info summary:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--edge-accent) 12%, transparent);
+  color: var(--ink);
+}
+.control-deck :is(.setting-info p, .backup-copy),
+.app-shell .safety-prompt p {
+  color: var(--muted);
+  font: 500 14px/1.5 var(--sans);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.control-deck .setting-info p {
+  padding: 3px 16px 14px;
+}
+.control-deck .setting-info p b {
+  color: var(--ink);
+}
+.control-deck .backup-copy {
+  margin: 0 0 18px;
+}
+.control-deck .app-data-actions {
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.app-data-status {
+  font: 600 12px/1.5 var(--font-mono);
+}
+.control-deck :focus-visible,
+.safety-prompt button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.control-deck .drawer-heading button:focus-visible {
+  outline-color: var(--edge-accent);
+}
+.app-shell .control-deck :is(.app-data-actions, .save-actions, .save-state-slot-actions) button,
+.app-shell
+  .control-deck
+  :is(.tabletop-add-button, .reset-bindings, .keybind-grid button, .library-empty button),
+.app-shell .safety-prompt-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  background: var(--panel, var(--paper));
+  color: var(--ink);
+  font: 700 14px/1.1 var(--sans);
+  letter-spacing: -0.015em;
+  min-height: 40px;
+  box-shadow: 0 2px var(--ink);
+  translate: 0;
+  transition:
+    background-color 140ms,
+    color 140ms,
+    box-shadow 85ms ease-out,
+    translate 85ms ease-out;
+  cursor: pointer;
+}
+.app-shell
+  .control-deck
+  :is(.app-data-actions, .save-actions, .save-state-slot-actions)
+  button:first-child,
+.app-shell
+  .control-deck
+  :is(.tabletop-add-button, .library-empty button, .keybind-grid button.listening) {
+  background: var(--acid);
+  color: var(--pen);
+  border-color: var(--pen);
+  box-shadow: 0 2px var(--pen);
+}
+.app-shell .safety-prompt-actions button.confirming {
+  background: var(--magenta);
+  color: var(--pen);
+  border-color: var(--pen);
+  box-shadow: 0 2px var(--pen);
+}
+.app-shell
+  .control-deck
+  :is(.app-data-actions, .save-actions, .save-state-slot-actions)
+  button:not(:disabled):hover,
+.app-shell
+  .control-deck
+  :is(.tabletop-add-button, .reset-bindings, .keybind-grid button, .library-empty button):not(
+    :disabled
+  ):hover,
+.app-shell .safety-prompt-actions button:hover {
+  background: var(--cyan);
+  color: var(--pen);
+  border-color: var(--pen);
+  box-shadow: 0 2px var(--pen);
+}
+.app-shell
+  .control-deck
+  :is(.app-data-actions, .save-actions, .save-state-slot-actions)
+  button:not(:disabled):active,
+.app-shell
+  .control-deck
+  :is(.tabletop-add-button, .reset-bindings, .keybind-grid button, .library-empty button):not(
+    :disabled
+  ):active,
+.app-shell .safety-prompt-actions button:active {
+  translate: 0 2px;
+  box-shadow: none;
+}
+
+/* One set of search, sort and view controls stays mounted across layouts. */
+.app-shell .library-deck {
+  --gutter: 28px;
+  padding-bottom: 0;
+}
+.tabletop-toolbar {
+  display: grid;
+  flex: none;
+}
+.library-search-row,
+.library-browse-row,
+.tabletop-search,
+.library-sort-control,
+.tabletop-filter-tabs,
+.library-views {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.library-search-row,
+.library-browse-row {
+  gap: 12px;
+}
+.library-browse-row {
+  justify-content: space-between;
+}
+.tabletop-search,
+.library-sort-control {
+  height: 44px;
+  transition:
+    box-shadow 140ms,
+    border-color 140ms;
+}
+.tabletop-search {
+  flex: 1;
+  padding-inline: 13px;
+  gap: 10px;
+}
+.tabletop-search svg,
+.library-sort-control svg {
+  flex: none;
+}
+.tabletop-search input,
+.library-sort-control select {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.tabletop-search input::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+.app-shell .tabletop-toolbar :is(select, input):focus {
+  outline: none;
+}
+.tabletop-toolbar :is(.tabletop-search, .library-sort-control):focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--cyan);
+}
+.library-sort-control select {
+  appearance: none;
+  padding: 0 26px 0 34px;
+  cursor: pointer;
+}
+.library-sort-control select option {
+  background: var(--panel);
+}
+.library-sort-control {
+  position: relative;
+  min-width: 110px;
+  width: 126px;
+  height: 38px;
+  margin-left: auto;
+}
+.library-sort-control svg {
+  position: absolute;
+  pointer-events: none;
+  left: 10px;
+  width: 17px;
+}
+.library-sort-control::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  rotate: 45deg;
+  top: 12px;
+  pointer-events: none;
+}
+.control-deck .tabletop-add-button {
+  padding: 0 18px;
+  height: 42px;
+}
+.tabletop-filter-tabs button,
+.library-views button {
+  min-width: 40px;
+  padding: 0 8px;
+}
+.tabletop-filter-tabs button {
+  min-width: 62px;
+}
+.library-views svg {
+  width: 18px;
+  height: 18px;
+}
+.app-shell .library-deck .library-results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-inline: calc(-1 * var(--gutter));
+  scrollbar-width: thin;
+  border-top: 1px solid var(--rule);
+  background: var(--cream);
+}
+.control-deck .library-results.library-tabletop {
+  scrollbar-color: var(--muted) var(--cream);
+}
+.control-deck .tabletop-surface {
+  background: radial-gradient(#7e7c8145 0.8px, transparent 1px) center / 14px 14px;
+  padding-top: 28px;
+  gap: 29px 18px;
+  /* One gliding in from past the edge must not bring up a scrollbar. */
+  overflow: clip;
+}
+/* Swiping up still scrolls. Pulling sideways or holding picks one up. */
+.tabletop-surface[data-loose] .tabletop-cartridge {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tabletop-surface[data-loose] .tabletop-cartridge:is(:active, [data-held]) {
+  cursor: grabbing;
+}
+/* The empty spot keeps the outline of the cartridge in your hand. */
+[data-held] :is(.tabletop-cartridge-graphic, .library-cartridge-graphic) {
+  filter: brightness(0);
+  opacity: 0.13;
+}
+.theme-dark [data-held] :is(.tabletop-cartridge-graphic, .library-cartridge-graphic) {
+  filter: brightness(0) invert(1);
+}
+.tabletop-cartridge[data-held] .tabletop-cartridge-caption {
+  opacity: 0.45;
+}
+.tabletop-surface .tabletop-cartridge-graphic {
+  filter: drop-shadow(4px 5px 0 var(--cart-cast));
+}
+.tabletop-surface .tabletop-cartridge-caption > b {
+  font: 700 12px/1 var(--sans);
+  letter-spacing: 0;
+}
+.tabletop-surface .tabletop-cartridge-caption .library-system-tag {
+  font: 600 10px/1.1 var(--font-mono);
+}
+.tabletop-surface .cart-shadow {
+  fill: var(--cart-lift);
+}
+.tabletop-surface .cart-label-shadow {
+  fill: var(--cart-groove);
+}
+.app-shell .library-deck .library-detail {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 24px;
+  margin-inline: -28px;
+  scrollbar-color: var(--muted) var(--cream);
+}
+.control-deck .library-footer {
+  position: relative;
+  bottom: auto;
+  margin-bottom: 0;
+  flex: none;
+}
+.control-deck .library-footer :is(small, span) {
+  font: 600 11px/1.2 var(--font-mono);
+}
+.app-shell .control-deck .library-card {
+  border: 1px solid var(--ink);
+  border-radius: 5px;
+  background: var(--paper);
+  box-shadow: 3px 3px var(--line);
+  align-items: center;
+  transition: box-shadow 180ms;
+}
+.app-shell .library-deck .library-card:is(:hover, :focus-within) {
+  box-shadow: 3px 3px var(--cyan);
+}
+.app-shell .library-deck .library-card.is-active {
+  box-shadow: 3px 3px var(--acid);
+}
+.control-deck .library-card h3 {
+  font: 700 18px/1.2 var(--sans);
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+.control-deck .library-card:not(:hover, :focus-within) .overflow-title-track {
+  animation: none;
+  transform: none;
+}
+.control-deck .library-card :is(dt, .library-system-tag) {
+  font: 600 10px/1.1 var(--font-mono);
+  letter-spacing: 0;
+}
+.control-deck .library-card :is(dd, .library-card-copy > p) {
+  font: 600 11px/1.2 var(--font-mono);
+  letter-spacing: 0;
+}
+.control-deck .library-card-actions button:first-child,
+.control-deck .save-state-slot-actions .save-state-save-button {
+  background: var(--acid);
+  color: var(--pen);
+}
+.control-deck .library-card-actions button:last-child:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  opacity: 1;
+}
+@media (max-width: 620px) {
+  .app-shell .library-deck .library-detail {
+    margin-inline: -18px;
+    padding: 14px 12px 24px;
+  }
+  .control-deck .library-footer {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+  .control-deck .library-footer small {
+    display: none;
+  }
+  .app-shell .library-deck {
+    padding-bottom: 0;
+  }
+  .app-shell .control-deck .library-card {
+    grid-template-columns: clamp(58px, 18vw, 92px) minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px;
+  }
+  .control-deck .library-card h3 {
+    font-size: 15px;
+  }
+  .control-deck .library-card dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .control-deck .library-card .library-cartridge-graphic {
+    width: 100%;
+    height: auto;
+  }
+  .control-deck .library-card.is-active .library-title-row {
+    padding-right: 0;
+  }
+  .control-deck .library-card.is-active::after {
+    right: auto;
+    left: 0;
+    font-size: 8px;
+    padding: 4px;
+    letter-spacing: 0;
+  }
+  .control-deck .library-card.is-active .library-cartridge-graphic {
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 620px) {
+  .app-shell .control-deck {
+    --gutter: 18px;
+  }
+  .tabletop-filter-tabs button {
+    min-width: 39px;
+  }
+  .library-views button {
+    min-width: 32px;
+  }
+  .library-browse-row,
+  .library-search-row {
+    gap: 8px;
+  }
+  .library-sort-control {
+    width: 102px;
+    min-width: 0;
+  }
+  .control-deck .tabletop-add-button {
+    padding: 0 10px;
+  }
+  .app-shell .drawer-heading h2 {
+    font-size: 22px;
+  }
+}
+@media (max-width: 480px) {
+  .control-deck .drawer-tabs button {
+    padding-inline: 4px;
+    font-size: clamp(11px, 3.45vw, 14px);
+  }
+  .control-deck .segmented button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .control-deck .option-stack {
+    grid-template-columns: 1fr;
+  }
+  .control-deck .segmented.model-switch button {
+    gap: 6px;
+  }
+  .control-deck .keybind-grid > div {
+    grid-template-columns: 1fr;
+  }
+  .app-shell .control-deck .drawer-heading {
+    min-height: 64px;
+    gap: 9px;
+  }
+  .control-deck .app-data-actions {
+    grid-template-columns: 1fr;
+  }
+  .control-deck .tabletop-filter-tabs button {
+    min-width: 35px;
+    padding: 0 5px;
+  }
+  .control-deck .library-views button {
+    min-width: 29px;
+    padding: 0 5px;
+  }
+  .control-deck .library-sort-control select {
+    padding-inline: 8px 20px;
+  }
+  .control-deck .library-sort-control svg {
+    display: none;
+  }
+  .control-deck .tabletop-search {
+    padding-inline: 9px;
+    gap: 7px;
+  }
+  .app-shell .drawer-heading h2 {
+    font-size: 20px;
+  }
+  .control-deck .drawer-count {
+    font-size: 11px;
+    padding: 5px;
+  }
+}
+
+/* Cartridge tray. Keep the games loose and the tools on a single flat surface. */
+.app-shell .library-deck .drawer-heading {
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
+  min-height: 69px;
+}
+.app-shell .library-deck .drawer-heading h2 {
+  text-transform: uppercase;
+}
+.library-deck .drawer-symbol {
+  display: none;
+}
+.library-deck .drawer-count {
+  border-radius: 3px;
+  color: var(--muted);
+  background: var(--soft);
+}
+.app-shell .library-deck .drawer-heading button {
+  border: 2px solid var(--pen);
+  border-radius: 4px;
+  background: var(--magenta);
+  color: var(--pen);
+  box-shadow: 2px 2px var(--pen);
+}
+.app-shell .library-deck .drawer-heading button:hover {
+  background: var(--cyan);
+  box-shadow: 2px 2px var(--pen);
+}
+.library-deck .tabletop-toolbar {
+  gap: 12px;
+  padding: 15px 0;
+}
+.library-deck :is(.tabletop-filter-tabs, .library-views, .library-sort-control, .tabletop-search) {
+  border-radius: 3px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+.library-deck :is(.tabletop-filter-tabs, .library-views) {
+  padding: 0;
+  overflow: hidden;
+}
+.library-deck :is(.tabletop-filter-tabs, .library-views) button {
+  min-height: 36px;
+  border-radius: 0;
+  color: var(--ink);
+  font: 600 13px/1 var(--font-mono);
+  text-transform: uppercase;
+}
+.library-deck :is(.tabletop-filter-tabs, .library-views) button + button {
+  border-left: 1px solid var(--ink);
+}
+.control-deck :is(.drawer-tabs, .tabletop-filter-tabs, .library-views) {
+  position: relative;
+  isolation: isolate;
+}
+.selection-rail {
+  position: absolute;
+  left: 0;
+  z-index: -1;
+  border-radius: 5px;
+  background: var(--cyan);
+  pointer-events: none;
+  transition:
+    transform 240ms var(--ease-tab),
+    width 180ms steps(8);
+}
+.tabletop-filter-tabs .selection-rail {
+  background: var(--acid);
+}
+.library-deck .selection-rail {
+  border-radius: 0;
+}
+.app-shell
+  .control-deck
+  :is(.drawer-tabs, .tabletop-filter-tabs, .library-views)
+  button[aria-pressed="true"] {
+  color: var(--pen);
+  background: transparent;
+}
+.control-deck .range-control:focus-within output {
+  animation: readout-tick 230ms steps(5);
+  color: var(--ink);
+}
+.control-deck .range-control input:active::-webkit-slider-thumb {
+  scale: 1.15 0.92;
+}
+.control-deck .range-control input:active::-moz-range-thumb {
+  scale: 1.15 0.92;
+}
+@keyframes readout-tick {
+  40% {
+    translate: 0 -3px;
+  }
+}
+.app-shell .library-deck .tabletop-add-button {
+  text-transform: uppercase;
+}
+.library-deck .library-sort-control select {
+  font: 600 13px/1 var(--font-mono);
+  text-transform: uppercase;
+}
+.library-deck .tabletop-search input {
+  font: 600 14px/1 var(--font-mono);
+}
+.library-deck .library-card-actions button {
+  font: 600 12px/1 var(--font-mono);
+  border-radius: 3px;
+}
+.control-deck .range-control input {
+  margin-block: 12px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 8px, var(--paper) 8px 10px),
+    linear-gradient(to right, var(--edge-accent) var(--level), var(--rule) var(--level));
+  height: 6px;
+  border-radius: 2px;
+}
+.control-deck .range-control input::-webkit-slider-thumb {
+  border: 1.5px solid var(--pen);
+  border-radius: 3px;
+}
+.control-deck .range-control input::-moz-range-thumb {
+  border: 1.5px solid var(--pen);
+  border-radius: 3px;
+  background: var(--acid);
+  height: 14px;
+  width: 14px;
+}
+.control-deck .range-control {
+  border: 0;
+  padding-bottom: 0;
+}
+@media (max-width: 480px) {
+  .control-deck .preference-toggle:disabled b {
+    max-width: 76px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .app-shell .library-deck .tabletop-add-button {
+    padding-inline: 8px;
+  }
+  .library-deck .library-sort-control select {
+    font-size: 11px;
+  }
+  .control-deck .segmented.five-way button {
+    font-size: 10px;
+  }
+  .control-deck .keybind-grid button {
+    padding-inline: 3px;
+  }
+}

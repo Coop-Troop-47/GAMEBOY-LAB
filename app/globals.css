@@ -1,0 +1,2582 @@
+@import "./colours.css";
+
+:root {
+  --ink: var(--night);
+  --paper: var(--chalk);
+  --cream: #e7e4d9;
+  --muted: #787b80;
+  --line: rgba(23, 25, 30, 0.18);
+
+  /* One curve for each kind of movement. Two parts share a curve only when
+     the difference would stay within one 60 Hz frame. */
+  --ease-glide: cubic-bezier(.18, .85, .23, 1); /* drawers, panels, sliders */
+  --ease-tab: cubic-bezier(.18, .78, .25, 1.1); /* marker behind the selected tab */
+  --ease-spring: cubic-bezier(.2, 1.12, .35, 1); /* logo and cartridges on the tray handle */
+  --ease-pop: cubic-bezier(.18, .86, .25, 1.12); /* library cartridge lift, tooltip, prompts */
+  --ease-rise: cubic-bezier(.19, .89, .27, 1.45); /* shell picker marks */
+  --ease-insert: cubic-bezier(.22, .82, .24, 1.08); /* cartridge entering the slot */
+  --ease-sweep: cubic-bezier(.42, 0, .2, 1); /* power cover */
+  --ease-warm: cubic-bezier(.45, 0, .35, 1); /* power light coming up */
+  --ease-ember: cubic-bezier(.12, .62, .3, 1); /* power light dying away */
+  --ease-toss: cubic-bezier(.55, -.2, .85, .25); /* printed picture dropping away */
+
+  /* Weight. The @supports block below replaces these with real rebounds. */
+  --ease-console: var(--ease-glide); /* console sliding across the desk */
+  --ease-dpad: var(--ease-spring); /* D-pad springing back up */
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-console: linear(
+      0, 0.05 4%, 0.168 8%, 0.317 12%, 0.471 16%, 0.614 20%, 0.763 25%, 0.876 30%,
+      0.953 35%, 1.002 40%, 1.027 45%, 1.037 50%, 1.037 56%, 1.03 62%, 1.018 70%,
+      1.007 80%, 1.001 90%, 1
+    );
+    --ease-dpad: linear(
+      0, 0.172 5%, 0.531 10%, 0.887 15%, 1.129 20%, 1.228 25%, 1.214 30%, 1.121 36%,
+      1.021 42%, 0.96 48%, 0.946 54%, 0.961 60%, 0.993 68%, 1.011 76%, 1.008 88%, 1
+    );
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--paper);
+}
+
+html {
+  min-width: 320px;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+.app-shell {
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  width: 100%;
+  flex: 0 0 auto;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workspace {
+  width: 100%;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: clamp(32px, 6vw, 112px);
+  position: relative;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.console-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  perspective: 1200px;
+  transition:
+    width 480ms var(--ease-console),
+    margin-right 480ms var(--ease-console),
+    margin-left 480ms var(--ease-console);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  --cartridge-width: 252px;
+  overflow: clip;
+}
+
+.handheld {
+  transform-origin: center;
+  user-select: none;
+  touch-action: none;
+}
+
+.display-bezel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.power-label {
+  position: absolute;
+  text-align: center;
+}
+
+.power-label i {
+  margin: 0 auto 7px;
+  display: block;
+  border-radius: 50%;
+}
+
+.screen-frame {
+  position: relative;
+  container-type: inline-size;
+  isolation: isolate;
+  left: auto;
+  width: 274px;
+  flex: 0 0 auto;
+  aspect-ratio: auto;
+  margin: 0;
+  overflow: clip;
+  border: calc(var(--lcd-bezel-width, 8px) * 2 / 3) solid #292c32;
+  border-radius: calc(var(--lcd-bezel-width, 8px) * .4);
+  background: var(--lcd-surround-dmg);
+  transform: none;
+  box-shadow: none;
+}
+
+.screen-inner {
+  position: relative;
+  width: 100%;
+  overflow: clip;
+}
+
+.dmg .screen-inner {
+  border: calc(var(--lcd-bezel-width, 8px) / 3) solid var(--lcd-surround-dmg);
+  border-radius: 0;
+  background: var(--lcd-surround-dmg);
+}
+
+.screen-frame canvas.lcd-output {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 144;
+  image-rendering: auto;
+}
+
+.screen-frame canvas.lcd-output,
+.screen-frame canvas.frame-transition,
+.screen-frame .screen-glass,
+.screen-frame .cartridge-power-cover {
+  clip-path: inset(0);
+}
+
+.screen-frame canvas.frame-source {
+  display: none;
+}
+
+.screen-frame canvas.frame-transition {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  image-rendering: auto;
+  pointer-events: none;
+}
+
+.screen-frame canvas.frame-transition.is-active {
+  visibility: visible;
+  opacity: 1;
+  transition: none;
+}
+
+.screen-frame canvas.frame-transition.is-active.is-fading {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.screen-frame::after {
+  content: none;
+}
+
+.screen-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: transparent;
+}
+
+.cartridge-power-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 0;
+  contain: paint;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease-sweep);
+}
+
+.dmg .cartridge-power-cover {
+  background: rgb(202, 220, 159);
+}
+
+.cgb .cartridge-power-cover {
+  background: rgb(232, 232, 224);
+}
+
+.cartridge-power-cover.visible {
+  opacity: 1;
+}
+
+/* The first frame of a cartridge swap is covered without an opacity
+   interpolation.  This prevents the compositor from exposing a clear/white
+   canvas for one refresh; once the new core has presented a frame, the normal
+   short fade restores the LCD. */
+.console-wrap.cartridge-screen-covered .cartridge-power-cover {
+  opacity: 1;
+  transition: none;
+}
+
+/* A paused power-up uses a neutral native frame underneath the message. */
+.console-wrap.cartridge-screen-covered .lcd-output[data-paused="on"] ~ .cartridge-power-cover {
+  opacity: 0;
+}
+
+.screen-caption {
+  justify-content: center;
+}
+
+.screen-caption em {
+  color: #d15c80;
+}
+
+.control-button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.control-button small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.control-deck {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 40;
+  width: min(540px, 92vw);
+  height: 100svh;
+  overflow: auto;
+  border-left: 1px solid var(--ink);
+  transform: translateX(105%);
+  pointer-events: none;
+  transition: transform 220ms var(--ease-glide);
+}
+
+.control-deck.open {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  padding: 0;
+  border: 0;
+  background: rgba(22, 25, 29, .34);
+  /* Keep the live shell and LCD crisp while a drawer is open.  The scrim
+     provides separation; blurring the entire viewport made large displays
+     look soft and also made the drawer feel closer than it was. */
+  backdrop-filter: none;
+  cursor: default;
+}
+
+.safety-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  background: rgba(17, 19, 24, .72);
+  backdrop-filter: blur(6px);
+}
+
+.safety-prompt {
+  width: min(540px, 100%);
+  padding: 28px;
+  color: var(--ink);
+}
+
+.safety-prompt > span {
+  color: var(--muted);
+}
+
+.safety-prompt h2 {
+  margin: 9px 0 13px;
+}
+
+.safety-prompt p {
+  margin: 0;
+}
+
+.safety-prompt-actions {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: .8fr 1.2fr;
+  gap: 9px;
+}
+
+.safety-prompt-actions button {
+  padding: 0 14px;
+}
+
+.safety-prompt-actions button:only-child {
+  grid-column: 1 / -1;
+}
+
+.section-heading {
+  display: grid;
+}
+
+.section-heading > span {
+  padding-top: 3px;
+  color: #85877f;
+  font: 800 10px/1 monospace;
+}
+
+.section-heading h2 {
+  margin: 0;
+}
+
+kbd {
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: transparent;
+  font: 800 9px/1 monospace;
+}
+
+.segmented {
+  --segment-count: 2;
+  --segment-index: 0;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+}
+
+.segmented::before {
+  position: absolute;
+  z-index: 0;
+  content: "";
+  transform: translateX(calc(var(--segment-index) * 100%));
+  transition: transform 220ms var(--ease-glide);
+  pointer-events: none;
+}
+
+.segmented:has(> button:nth-child(2).active) { --segment-index: 1; }
+.segmented:has(> button:nth-child(3).active) { --segment-index: 2; }
+.segmented:has(> button:nth-child(4).active) { --segment-index: 3; }
+.segmented:has(> button:nth-child(5).active) { --segment-index: 4; }
+
+.segmented button {
+  position: relative;
+  z-index: 1;
+}
+
+.segmented button:disabled {
+  opacity: .45;
+}
+
+.model-switch {
+  --segment-count: 2;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+
+.model-switch button:not(:disabled):hover {
+  translate: 0 -1px;
+}
+
+.lcd-options {
+  --segment-count: 2;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.auto-gbc-toggle,
+.ghosting-toggle {
+  margin-top: 12px;
+}
+
+.range-control {
+  margin: 16px 0 0;
+  display: block;
+}
+
+.ghost-strength-control {
+  /* Leave room for the 16 px thumb before the next bordered control. */
+  margin-bottom: 18px;
+}
+
+.range-control > span {
+  margin-bottom: 7px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.range-control input {
+  width: 100%;
+  margin: 0;
+  display: block;
+  appearance: none;
+}
+
+.range-control input:disabled {
+  opacity: .32;
+}
+
+.range-control input::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  appearance: none;
+  background: var(--acid);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.range-control input::-moz-range-thumb {
+  box-shadow: none;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.range-control input:not(.range-hover-latched):hover::-webkit-slider-thumb,
+.range-control input:focus-visible::-webkit-slider-thumb {
+  background: var(--cyan);
+  transform: scale(1.08);
+}
+
+.range-control input:not(.range-hover-latched):hover::-moz-range-thumb,
+.range-control input:focus-visible::-moz-range-thumb {
+  background: var(--cyan);
+  transform: scale(1.08);
+}
+
+.range-control input.range-hover-latched::-webkit-slider-thumb {
+  background: var(--acid);
+  box-shadow: none;
+  transform: none;
+}
+
+.range-control input.range-hover-latched::-moz-range-thumb {
+  background: var(--acid);
+  box-shadow: none;
+  transform: none;
+}
+
+/* Use the full desktop width and allocate more space to longer readings. */
+.technical-readout {
+  --tech-label: clamp(9px, .72vw, 12px);
+  --tech-value: clamp(12px, .98vw, 17px);
+  --tech-muted: color-mix(in srgb, var(--ink) 73%, var(--paper));
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: clamp(118px, 9.5vw, 190px) 1fr 1.26fr 1.44fr 1.04fr;
+  flex: 0 0 auto;
+  color: var(--ink);
+  background: var(--paper);
+  border-bottom: 0 solid var(--pen);
+  transition: height 220ms var(--ease-glide);
+  font: 600 var(--tech-label)/1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.technical-readout.visible {
+  height: clamp(78px, 6vw, 100px);
+  border-bottom-width: 2px;
+}
+.technical-readout header,
+.technical-readout section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(7px, .65vw, 12px);
+  padding: 0 clamp(10px, .85vw, 22px);
+  border-left: 1px solid var(--line);
+}
+.technical-readout header {
+  color: var(--pen);
+  background: var(--acid);
+  border-left: none;
+}
+.technical-readout header strong {
+  font: 400 clamp(11px, .9vw, 17px)/1.1 "Archivo Black", sans-serif;
+  letter-spacing: -.04em;
+}
+.technical-readout .readout-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: .06em;
+}
+.technical-readout .readout-status i {
+  width: 8px;
+  height: 8px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.technical-readout .readout-status.live i {
+  background: currentColor;
+}
+.technical-readout h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+  font: 700 clamp(11px, .86vw, 15px)/1.1 var(--sans);
+}
+.technical-readout h3::before {
+  content: "";
+  width: 4px;
+  height: 1em;
+  background: var(--cyan);
+}
+.readout-audio h3::before { background: var(--magenta); }
+.readout-cartridge h3::before { background: var(--acid); }
+.technical-readout h3 span {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  color: var(--tech-muted);
+  font: 600 var(--tech-label)/1.12 var(--font-mono);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.technical-readout dl {
+  margin: 0;
+  display: grid;
+  gap: clamp(4px, .42vw, 10px);
+}
+.technical-readout dl div {
+  min-width: 0;
+  container-type: inline-size;
+}
+.technical-readout dt,
+.technical-readout dd {
+  margin: 0;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+.technical-readout dt {
+  color: var(--tech-muted);
+  font-size: clamp(9px, var(--metric-label-fit), var(--tech-label));
+}
+.technical-readout dd {
+  margin-top: 4px;
+  font-size: clamp(10px, var(--metric-value-fit), var(--tech-value));
+}
+.technical-readout .readout-performance dl {
+  grid-template-columns: 1fr 1fr 1.19fr .91fr;
+}
+.technical-readout .readout-cartridge dl {
+  grid-template-columns: 1fr .81fr 1.31fr 1fr;
+}
+.technical-readout .readout-audio dl {
+  grid-template-columns: 1fr 1fr 1fr .73fr 1.15fr;
+}
+.technical-readout .readout-core dl {
+  grid-template-columns: 1.32fr 1fr .72fr .68fr 1.32fr;
+}
+
+.key-hint {
+  color: #686b68;
+  font: 650 9px/1.65 monospace;
+  letter-spacing: .02em;
+}
+
+.key-hint > span {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.key-hint kbd {
+  color: var(--ink);
+  border-color: #8b8d88;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+@media (max-width: 1030px) {
+  .workspace {
+    gap: 0;
+  }
+
+}
+
+/* Keep the physical console centred once the viewport can hold it beside a
+   drawer. The side push is only needed in the overlap range; on genuinely
+   wide screens a drawer should not make the console drift for no reason. */
+@media (min-width: 1150px) and (max-width: 1849px) {
+  .app-shell:has(.control-deck.open:not(.library-deck, .save-deck)) .console-wrap {
+    /* Reserve the full drawer plus a deliberate 24 px breathing room.  The
+       previous 480 px reserve was narrower than the drawer itself, so the
+       shell could sit directly under its edge before the overlay mode kicked
+       in. */
+    width: calc(100% - 564px);
+    margin-right: 564px;
+  }
+
+  /* The console makes way as the tray comes out. */
+  .app-shell .workspace {
+    padding-left: calc(614px * var(--tray-lane));
+  }
+
+  .app-shell:has(.control-deck.open) .drawer-backdrop {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+
+  .control-deck {
+    width: min(100%, 430px);
+  }
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  color-scheme: dark;
+  background: #111318;
+}
+
+html[data-theme="dark"] body {
+  color: var(--moon);
+}
+
+.theme-dark {
+  --ink: var(--moon);
+  --paper: #171a20;
+  --cream: #23272f;
+  --muted: #a7abb2;
+  --line: rgba(242, 241, 233, 0.18);
+  color: var(--ink);
+}
+
+.theme-dark .control-deck {
+  color: var(--ink);
+}
+
+.dmg-bezel-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.dmg-lines {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.dmg-lines.short {
+  flex: .42;
+}
+
+.dmg-lines i {
+  display: block;
+  height: 2px;
+}
+
+/* One-piece cross underneath transparent hit targets prevents sub-pixel seams.
+   The complete physical cross tilts as one part when a direction is pressed;
+   button hit areas never move, so keyboard and pointer feedback stay aligned. */
+.dpad {
+  position: absolute;
+  display: block;
+  isolation: isolate;
+  perspective: 190px;
+}
+.dpad .control-button > span { opacity: 0; }
+.dpad .control-button {
+  position: absolute;
+  z-index: 1;
+  width: 33.334%;
+  height: 33.334%;
+  color: #777b83;
+  background: transparent;
+  border-radius: 0;
+}
+
+.dpad-up { left: 33.333%; top: 0; }
+.dpad-left { left: 0; top: 33.333%; }
+.dpad-right { right: 0; top: 33.333%; }
+.dpad-down { left: 33.333%; bottom: 0; }
+
+.dpad .control-button:active,
+.dpad .control-button.is-pressed {
+  color: #a4a7ad;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.option-stack {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.option-label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--muted);
+}
+
+.two-way {
+  --segment-count: 2;
+  grid-template-columns: 1fr 1fr;
+}
+
+.three-way {
+  --segment-count: 3;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.four-way {
+  --segment-count: 4;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.five-way {
+  --segment-count: 5;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.advanced-choice-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.sound-toggle,
+.preference-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.preference-toggle:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+
+.advanced-settings {
+  display: grid;
+}
+
+.advanced-choice-heading {
+  margin-bottom: 10px;
+  align-items: center;
+}
+
+.backup-restore-actions {
+  display: grid;
+}
+
+.backup-restore-actions button {
+  padding: 0 10px;
+}
+
+.manual-scale-control .range-control {
+  margin-top: 16px;
+}
+
+.manual-scale-control > div {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@supports selector(details::details-content) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  .setting-info::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size 220ms var(--ease-glide),
+      opacity 140ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+
+  .setting-info[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+.setting-info summary {
+  position: relative;
+  cursor: pointer;
+  list-style: none;
+}
+
+.setting-info summary::-webkit-details-marker {
+  display: none;
+}
+
+.setting-info summary::after {
+  position: absolute;
+  color: var(--ink);
+  font: 800 13px/1 monospace;
+}
+
+.setting-info p {
+  margin: 0;
+}
+
+.scale-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 80;
+  max-width: min(360px, calc(100vw - 36px));
+  padding: 12px 14px;
+  animation: scale-toast-in 180ms ease-out both;
+}
+.scale-toast[data-leaving] {
+  animation: scale-toast-in 180ms ease-in reverse both;
+}
+
+.update-prompt {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 110;
+  width: min(520px, calc(100vw - 44px));
+  padding: 20px;
+  color: var(--night);
+  border: 1px solid var(--night);
+  background: var(--acid);
+  box-shadow: 7px 7px 0 var(--magenta), -4px -4px 0 var(--cyan);
+  animation: update-prompt-in 300ms var(--ease-pop) both;
+}
+
+.update-prompt-copy > span {
+  display: block;
+  font: 900 9px/1 var(--font-mono);
+  letter-spacing: .13em;
+}
+
+.update-prompt h2 {
+  margin: 8px 0 9px;
+  font-size: clamp(24px, 4vw, 35px);
+  line-height: .92;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+}
+
+.update-prompt p {
+  max-width: 430px;
+  margin: 0;
+  color: #30332b;
+  font: 700 11px/1.45 var(--font-mono);
+}
+
+.update-changelog {
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(23, 25, 30, .45);
+}
+
+.update-changelog > span {
+  display: block;
+  margin-bottom: 8px;
+  font: 900 9px/1 var(--font-mono);
+  letter-spacing: .12em;
+}
+
+.update-changelog ul {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+
+.update-changelog li {
+  position: relative;
+  padding-left: 16px;
+  color: var(--night);
+  font: 800 10px/1.35 var(--font-mono);
+}
+
+.update-changelog li::before {
+  position: absolute;
+  left: 0;
+  content: "→";
+}
+
+.update-prompt-actions {
+  margin-top: 17px;
+  display: grid;
+  grid-template-columns: .72fr 1.28fr;
+  gap: 9px;
+}
+
+.update-prompt-actions button,
+.update-prompt-actions a {
+  min-height: 43px;
+  padding: 0 12px;
+  display: grid;
+  place-items: center;
+  color: var(--night);
+  border: 1px solid var(--night);
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  font: 900 9px/1 var(--font-mono);
+  letter-spacing: .07em;
+  text-decoration: none;
+}
+
+.update-prompt-actions a {
+  color: var(--chalk);
+  background: var(--night);
+}
+
+.update-prompt-actions button:hover,
+.update-prompt-actions a:hover {
+  color: var(--night);
+  background: var(--cyan);
+}
+
+@keyframes update-prompt-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 560px) {
+  .update-prompt {
+    right: 14px;
+    bottom: 14px;
+    width: calc(100vw - 28px);
+    padding: 17px;
+  }
+
+  .update-prompt-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes scale-toast-in {
+  from { opacity: 0; transform: translate(5px, 5px); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+
+.keybind-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.keybind-grid > div {
+  min-width: 0;
+  padding: 8px;
+  display: grid;
+  align-items: center;
+  gap: 7px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.keybind-grid span {
+  color: var(--muted);
+}
+
+.keybind-grid button,
+.reset-bindings {
+  padding: 0 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reset-bindings {
+  width: 100%;
+  margin-top: 9px;
+}
+
+.gamepad-status {
+  margin-top: 12px;
+  padding: 11px 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font: 800 11px/1.3 monospace;
+}
+
+.gamepad-status b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gamepad-status.connected b {
+  color: var(--ink);
+}
+
+.gamepad-status::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  flex: none;
+  border: 1px solid var(--ink);
+}
+
+.gamepad-status.connected::after {
+  background: var(--acid);
+}
+
+.gamepad-hint {
+  display: block;
+  margin: 9px 0 0;
+  font-size: 11px;
+}
+
+.controls-section {
+  container-type: inline-size;
+}
+
+.controls-key-hint {
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 8px 9px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(2px, .7cqw, 6px);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 92%, var(--cyan));
+  font-size: clamp(8px, 1.9cqw, 10px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.controls-key-hint > span {
+  min-width: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(1px, .35cqw, 3px);
+  font-size: inherit;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.controls-key-hint > span:first-child {
+  color: var(--muted);
+  letter-spacing: .08em;
+}
+
+.controls-key-hint b {
+  font: inherit;
+}
+
+.controls-key-hint kbd {
+  min-width: 0;
+  padding: clamp(1px, .35cqw, 3px);
+  font-size: inherit;
+  line-height: 1;
+}
+
+@container (max-width: 520px) {
+  .controls-key-hint .direction-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.palette-picker {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+
+.palette-picker > span:first-child {
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.palette-picker select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 34px 0 11px;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.palette-picker small {
+  color: var(--muted);
+}
+
+.palette-swatches {
+  position: absolute;
+  right: 16px;
+  bottom: 11px;
+  display: flex;
+  border: 1px solid var(--ink);
+}
+
+.palette-swatches i {
+  width: 18px;
+  height: 8px;
+  display: block;
+}
+
+.cgb .screen-frame {
+  position: absolute;
+  left: 50%;
+  bottom: 48px;
+  border-width: var(--lcd-bezel-width, 8px);
+  border-color: var(--lcd-surround-gbc);
+  border-radius: calc(var(--lcd-bezel-width, 8px) * 1.1);
+  background: var(--lcd-surround-gbc);
+  box-shadow: none;
+  translate: -50% 0;
+}
+
+.cgb .screen-inner {
+  border: 0;
+  border-radius: calc(var(--lcd-bezel-width, 8px) * .1);
+  background: var(--lcd-surround-gbc);
+}
+
+.cgb .screen-frame canvas.lcd-output,
+.cgb .screen-frame .screen-glass {
+  clip-path: inset(0);
+}
+
+.cgb .screen-caption {
+  position: absolute;
+  left: 50%;
+  bottom: var(--cgb-caption-gap);
+  width: max-content;
+  height: var(--cgb-caption-height);
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.screen-caption .color-word {
+  display: flex;
+  gap: 0;
+}
+
+.screen-caption .color-word i {
+  font-style: italic;
+}
+
+.cgb .speaker {
+  width: 80px;
+  height: 88px;
+  display: grid;
+  grid-template-columns: repeat(7, 5px);
+  grid-template-rows: repeat(8, 5px);
+  place-content: center;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.cgb .speaker i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.cgb .speaker i:nth-child(1),
+.cgb .speaker i:nth-child(2),
+.cgb .speaker i:nth-child(6),
+.cgb .speaker i:nth-child(7),
+.cgb .speaker i:nth-child(8),
+.cgb .speaker i:nth-child(14),
+.cgb .speaker i:nth-child(43),
+.cgb .speaker i:nth-child(49),
+.cgb .speaker i:nth-child(50),
+.cgb .speaker i:nth-child(51),
+.cgb .speaker i:nth-child(55),
+.cgb .speaker i:nth-child(56) {
+  visibility: hidden;
+}
+
+.cgb-nintendo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow: 0 1px rgba(255, 255, 255, .16);
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  letter-spacing: -.04em;
+}
+
+/* Screen-only mode keeps the exact shader stack and removes all console chrome. */
+.screen-only .workspace {
+  min-height: 0;
+}
+
+.screen-only .console-wrap {
+  /* The cartridge remains 64% of the screen frame at every viewport and manual
+     scale. It follows screen zoom without becoming a second full-size panel. */
+  --cartridge-width: 64%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.screen-only .console-wrap::before,
+.screen-only .handheld-top,
+.screen-only .power-label,
+.screen-only .screen-caption,
+.screen-only .hardware-controls,
+.screen-only .cgb-nintendo,
+.screen-only .dmg-bezel-label,
+.screen-only .dmg-brand {
+  display: none;
+}
+
+/* Physical cartridge interaction -------------------------------------------------
+   The visual cartridge sits behind the shell/screen while a transparent, keyboard-
+   accessible hit area lives above it. Keeping both rigs in the same coordinate
+   system as the console makes the insertion and hover reveal survive every scale. */
+
+.console-wrap.model-cgb {
+  --cartridge-width: 262px;
+}
+
+.device-rig {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--console-offset-y, 0px));
+  width: var(--shell-base-width);
+  height: var(--shell-base-height);
+  z-index: 1;
+  transform: translate(-50%, -50%) scale(var(--console-scale, 1));
+  transform-origin: center;
+  transition:
+    top 480ms var(--ease-console),
+    transform 180ms var(--ease-glide);
+}
+
+.cartridge-visual-rig,
+.cartridge-hover-rig {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cartridge-visual-rig {
+  z-index: 1;
+}
+
+.cartridge-hover-rig {
+  z-index: 4;
+  translate: 0 calc(-1 * var(--console-offset-local, 0px));
+  transition: translate 480ms var(--ease-console);
+}
+
+.gb-cartridge {
+  --cart-shell: #a9aaa5;
+  --cart-highlight: #d8d9d4;
+  --cart-grip: #c7c8c3;
+  --cart-groove: #747771;
+  --cart-notch: #8d8f8a;
+  --cart-outline: var(--cart-ink);
+}
+
+.gbc-cartridge {
+  --cart-shell: #24252a;
+  --cart-highlight: #3d3e44;
+  --cart-grip: #36373c;
+  --cart-groove: #101115;
+  --cart-notch: #17181c;
+  --cart-outline: #090a0d;
+}
+
+.game-cartridge {
+  --cart-insert-start: -58%;
+  --cart-insert-impact: -4%;
+  --cart-insert-overshoot: 2.7%;
+  --cart-insert-rebound: -1.35%;
+  position: absolute;
+  left: 50%;
+  top: -20px;
+  width: var(--cartridge-width);
+  height: auto;
+  aspect-ratio: 57 / 66;
+  overflow: visible;
+  transform: translate(-50%, 0) rotate(0deg);
+  transform-origin: 50% 22%;
+  transition: transform 220ms var(--ease-glide);
+}
+
+/* The GBC cartridge is 262px wide versus DMG's 252px and therefore taller at
+   the shared 57:66 aspect ratio. Scale its percentage keyframes by 252/262 so
+   both models cover the same physical insertion distance and trigger the same
+   preflight duck. */
+.console-wrap.model-cgb .game-cartridge {
+  --cart-insert-start: -55.8%;
+  --cart-insert-impact: -3.85%;
+  --cart-insert-overshoot: 2.6%;
+  --cart-insert-rebound: -1.3%;
+}
+
+.cart-shadow { fill: var(--cyan); }
+.cart-shell {
+  fill: var(--cart-shell);
+  stroke: var(--cart-outline);
+  stroke-width: 8px;
+  stroke-linejoin: bevel;
+}
+.cart-shell-outline {
+  fill: none;
+  stroke: rgba(255,255,255,.16);
+  stroke-width: 2px;
+  stroke-linejoin: bevel;
+}
+.cart-highlight { fill: var(--cart-highlight); opacity: .75; }
+.cart-grip-bed { fill: var(--cart-grip); }
+.cart-grip-lines {
+  fill: none;
+  stroke: var(--cart-groove);
+  stroke-width: 6px;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.cart-label-shadow { fill: var(--magenta); }
+.cart-label-border { fill: var(--cart-ink); }
+.cart-label-paper { fill: var(--cart-ink); }
+.cart-artwork {
+  overflow: hidden;
+}
+.cart-label-outline {
+  fill: none;
+  stroke: rgba(255,255,255,.38);
+  stroke-width: 3px;
+}
+/* The arrow is pressed into the shell: its top edge is in shade and its lower two
+   catch the light. */
+.cart-arrow { fill: var(--cart-notch); }
+.cart-arrow-shade,
+.cart-arrow-light {
+  fill: none;
+  stroke: var(--cart-groove);
+  stroke-width: 6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cart-arrow-light { stroke: var(--cart-highlight); }
+
+.library-deck {
+  inset: 0 auto 0 0;
+  isolation: isolate;
+  border-left: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tabletop-add-button,
+.library-empty button {
+  flex: none;
+  padding: 0 14px;
+}
+
+.library-results {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 16px;
+  align-content: start;
+}
+
+.library-card {
+  position: relative;
+  padding: 13px 14px 13px 11px;
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 18px;
+  align-self: start;
+}
+
+.library-card.is-active::after {
+  position: absolute;
+  content: "IN CONSOLE";
+  right: -1px;
+  top: -1px;
+  padding: 5px 7px;
+  color: var(--night);
+  border: 1px solid var(--ink);
+  background: var(--acid);
+  font: 900 9px/1 var(--font-mono);
+  letter-spacing: .08em;
+}
+
+.library-card.is-active .library-title-row {
+  box-sizing: border-box;
+  padding-right: 92px;
+}
+
+.library-card.is-deleting {
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Its words go in the same squares that brought them. */
+.library-card.is-deleting .library-card-copy {
+  animation: pixel-hide 420ms steps(72, end) 300ms both;
+}
+/* The hand carries the cartridge above everything else on the page. */
+.removal {
+  position: fixed;
+  inset: 0;
+  z-index: 116;
+  overflow: clip;
+  pointer-events: none;
+}
+.removal > div {
+  position: absolute;
+  inset: 0;
+}
+.removal > .removal-cartridge {
+  position: absolute;
+  transform-origin: 50% 0;
+  filter: drop-shadow(5px 5px 0 var(--magenta));
+}
+
+.library-cartridge-graphic {
+  width: 132px;
+  height: 153px;
+  align-self: start;
+  overflow: visible;
+  filter: drop-shadow(5px 5px 0 var(--magenta));
+}
+
+.library-results.library-tabletop {
+  padding: 0;
+  display: block;
+}
+
+.tabletop-surface {
+  width: 100%;
+  min-height: 100%;
+  padding: 34px 24px 120px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-auto-rows: min-content;
+  align-content: start;
+}
+
+.tabletop-cartridge {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* shelf.js moves the body. The button around it stays still under the pointer. */
+.cart-body {
+  position: relative;
+  display: block;
+  padding: 4px 8px 35px;
+  transform-origin: center;
+  transition: filter 140ms ease;
+}
+
+.tabletop-cartridge[data-raised] .cart-body {
+  filter: drop-shadow(0 12px 8px rgba(38,22,16,.3));
+}
+
+.tabletop-cartridge.is-active .cart-body::after {
+  position: absolute;
+  content: "IN CONSOLE";
+  right: 3px;
+  top: 2px;
+  z-index: 2;
+  padding: 5px 6px;
+  color: var(--night);
+  border: 1px solid var(--cart-ink);
+  background: var(--acid);
+  font: 900 8px/1 var(--font-mono);
+  letter-spacing: .07em;
+}
+
+.tabletop-cartridge-graphic {
+  width: min(100%, 150px);
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.tabletop-cartridge-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: max-content;
+  max-width: calc(100% - 8px);
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 5px;
+  translate: -50% 0;
+}
+
+.tabletop-cartridge-caption > b {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px 5px;
+  overflow: hidden;
+  color: var(--cart-ink);
+  border: 1px solid var(--cart-ink);
+  background: var(--chalk);
+  white-space: nowrap;
+}
+
+.tabletop-cartridge-caption .library-system-tag {
+  padding: 5px 7px 4px;
+  border-width: 1px;
+}
+
+.tabletop-cartridge .overflow-title.is-overflowing .overflow-title-track {
+  min-width: 0;
+  width: 100%;
+  display: block;
+  overflow: hidden;
+  animation: none;
+  text-overflow: ellipsis;
+  transform: translateX(0);
+}
+
+.tabletop-cartridge .overflow-title.is-overflowing .overflow-title-track > span:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabletop-cartridge .overflow-title.is-overflowing .overflow-title-track > span[aria-hidden="true"] {
+  display: none;
+}
+
+.tabletop-cartridge:hover .overflow-title.is-overflowing .overflow-title-track,
+.tabletop-cartridge:focus-visible .overflow-title.is-overflowing .overflow-title-track {
+  min-width: 100%;
+  width: max-content;
+  display: inline-flex;
+  overflow: visible;
+  animation:
+    overflow-title-scroll var(--title-scroll-duration)
+    linear infinite;
+  text-overflow: clip;
+}
+
+.tabletop-cartridge:hover .overflow-title.is-overflowing .overflow-title-track > span,
+.tabletop-cartridge:focus-visible .overflow-title.is-overflowing .overflow-title-track > span {
+  display: block;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.library-card-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.library-title-row {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.overflow-title {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.overflow-title-track {
+  min-width: 100%;
+  width: max-content;
+  display: inline-flex;
+  gap: 24px;
+  transform: translateX(0);
+  will-change: transform;
+}
+
+.overflow-title-track > span {
+  flex: 0 0 auto;
+}
+
+.overflow-title.is-overflowing .overflow-title-track {
+  animation:
+    overflow-title-scroll var(--title-scroll-duration)
+    linear infinite;
+}
+
+.library-title-row .overflow-title {
+  flex: 1 1 auto;
+}
+
+.library-system-tag {
+  flex: 0 0 auto;
+  padding: 6px 9px 5px;
+  border: 2px solid var(--ink);
+  background: var(--system-tag-color, var(--magenta));
+  letter-spacing: .09em;
+}
+
+.library-system-tag.system-dmg {
+  --system-tag-color: var(--magenta);
+}
+
+.library-system-tag.system-gbc {
+  --system-tag-color: var(--cyan);
+}
+
+.library-card h3 {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.library-card-copy > p {
+  max-width: 100%;
+  margin: 7px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-card dl {
+  width: 100%;
+  margin: auto 0 10px;
+  display: grid;
+  grid-template-columns: 56px minmax(76px, 1fr) auto auto;
+  column-gap: 10px;
+  align-items: end;
+  border-top: 1px solid var(--line);
+}
+
+.library-card dl div {
+  min-width: 0;
+  padding-top: 7px;
+}
+
+.library-card dt {
+  color: var(--muted);
+}
+
+.library-card dd {
+  margin: 4px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-battery-stat dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  transition: color 180ms ease, translate 180ms var(--ease-glide);
+}
+
+.library-battery-stat dd.has-data {
+  color: #456407;
+  translate: 0 -1px;
+}
+
+.theme-dark .library-battery-stat dd.has-data {
+  color: var(--acid);
+}
+
+.library-floppy {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6px;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  transition:
+    fill 180ms ease,
+    transform 180ms var(--ease-glide);
+}
+
+.library-floppy.has-data {
+  fill: currentColor;
+  transform: translateY(-1px);
+}
+
+.library-floppy.has-data path:nth-child(n + 2) {
+  fill: var(--paper);
+}
+
+.library-state-slots {
+  min-height: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.library-state-slots i {
+  width: 12px;
+  height: 12px;
+  display: block;
+  border: 1px solid var(--ink);
+  background: transparent;
+  box-shadow: 2px 2px 0 var(--line);
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms var(--ease-glide);
+}
+
+.library-state-slots i.used {
+  background: var(--cyan);
+  box-shadow: 2px 2px 0 var(--magenta);
+  transform: translateY(-1px);
+}
+
+.library-card-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 7px;
+}
+
+.library-card-actions button {
+  min-height: 36px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  cursor: pointer;
+  letter-spacing: .07em;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    translate 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.library-card-actions button:hover:not(:disabled),
+.library-card-actions button:focus-visible {
+  color: var(--night);
+  background: var(--acid);
+  border-color: var(--ink);
+  translate: 0 -1px;
+  box-shadow: 3px 3px 0 var(--cyan);
+}
+
+.hold-to-load {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Holding pushes the button in and lights eight cells, one at a time. Let go and
+   they run out again. */
+.hold-to-load[data-requires-hold="true"] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.hold-gauge {
+  --lit: var(--magenta);
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 8px;
+  color: var(--chalk);
+  background: var(--cart-ink);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+.hold-gauge[data-kept] {
+  --lit: var(--acid);
+}
+.hold-gauge b {
+  font: 700 11px/1 var(--font-mono);
+  letter-spacing: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.hold-cells {
+  --cell: repeating-linear-gradient(90deg, #000 0 calc(12.5% - 2.25px), transparent 0 calc(12.5% + .25px));
+  position: relative;
+  height: 6px;
+  background: #ffffff2e;
+  -webkit-mask: var(--cell);
+  mask: var(--cell);
+}
+.hold-cells::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--lit);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 220ms steps(8, end);
+}
+.hold-to-load[data-holding="true"] .hold-cells::before {
+  clip-path: inset(0);
+  transition: clip-path 1s steps(8, start);
+}
+.hold-to-load:is([data-holding="true"], [data-told]) .hold-gauge,
+.hold-to-load[data-requires-hold="true"]:not(.tabletop-cartridge):is(:hover, :focus-visible) .hold-gauge {
+  opacity: 1;
+}
+.hold-to-load[data-requires-hold="true"]:not(.tabletop-cartridge) {
+  transition: scale 160ms var(--ease-spring);
+}
+.hold-to-load[data-holding="true"]:not(.tabletop-cartridge) {
+  scale: .965 .9;
+  transition: scale 1s cubic-bezier(.1, .7, .3, 1);
+}
+/* A cartridge is pushed down into the tray, and its sign lies across the grip. */
+.tabletop-cartridge .tabletop-cartridge-graphic {
+  scale: 1;
+  transition: scale 200ms var(--ease-spring);
+}
+.tabletop-cartridge[data-holding="true"] .tabletop-cartridge-graphic {
+  scale: .93;
+  transition: scale 1s cubic-bezier(.1, .7, .3, 1);
+}
+.tabletop-cartridge .hold-gauge {
+  inset: -14px 0 auto;
+  width: min(100%, 136px);
+  height: 38px;
+  margin: 0 auto;
+  border: 2px solid var(--pen);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #ffffff30, 3px 3px 0 var(--desk-shadow);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  transition: transform 130ms ease-in, opacity 0s 130ms;
+}
+.tabletop-cartridge:is([data-holding="true"], [data-told]) .hold-gauge {
+  transform: none;
+  transition: transform 170ms var(--ease-spring);
+}
+
+.library-card-actions button:disabled {
+  color: var(--night);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--acid) 30%, transparent);
+  cursor: default;
+  opacity: .78;
+}
+
+.library-results:has(> .library-empty) {
+  display: grid;
+  align-content: center;
+  padding: 0;
+}
+
+.library-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 32px 18px;
+  color: var(--ink);
+}
+
+.empty-search-icon {
+  width: 76px;
+  height: auto;
+}
+
+.library-empty h3 {
+  font: 800 23px/1.15 var(--sans);
+  letter-spacing: -.04em;
+  margin: 16px 0 6px;
+}
+
+.library-empty p {
+  max-width: 330px;
+  margin: 0 0 20px;
+  color: var(--muted);
+  font: 500 14px/1.45 var(--sans);
+}
+
+.empty-cart-stack {
+  position: relative;
+  width: 88px;
+  height: 75px;
+}
+
+.empty-cart-stack i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border: 2px solid var(--chalk);
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 100% 84%, 90% 100%, 10% 100%, 0 84%);
+  filter:
+    drop-shadow(1px 0 0 var(--chalk))
+    drop-shadow(-1px 0 0 var(--chalk))
+    drop-shadow(0 1px 0 var(--chalk))
+    drop-shadow(0 -1px 0 var(--chalk));
+}
+
+.empty-cart-stack i:nth-child(1) { translate: -18px -12px; background: var(--magenta); }
+.empty-cart-stack i:nth-child(2) { translate: 18px -6px; background: var(--cyan); }
+.empty-cart-stack i:nth-child(3) { background: var(--cream); }
+
+.library-loading { gap: 12px; }
+.library-loading h3 { margin-top: 8px; }
+
+.library-loader {
+  width: 26px;
+  height: 26px;
+  border: 4px solid var(--line);
+  border-top-color: var(--magenta);
+  animation: library-spin 650ms steps(8) infinite;
+}
+.library-footer {
+  z-index: 2;
+  margin: 0 -28px -22px;
+  padding: 13px 28px 15px;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  color: var(--ink);
+  border-top: 1px solid var(--ink);
+  background: var(--paper);
+  font-family: var(--font-mono);
+}
+
+.library-footer small {
+  color: var(--muted);
+  text-align: right;
+}
+
+@keyframes overflow-title-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--title-travel)); }
+}
+
+@keyframes library-spin {
+  to { rotate: 1turn; }
+}
+
+@media (max-width: 620px) {
+  .library-card dl {
+    row-gap: 8px;
+  }
+  .tabletop-surface {
+    grid-template-columns: repeat(2, minmax(118px, 1fr));
+    padding-inline: 16px;
+  }
+}
+
+.cartridge-hover-target {
+  position: absolute;
+  left: 50%;
+  top: -40px;
+  width: calc(var(--cartridge-width) + 34px);
+  height: 105px;
+  border: 0;
+  background: transparent;
+  transform: translateX(-50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.cartridge-hover-target:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: -7px;
+}
+
+.cartridge-hover-target[data-inserting="true"] {
+  pointer-events: none;
+}
+
+.cartridge-hover-target:disabled {
+  cursor: wait;
+  pointer-events: none;
+}
+
+.console-wrap.cartridge-hovered .game-cartridge {
+  transform: translate(-50%, -54px) rotate(-1.2deg);
+}
+
+.cartridge-tooltip-layer {
+  position: absolute;
+  left: calc(50% + var(--cartridge-width) / 2 + 8px);
+  top: -56px;
+  z-index: 5;
+  width: 205px;
+  pointer-events: none;
+}
+
+.cartridge-info-tooltip {
+  padding: 11px 13px 12px;
+  text-align: left;
+  opacity: 0;
+  translate: -8px 5px;
+  transition: opacity 140ms ease, translate 150ms var(--ease-pop);
+}
+
+.cartridge-info-tooltip span,
+.cartridge-info-tooltip strong,
+.cartridge-info-tooltip b {
+  display: block;
+}
+
+.cartridge-info-tooltip span {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+.cartridge-info-tooltip strong {
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cartridge-info-tooltip b {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(36,39,46,.25);
+  font-size: 9px;
+  letter-spacing: .08em;
+}
+
+.cartridge-info-tooltip::before {
+  position: absolute;
+  content: "";
+  left: -15px;
+  top: 13px;
+  width: 13px;
+  height: 3px;
+  background: var(--cart-ink);
+}
+
+.console-wrap.cartridge-hovered .cartridge-info-tooltip {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.cartridge-prompt-hint {
+  position: absolute;
+  left: 50%;
+  top: -52px;
+  z-index: 6;
+  color: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  transform: translateX(-50%);
+  translate: 0 4px;
+  transition:
+    opacity 300ms ease-in-out,
+    translate 300ms ease-in-out;
+  will-change: opacity, translate;
+}
+
+.cartridge-prompt-hint.visible {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.cartridge-collision-anchor {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.has-cartridge .cartridge-collision-anchor {
+  top: -20px;
+}
+
+.console-wrap.tooltip-visible .cartridge-collision-anchor {
+  top: -56px;
+}
+
+.console-wrap.cartridge-hovered .cartridge-collision-anchor {
+  top: -80px;
+}
+
+.cartridge-prompt-hint span,
+.cartridge-prompt-hint b {
+  display: block;
+}
+
+.cartridge-prompt-hint span {
+  white-space: nowrap;
+}
+
+.cartridge-prompt-hint b {
+  margin-top: 4px;
+  font: 900 19px/.7 var(--font-mono);
+}
+
+.console-wrap.cartridge-hovered .cartridge-prompt-hint {
+  opacity: 0;
+  translate: 0 4px;
+  transition: none;
+}
+
+.cartridge-preflight .game-cartridge {
+  transform: translate(-50%, var(--cart-insert-start)) rotate(-3deg);
+  transition: none;
+}
+
+.cartridge-inserting .game-cartridge {
+  animation: cartridge-slide-in 560ms var(--ease-insert) both;
+}
+
+.cartridge-inserting .handheld {
+  animation: cartridge-shell-knockback 560ms var(--ease-glide) both;
+}
+
+@keyframes cartridge-slide-in {
+  0% {
+    transform: translate(-50%, var(--cart-insert-start)) rotate(-3deg);
+  }
+  48% {
+    transform: translate(-50%, var(--cart-insert-impact)) rotate(1.5deg);
+  }
+  62% {
+    transform: translate(-50%, var(--cart-insert-overshoot)) rotate(-.7deg);
+  }
+  76% {
+    transform: translate(-50%, var(--cart-insert-rebound)) rotate(.3deg);
+  }
+  100% {
+    transform: translate(-50%, 0) rotate(0deg);
+  }
+}
+
+@keyframes cartridge-shell-knockback {
+  0%,
+  43% {
+    translate: 0 0;
+  }
+  57% {
+    translate: 0 22px;
+  }
+  72% {
+    translate: 0 -5px;
+  }
+  84% {
+    translate: 0 3px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+
+.screen-only .console-wrap.model-cgb {
+  --cartridge-width: 64%;
+}
+
+.screen-only .game-cartridge {
+  width: var(--cartridge-width);
+}
+
+.screen-only .cartridge-visual-rig {
+  /* In screen-only mode there is no plastic shell below the LCD to occlude the
+     inserted cartridge. Keep the reveal above the bezel, but mask everything
+     that has already passed behind the bottom edge. */
+  clip-path: inset(-200vh -200vw 0 -200vw);
+}
+
+.screen-only .cartridge-hover-target {
+  width: calc(var(--cartridge-width) + 34px);
+}
+
+.dmg-contrast-control {
+  margin-top: 16px;
+  margin-bottom: 18px;
+  padding-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .cartridge-tooltip-layer {
+    left: 50%;
+    top: -94px;
+    width: 148px;
+    transform: translateX(-50%);
+  }
+
+  .cartridge-info-tooltip {
+    padding: 8px 10px 9px;
+  }
+
+  .cartridge-info-tooltip span {
+    font-size: 7px;
+  }
+
+  .cartridge-info-tooltip strong {
+    margin-top: 4px;
+  }
+
+  .cartridge-info-tooltip b {
+    margin-top: 6px;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 7.5px;
+  }
+
+  .cartridge-info-tooltip::before {
+    display: none;
+  }
+
+  .console-wrap.cartridge-hovered .cartridge-collision-anchor {
+    top: -98px;
+  }
+
+}
+
+.screen-only .handheld {
+  left: auto;
+  top: auto;
+  position: relative;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none !important;
+}
+
+.screen-only .display-bezel {
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.screen-only .screen-frame {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  width: var(--screen-frame-width);
+  border-radius: calc(var(--lcd-bezel-width, 8px) * .4);
+  box-shadow: none;
+  translate: 0 0;
+  transition:
+    width 180ms var(--ease-glide);
+}
+
+.screen-only .cgb .screen-frame {
+  border-radius: calc(var(--lcd-bezel-width, 8px) * 1.1);
+}
+
+@media (max-width: 620px) {
+
+  .console-wrap {
+    height: 100%;
+    margin-inline: 0;
+  }
+
+  .option-stack {
+    grid-template-columns: 1fr;
+  }
+
+  .screen-only .screen-frame {
+    width: var(--screen-frame-width);
+  }
+}
+
+/* One shared transform owns the shell, cartridge, label art, and hit target.
+   Keeping scaling on this final wrapper prevents wheel zoom and drawer resizing
+   from making the cartridge jump ahead of the console. */
+.device-rig .handheld {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  transform: none;
+  transition: background-color 180ms ease;
+}
+
+.screen-only .device-rig {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: var(--screen-frame-width);
+  height: var(--screen-frame-height);
+  transform: scale(var(--screen-only-scale, 1));
+  transform-origin: center;
+  translate: 0 var(--console-offset-y, 0px);
+  transition:
+    transform 180ms var(--ease-glide),
+    translate 480ms var(--ease-console);
+  will-change: transform, translate, scale;
+}
+
+.screen-only .device-rig .handheld {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none !important;
+}
+
+.console-wrap.view-zoom-in .screen-frame,
+.console-wrap.view-zoom-out .screen-frame {
+  z-index: 31;
+  transition: none;
+}
+
+/* The rim changes its proportions on the way, so the parts inside the LCD can pass
+   over its borders. What shows between them is more of the same rim. */
+:is(.view-zoom-in, .view-zoom-out) :is(.screen-frame, .screen-inner) {
+  overflow: visible;
+}
+:is(.view-zoom-in, .view-zoom-out) .dmg .screen-frame {
+  background: #292c32;
+}
+
+/* perspective makes console-wrap a stacking context. Elevate that complete
+   context—not merely a descendant—so the live LCD stays above
+   the circuit board, which lives in a separate layer on the page body. */
+.console-wrap.view-zoom-in,
+.console-wrap.view-zoom-out {
+  z-index: 20;
+  /* The LCD is thrown higher than the workspace, over the top bar. */
+  overflow: visible;
+  isolation: isolate;
+}
+
+/* Keep the animated LCD above bezel labels and every lower control surface
+   while its transformed bounds cross the physical shell. */
+.console-wrap.view-zoom-in .display-bezel,
+.console-wrap.view-zoom-out .display-bezel {
+  z-index: 30;
+  isolation: isolate;
+}
+
+/* The parts stand in for the shell while the view changes. The live LCD is the
+   only piece of the real console on show. */
+.console-wrap.view-zoom-in .handheld,
+.console-wrap.view-zoom-in .display-bezel {
+  visibility: hidden;
+}
+
+.console-wrap.view-zoom-in .screen-frame {
+  visibility: visible;
+}
+
+.console-transition-shell {
+  position: fixed;
+  z-index: 10;
+  overflow: visible;
+  pointer-events: none;
+  contain: layout style;
+  will-change: opacity;
+}
+
+.console-transition-shell .transition-shell-clone {
+  transition: none;
+}
+
+.console-wrap.view-zoom-in .device-rig,
+.console-wrap.view-zoom-out .device-rig {
+  z-index: 20;
+  transition: none;
+}
+
+.console-wrap.view-zoom-in .cartridge-visual-rig,
+.console-wrap.view-zoom-in .cartridge-hover-rig,
+.console-wrap.view-zoom-out .cartridge-visual-rig,
+.console-wrap.view-zoom-out .cartridge-hover-rig {
+  visibility: hidden;
+}
+
+.setting-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.model-switch button {
+  text-align: left;
+}
+
+.model-switch button > span {
+  display: grid;
+  gap: 4px;
+}
+
+.console-option-icon {
+  --icon-slate: #4c5f69;
+  width: 34px;
+  height: 46px;
+  overflow: visible;
+}
+
+.console-option-icon .console-icon-shell {
+  fill: var(--case);
+}
+
+.console-icon-trim {
+  fill: var(--back, none);
+}
+
+.console-icon-button.button-a {
+  --tone: var(--cap-a);
+}
+
+.console-icon-button.button-b {
+  --tone: var(--cap-b);
+}
+
+.console-option-icon .console-icon-bezel {
+  fill: var(--lens, var(--icon-slate));
+}
+
+.console-option-icon.is-gbc .console-icon-bezel {
+  fill: #252831;
+}
+
+.console-option-icon .console-icon-lcd {
+  fill: #9da31d;
+}
+
+.console-option-icon.is-gbc .console-icon-lcd {
+  fill: #91a6a1;
+}
+
+.console-option-icon .console-icon-dpad {
+  fill: var(--pad, var(--cap, var(--icon-slate)));
+}
+
+.console-option-icon.is-gbc .console-icon-dpad {
+  fill: var(--pad, #282a31);
+}
+
+.console-option-icon .console-icon-button {
+  fill: var(--tone, var(--cap, #970c56));
+}
+
+.console-option-icon.is-gbc .console-icon-button {
+  fill: var(--tone, #34353b);
+}
+
+.model-switch button.active .console-option-icon {
+  filter: drop-shadow(3px 3px 0 var(--cyan));
+}
+
+.app-data-status {
+  animation: app-data-status-in 220ms var(--ease-glide) both;
+}
+
+.app-data-actions {
+  grid-template-columns: 1fr 1fr;
+}
+
+@keyframes app-data-status-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -1,0 +1,1398 @@
+/* How far the console stands off the desk. Its shadow closes up on impact. */
+@property --shell-lift {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+/* The plastics, matched to photographs of each console. The two original cases
+   keep the hand-picked tones that the rules below fall back to. */
+[data-shell="grey"] {
+  --case: #dcdbd5;
+  --edge: #a7a0a5;
+  --shade: #c4bec1;
+  --shine: #fff9e8;
+  --print: #332e74;
+}
+[data-shell="grape"] {
+  --case: #674bc5;
+  --edge: #462682;
+  --shade: #673aaa;
+  --shine: #b58aeb;
+  --print: #452685;
+}
+/* Every other case works out its grooves and holes from its own plastic. */
+:where([data-shell]:not([data-shell="grey"], [data-shell="grape"])) {
+  --edge: color-mix(in srgb, var(--case) 62%, var(--plastic-shadow));
+  --shade: color-mix(in srgb, var(--case) 82%, var(--plastic-shadow));
+  --shine: color-mix(in srgb, var(--case) 48%, #ffffff);
+  --tint: color-mix(in srgb, var(--case) 64%, transparent);
+  --print: #1f1c2b;
+  --groove: color-mix(in srgb, var(--edge) 82%, var(--plastic-hole));
+  --recess: color-mix(in srgb, var(--case) 50%, var(--shade));
+  --hole: color-mix(in srgb, var(--edge) 45%, var(--plastic-hole));
+  --hole-lip: var(--shine);
+  --caption: var(--print);
+}
+/* On the GBC the lettering is moulded into the case, not printed on it. */
+:is(
+  [data-shell="berry"], [data-shell="kiwi"], [data-shell="dandelion"], [data-shell="teal"], [data-shell="atomic"],
+  [data-shell="clear"], [data-shell="aussie"], [data-shell="sunny"], [data-shell="gold"], [data-shell="pearl"],
+  [data-shell="birthday"], [data-shell="emerald"], [data-shell="sky"], [data-shell="blossom"], [data-shell="rose"],
+  [data-shell="clear-pink"], [data-shell="clear-orange"], [data-shell="golden"], [data-shell="water"], [data-shell="seaglass"],
+  [data-shell="clear-blue"], [data-shell="ice"], [data-shell="midnight"], [data-shell="clear-green"], [data-shell="clear-black"]
+) {
+  --print: color-mix(in srgb, var(--edge) 90%, var(--plastic-hole));
+}
+/* Nintendo gave the coloured DMGs of 1995 a black lens and black buttons. */
+:is([data-shell="black"], [data-shell="red"], [data-shell="yellow"], [data-shell="green"], [data-shell="blue"], [data-shell="white"], [data-shell="transparent"], [data-shell="crimson"], [data-shell="blaze"]) {
+  --lens: #2e2c3a;
+  --stripe: #77748a;
+  --cap: #3b3948;
+  --cap-lip: #1d1b27;
+  --cap-gleam: #6b687d;
+  --cap-rubber: #4b4859;
+}
+[data-shell="black"] {
+  --case: #33313d;
+  --edge: #1f1d28;
+  --shade: #282631;
+  --shine: #5f5c6e;
+  --print: #d0525f;
+}
+[data-shell="red"] {
+  --case: #dd2f3a;
+  --edge: #97162f;
+  --shade: #bb1f35;
+  --shine: #ff8a80;
+}
+[data-shell="yellow"] {
+  --case: #fbc21f;
+  --edge: #c07a10;
+  --shade: #e39f16;
+  --shine: #ffea94;
+}
+[data-shell="green"] {
+  --case: #129168;
+  --edge: #085845;
+  --shade: #0c7457;
+  --shine: #63d3a5;
+}
+[data-shell="blue"] {
+  --case: #2f5fd6;
+  --edge: #1b3392;
+  --shade: #2549b6;
+  --shine: #86aefb;
+}
+[data-shell="white"] {
+  --case: #f7f6f4;
+  --edge: #bbb8c4;
+  --shade: #dedce3;
+  --shine: #ffffff;
+}
+[data-shell="berry"] {
+  --case: #e0197e;
+  --edge: #930d5c;
+  --shade: #bb126f;
+  --shine: #ff82b8;
+}
+[data-shell="kiwi"] {
+  --case: #a2d52a;
+  --edge: #5f8d14;
+  --shade: #82b51d;
+  --shine: #dcf784;
+}
+[data-shell="dandelion"] {
+  --case: #fddc12;
+  --edge: #c79208;
+  --shade: #e9b90c;
+  --shine: #fff59a;
+}
+[data-shell="teal"] {
+  --case: #1c9ab3;
+  --edge: #0e5b74;
+  --shade: #147b95;
+  --shine: #79dbe4;
+}
+/* See-through plastic: --tint is the colour it gives the boards behind it. */
+[data-shell="transparent"] {
+  --case: #c9d6d6;
+  --edge: #7f9296;
+  --shade: #a7b8ba;
+  --shine: #f6ffff;
+  --print: #a81430;
+  --recess: #eef6f4b0;
+  --tint: #dbe8e852;
+}
+[data-shell="atomic"] {
+  --case: #a27ddf;
+  --edge: #5e3aa4;
+  --shade: #7c55c4;
+  --shine: #dcc2ff;
+  --tint: #9062dca8;
+}
+[data-shell="clear"] {
+  --case: #dfe3dc;
+  --edge: #8e9691;
+  --shade: #b9c1bb;
+  --shine: #ffffff;
+  --tint: #edf1ea9c;
+}
+/* Special editions. The plastics are copied. What is printed on them comes from
+   shellPrints.js. --back is the rear half of a
+   two-tone case, --pad the D-pad, and --cap-a and --cap-b the two buttons. */
+[data-shell="crimson"] {
+  --case: #c2152f;
+  --lens: #24243c;
+}
+[data-shell="blaze"] {
+  --case: #dc2430;
+}
+[data-shell="coal"] {
+  --case: #33313d;
+  --edge: #1f1d28;
+  --shade: #282631;
+  --shine: #5f5c6e;
+  --print: #d9d6e2;
+  --lens: #807e96;
+}
+:is([data-shell="hotpink"], [data-shell="heart"]) {
+  --print: #332e74;
+}
+[data-shell="hotpink"] {
+  --case: #ec66a5;
+  --cap: #93245f;
+  --cap-lip: #5c123b;
+  --cap-gleam: #cf5f98;
+}
+[data-shell="heart"] {
+  --case: #ffb7c5;
+}
+/* The special GBCs have a blacker lens with smaller words on it, and shallow
+   moulding that barely shows. */
+:is(
+  [data-shell="aussie"], [data-shell="sunny"], [data-shell="gold"], [data-shell="pearl"], [data-shell="birthday"],
+  [data-shell="emerald"], [data-shell="sky"], [data-shell="blossom"], [data-shell="rose"], [data-shell="clear-pink"],
+  [data-shell="clear-orange"], [data-shell="golden"], [data-shell="water"], [data-shell="seaglass"], [data-shell="clear-blue"]
+) {
+  --lens: #1c1b21;
+  --caption-scale: 0.96;
+  --caption-ink: #bcc8ce;
+  --print: color-mix(in srgb, var(--edge) 52%, var(--case));
+}
+:is(
+  [data-shell="aussie"], [data-shell="emerald"], [data-shell="sky"], [data-shell="clear-pink"], [data-shell="clear-orange"],
+  [data-shell="water"], [data-shell="seaglass"], [data-shell="clear-blue"]
+) {
+  --tint: color-mix(in srgb, var(--case) 34%, transparent);
+}
+/* Theirs are black, or navy on the yellow one. */
+:is(
+  [data-shell="gold"], [data-shell="pearl"], [data-shell="emerald"], [data-shell="sky"], [data-shell="blossom"],
+  [data-shell="clear-pink"], [data-shell="clear-orange"], [data-shell="golden"], [data-shell="seaglass"], [data-shell="clear-blue"]
+) {
+  --pad: #2d2c33;
+  --cap-a: var(--pad);
+  --cap-b: var(--pad);
+}
+[data-shell="aussie"] {
+  --case: #12c8a0;
+  --back: #f0a92a;
+  --pad: #ffb930;
+  --cap-a: var(--pad);
+  --cap-b: var(--pad);
+}
+[data-shell="sunny"] {
+  --case: #ffdb3d;
+  --back: #23309c;
+}
+[data-shell="birthday"] {
+  --case: #fb8424;
+  --back: #2f63c4;
+}
+:is([data-shell="sunny"], [data-shell="birthday"]) {
+  --pad: #2c47b0;
+  --cap-a: #dc3f45;
+  --cap-b: #1f8f5a;
+}
+[data-shell="sunny"] {
+  --cap-b: #2a93a6;
+}
+/* The words under the screen are dimmer on these three, and white on the orange one. */
+:is([data-shell="sunny"], [data-shell="gold"], [data-shell="pearl"]) {
+  --caption-ink: #81919b;
+  --caption-glow: 0.82;
+}
+[data-shell="birthday"] {
+  --caption-ink: #fdf6ee;
+}
+:is([data-shell="gold"], [data-shell="pearl"]) {
+  /* Satin metallic paint: one broad roll of light. */
+  --finish: linear-gradient(118deg, #ffffff3d 4%, #ffffff12 26%, #3d2a1626 52%, #ffffff17 72%, #ffffff36 84%, #3d2a161f);
+}
+[data-shell="gold"] {
+  --case: #c1b08f;
+}
+[data-shell="pearl"] {
+  --case: #d3dbb9;
+}
+[data-shell="emerald"] {
+  --case: #17c987;
+  --back: #f0efea;
+}
+[data-shell="sky"] {
+  --case: #8cc6f5;
+  --back: #f0efea;
+}
+[data-shell="blossom"] {
+  --case: #eeabbf;
+}
+[data-shell="rose"] {
+  --case: #f9f9ef;
+  --edge: #c4c0ba;
+  --shade: #e2e0d6;
+  --back: #f69bb0;
+  --pad: #f490a8;
+  --cap-a: var(--pad);
+  --cap-b: var(--pad);
+}
+[data-shell="clear-pink"] {
+  --case: #f85a90;
+}
+[data-shell="clear-orange"] {
+  --case: #fb7a34;
+  --tint: color-mix(in srgb, var(--case) 66%, transparent);
+  --back: #263349;
+}
+[data-shell="golden"] {
+  --case: #eda514;
+  --lens: #172230;
+  --pad: #2b3a4b;
+}
+[data-shell="water"] {
+  --case: #c3d9e2;
+  --pad: #f8b13a;
+  --cap-a: var(--pad);
+  --cap-b: var(--pad);
+}
+[data-shell="seaglass"] {
+  --case: #8db1ab;
+  --back: #ece4c8;
+}
+[data-shell="clear-blue"] {
+  --case: #6c9cd2;
+}
+[data-shell="ice"] {
+  --case: #a0d8ca;
+  --tint: #a0d8cac4;
+}
+[data-shell="midnight"] {
+  --case: #4a37bd;
+}
+[data-shell="clear-green"] {
+  --case: #2bc944;
+}
+[data-shell="clear-black"] {
+  --case: #4b4852;
+  --shine: #8f8b99;
+  --tint: #3e3b45c4;
+}
+/* Our own edition. labPaint.js mixes its paint. */
+[data-shell="lab"] {
+  --case: #5040a0;
+  --edge: #352b74;
+  --shade: #453790;
+  --shine: #7d6bc8;
+  --back: #2f8f92;
+  --print: #f6f0dd;
+  --groove: #332a6c;
+  --recess: #372e76;
+  --hole: #2f2763;
+  --hole-lip: #8f7fd6;
+  --lens: #352d61;
+  --lcd-surround-dmg: #28224a;
+  --lcd-surround-gbc: #28224a;
+  --stripe: #8fd9cf;
+  --pad: #3d3763;
+  --cap: #bfe069;
+  --cap-a: #f0688f;
+  --cap-b: #5fd3c8;
+  --cap-rubber: #a9cc55;
+}
+/* A coloured D-pad or button shades itself. Unset colours leave these invalid,
+   and the parts fall back to their usual tones. */
+[data-shell] {
+  --pad-lit: color-mix(in srgb, var(--pad) 62%, #ffffff);
+  --pad-dim: color-mix(in srgb, var(--pad) 72%, var(--plastic-shadow));
+  --back-edge: color-mix(in srgb, var(--back) 70%, var(--plastic-shadow));
+}
+.shell-paint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.shell-paint canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+/* The paint covers the case's own rounded edges, so it has a set of them on top. */
+.shell-paint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 5px 5px color-mix(in srgb, var(--shine) 45%, transparent),
+    inset -8px -8px color-mix(in srgb, var(--groove) 45%, transparent);
+}
+/* Sold with nothing printed on it but the heart. */
+[data-shell="heart"] :is(.dmg-brand, .action-label) {
+  display: none;
+}
+[data-shell="heart"] .meta-buttons .control-button::after {
+  content: none;
+}
+/* The power light on these sits on the ball, without its arrows, and the print has
+   the word below it. */
+.handheld.cgb:is([data-shell="sunny"], [data-shell="sky"]) .power-label {
+  inset: 0 auto auto 0;
+  color: transparent;
+}
+.handheld.cgb:is([data-shell="sunny"], [data-shell="sky"]) .power-label i {
+  position: absolute;
+  left: calc(14.5px * var(--print-scale, 1) - 2px);
+  top: calc(89px * var(--print-scale, 1) - 2px);
+  margin: -6px;
+}
+.handheld.cgb:is([data-shell="sunny"], [data-shell="sky"]) .power-label i::after {
+  content: none;
+}
+.shell-print {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* The lens has a border, which its print runs under. */
+.display-bezel > .shell-print {
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+}
+.screen-only .handheld .shell-paint {
+  display: none;
+}
+[data-shell="lab"] :is(.dmg-brand, .action-label, .cgb-nintendo, .handheld-top, .base-stamp),
+[data-shell="lab"] .meta-buttons .control-button::after {
+  text-shadow: 1px 1px var(--groove);
+}
+.dmg[data-shell="lab"] :is(.handheld-top span, .base-stamp) {
+  color: var(--print);
+}
+/* The moulded slope beside the speaker would cut across the liquid. */
+.dmg[data-shell="lab"] .hardware-controls::before {
+  content: none;
+}
+.shell-insides {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--back, var(--shade));
+  isolation: isolate;
+}
+/* A special edition's plastic soaks into the boards, so the dark parts stay dark. */
+:is(
+  [data-shell="aussie"], [data-shell="emerald"], [data-shell="sky"], [data-shell="clear-pink"], [data-shell="clear-orange"],
+  [data-shell="water"], [data-shell="seaglass"], [data-shell="clear-blue"]
+) .shell-insides::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--case);
+  mix-blend-mode: multiply;
+}
+.shell-insides::after {
+  z-index: 1;
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(130deg, transparent 58%, #ffffff30 58% 64%, transparent 64% 66%, #ffffff1c 66% 68%, transparent 68%),
+    var(--tint);
+  box-shadow:
+    inset 6px 6px color-mix(in srgb, var(--shine) 75%, transparent),
+    inset -9px -9px color-mix(in srgb, var(--shade) 75%, transparent);
+}
+/* Shell coordinates follow the front elevation. Keep the active LCD out of
+   the material effects so glints and molded edges never tint gameplay. */
+:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 2px solid var(--pen);
+  background: var(--finish, none), var(--case);
+  box-shadow:
+    inset 6px 6px var(--shine),
+    inset -9px -9px var(--shade),
+    0 6px var(--back-edge, var(--edge)),
+    0 7px 0 2px var(--pen),
+    calc(10px * var(--shell-lift)) calc(16px * var(--shell-lift)) 0 var(--desk-shadow);
+}
+:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.cgb {
+  border-radius: 14px 14px 49% 49% / 14px 14px 36px 36px;
+}
+.screen-only .handheld .handheld-top {
+  display: none;
+}
+.handheld .handheld-top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+}
+.dmg .handheld-top {
+  height: 32px;
+  border-bottom: 3px solid var(--groove, #958d97);
+  box-shadow: 0 2px var(--shine);
+  background: linear-gradient(
+    90deg,
+    transparent 7%,
+    var(--groove, #9e939d) 7% 7.8%,
+    var(--shine) 7.8% 8.3%,
+    transparent 8.3% 91%,
+    var(--groove, #9e939d) 91% 91.8%,
+    var(--shine) 91.8% 92.3%,
+    transparent 92.3%
+  );
+}
+.dmg .handheld-top span {
+  margin: 3px 0 0 47px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font:
+    900 10px/1.2 "Space Grotesk",
+    sans-serif;
+  color: var(--groove, #918992);
+  text-shadow: 1px 1px var(--shine);
+  box-shadow:
+    inset 1px 2px var(--groove, #b7b0b4),
+    1px 1px var(--shine);
+}
+.cgb .handheld-top {
+  height: 24px;
+  color: var(--print);
+  font:
+    900 10px/1 "Space Grotesk",
+    sans-serif;
+  padding: 4px 0 0 54px;
+}
+:is(.app-shell:not(.screen-only), .console-transition-shell) .handheld .display-bezel {
+  position: absolute;
+  left: var(--lens-left);
+  top: var(--lens-top);
+  width: var(--lens-width);
+  height: var(--lens-height);
+  padding: 0;
+  border: 2px solid var(--pen);
+  box-shadow:
+    inset 3px 3px #ffffff30,
+    inset -4px -4px #201c3750,
+    0 2px var(--shine);
+}
+:is(.app-shell:not(.screen-only), .console-transition-shell) .dmg .display-bezel {
+  background:
+    linear-gradient(130deg, #ffffff16 20%, transparent 20% 23%, #ffffff0d 23% 28%, transparent 28%),
+    var(--lens, #6a6679);
+  border-radius: 12px 12px 46px 12px;
+}
+.dmg .dmg-bezel-label {
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  gap: 6px;
+  color: #fff5ee;
+}
+.dmg-bezel-label b {
+  font:
+    700 8px/1 Arial,
+    sans-serif;
+  letter-spacing: 0.07em;
+}
+.dmg-lines i {
+  background: var(--stripe, #cb3063);
+}
+.dmg-lines i + i {
+  background: var(--stripe, #2a2663);
+}
+.handheld .power-label {
+  color: var(--lettering);
+  font:
+    800 7.5px/1 Arial,
+    sans-serif;
+  left: 6px;
+  width: 41px;
+  top: 88px;
+}
+.handheld .power-label i {
+  width: 12px;
+  height: 12px;
+  position: relative;
+  border: 2px solid #37253c;
+  background: #66344a;
+  box-shadow:
+    0 1px #ffffff75,
+    inset 2px 2px #ffffff44;
+}
+/* The lit lens sits over the dark one, so the light can come and go gradually.
+   It dims quickly at first, then glows on as the last of the charge drains. */
+.handheld .power-label i::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: inherit;
+  border-radius: 50%;
+  background: var(--power-red);
+  box-shadow:
+    inset 2px 2px #ffb8a6,
+    0 0 8px #ff304c;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-ember);
+}
+/* An eject starts while the console is below the desk. Keep the last of the
+   light until it is back in view. */
+.is-cartridge-switching:not(.is-cartridge-starting) .power-label i::before {
+  transition-delay: 260ms;
+}
+.handheld .power-label i.on::before {
+  opacity: 1;
+  transition: opacity 650ms var(--ease-warm);
+}
+.dmg-brand {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  left: 27px;
+  top: 315px;
+  gap: 4px;
+  color: var(--print);
+}
+.dmg-brand em {
+  font:
+    900 17px/1 "Archivo Black",
+    sans-serif;
+  letter-spacing: -0.06em;
+}
+.dmg-brand strong {
+  font: 400 29.6px/1 "Lab Original";
+}
+.dmg-brand sup {
+  margin-left: -3px;
+  font:
+    800 8px/1 Arial,
+    sans-serif;
+}
+:is(.app-shell:not(.screen-only), .console-transition-shell) .cgb .display-bezel {
+  border-radius: 10px 10px 46% 46% / 10px 10px 14px 14px;
+  background:
+    linear-gradient(130deg, #ffffff10 17%, transparent 17% 21%, #ffffff09 21% 28%, transparent 28%),
+    var(--lens, #302d40);
+}
+.app-shell:not(.screen-only) .cgb .screen-frame {
+  top: 26px;
+  bottom: auto;
+  border-radius: 3px;
+}
+.cgb .power-label {
+  top: 83px;
+  left: 7px;
+}
+.cgb .power-label i {
+  margin: 0 0 5px 4px;
+}
+.cgb .power-label i::after {
+  content: "❯❯❯";
+  margin-left: 12px;
+  font: 900 8px/1 sans-serif;
+}
+.cgb .screen-caption {
+  --cgb-caption-gap: 18px;
+  --cgb-caption-height: 23px;
+  gap: 5px;
+  color: var(--caption-ink, #e8e3f0);
+  display: flex;
+  align-items: baseline;
+  scale: var(--caption-scale, 1);
+  transform-origin: 0 50%;
+}
+.cgb .screen-caption strong {
+  font: 400 24.6px/1 "Lab Color";
+}
+.cgb .screen-caption .color-word {
+  font: 400 24.6px/1 "Lab Playful";
+  opacity: var(--caption-glow, 1);
+}
+.cgb .screen-caption .color-word i {
+  font-style: normal;
+}
+.cgb .screen-caption .color-word i:nth-child(1) {
+  color: #d92b86;
+}
+.cgb .screen-caption .color-word i:nth-child(2) {
+  color: #8168d2;
+}
+/* Its foot runs over the next letter. */
+.cgb .screen-caption .color-word i:nth-child(3) {
+  color: #7cc452;
+  z-index: 1;
+}
+.cgb .screen-caption .color-word i:nth-child(4) {
+  color: #ecd93b;
+}
+.cgb .screen-caption .color-word i:nth-child(5) {
+  color: #2f93db;
+}
+/* Front controls share one coordinate system at every viewport size. */
+.handheld.dmg {
+  border-radius: 15px 15px 85px 10px / 15px 15px 86px 10px;
+}
+.dmg .base-stamp {
+  position: absolute;
+  bottom: 10px;
+  left: 143px;
+  width: 65px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font:
+    800 9px/1 Arial,
+    sans-serif;
+  letter-spacing: 0.04em;
+  border-radius: 10px;
+  background: var(--recess, #cdc9c5);
+  color: var(--groove, #a39ba0);
+  box-shadow:
+    inset 1px 1px var(--groove, #aaa2a9),
+    1px 1px var(--shine);
+  text-shadow: 0 1px var(--shine);
+}
+.base-stamp svg {
+  width: 10px;
+}
+.base-stamp::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 26px;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, var(--groove, #a89fa6) 0 2px, var(--shine) 2px 3px, transparent 3px 6px);
+}
+.dmg .hardware-controls::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(151deg, transparent 0 86.4%, color-mix(in srgb, var(--shine) 39%, transparent) 86.5% 86.8%, #9186901c 86.9%);
+  pointer-events: none;
+}
+.action-buttons,
+.meta-buttons,
+.speaker {
+  position: absolute;
+  display: flex;
+}
+.action-buttons {
+  justify-content: center;
+  align-items: center;
+  border-radius: 45px;
+}
+.action-buttons .control-button {
+  border-radius: 50%;
+  font:
+    900 17px/1 Arial,
+    sans-serif;
+}
+.dmg .action-buttons .control-button {
+  width: 48px;
+  height: 48px;
+  color: transparent;
+}
+.meta-buttons .control-button::after {
+  position: absolute;
+  left: 50%;
+  content: attr(aria-label);
+  text-transform: uppercase;
+}
+.speaker i {
+  border-radius: 6px;
+}
+.handheld .hardware-controls {
+  border-radius: inherit;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.hardware-controls :is(button, .dpad) {
+  pointer-events: auto;
+  touch-action: none;
+}
+.cgb-nintendo {
+  top: 334px;
+  border-width: 2px;
+  font:
+    900 17px/1 "Space Grotesk",
+    sans-serif;
+  color: var(--print);
+  padding: 1px 10px;
+}
+.dmg .dpad {
+  left: 30px;
+  top: 394px;
+  width: 99px;
+  height: 99px;
+}
+.cgb .dpad {
+  left: 31px;
+  top: 365px;
+  width: 86px;
+  height: 86px;
+}
+:is(.handheld, .touch-plate) .dpad {
+  --pad-ink: var(--button-well);
+  --pad-face: var(--pad, #413f4f);
+  --pad-light: var(--pad-lit, #666477);
+  --pad-shade: var(--pad-dim, #302d3d);
+  color: #8e8c9e;
+}
+:is(.handheld, .touch-plate).cgb .dpad {
+  --pad-face: var(--pad, #484657);
+  --pad-light: var(--pad-lit, #706c84);
+  --pad-shade: var(--pad-dim, #343145);
+}
+.dpad-socket,
+.dpad-cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.dpad-socket {
+  fill: var(--pad-ink);
+  stroke: var(--pad-ink);
+}
+.dpad-cap {
+  transform: perspective(140px) translate(var(--dpad-press-x, 0), var(--dpad-press-y, 0)) rotateX(var(--dpad-tilt-x, 0deg))
+    rotateY(var(--dpad-tilt-y, 0deg));
+  transform-origin: center;
+  transition: transform 170ms var(--ease-dpad);
+}
+/* A short, stiff throw. It snaps down and springs back on release. */
+.dpad:is(.press-up, .press-right, .press-down, .press-left) .dpad-cap {
+  transition: transform 45ms ease-out;
+}
+.press-up .dpad-glyph-up,
+.press-right .dpad-glyph-right,
+.press-down .dpad-glyph-down,
+.press-left .dpad-glyph-left {
+  color: #c8c5d4;
+}
+.dmg .action-buttons {
+  --cap-inset: 3px;
+  top: 404px;
+  width: 140px;
+  height: 72px;
+  gap: 22px;
+  right: 18px;
+  transform: rotate(-25deg);
+  background: var(--recess, #c9c2c5);
+  box-shadow:
+    inset 2px 4px var(--groove, #a59da6),
+    1px 3px var(--shine);
+}
+.action-buttons .button-a {
+  --tone: var(--cap-a);
+}
+.action-buttons .button-b {
+  --tone: var(--cap-b);
+}
+/* Keep the socket fixed. The cap and printed legend move along the
+   vertical axis of the shell, compensating for the slanted button bank. */
+:is(.handheld, .touch-plate) .action-buttons .control-button {
+  --button: var(--tone, var(--cap, #b41d57));
+  --lip: var(--tone-lip, var(--cap-lip, #731538));
+  --gleam: var(--tone-gleam, var(--cap-gleam, #e95082));
+  --tone-lip: color-mix(in srgb, var(--tone) 58%, var(--plastic-shadow));
+  --tone-gleam: color-mix(in srgb, var(--tone) 55%, #ffffff);
+  --travel: translate(-1.3px, 2.8px);
+  position: relative;
+  isolation: isolate;
+  border: none;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+:is(.handheld, .touch-plate) .action-buttons .control-button::after,
+:is(.handheld, .touch-plate) .action-buttons .control-button::before {
+  content: "";
+  position: absolute;
+  inset: var(--cap-inset, 0px);
+  border-radius: 50%;
+  border: 1.6px solid #271b30;
+}
+:is(.handheld, .touch-plate) .action-buttons .control-button::before {
+  transform: var(--travel);
+  background: var(--lip);
+  box-shadow: -1px 1px 1px #291a3430;
+}
+:is(.handheld, .touch-plate) .action-buttons .control-button::after {
+  background: var(--button);
+  box-shadow:
+    inset 1px 2px var(--gleam),
+    inset -1px -1px #28162b38;
+  transition:
+    transform 85ms ease-out,
+    box-shadow 85ms ease-out;
+}
+:is(.handheld, .touch-plate) .action-buttons .control-button > span {
+  position: relative;
+  z-index: 1;
+  transition: transform 85ms ease-out;
+}
+:is(.handheld, .touch-plate) .action-buttons .control-button:is(:active, .is-pressed)::after {
+  transform: var(--travel);
+  box-shadow:
+    inset 0 2px 3px #260c2e55,
+    inset 0 -1px #ffffff26;
+  transition-duration: 42ms;
+}
+:is(.handheld, .touch-plate) .action-buttons .control-button:is(:active, .is-pressed) > span {
+  transform: var(--travel) rotate(var(--legend, 0deg));
+  transition-duration: 42ms;
+}
+.cgb .action-buttons {
+  right: 26px;
+  width: 120px;
+  height: 57px;
+  top: 380px;
+  gap: 24px;
+  transform: rotate(-18deg);
+}
+.cgb .action-buttons .control-button {
+  width: 43px;
+  height: 43px;
+  --travel: translate(-1px, 2.9px);
+  --legend: 18deg;
+  --button: var(--tone, #494557);
+  --lip: var(--tone-lip, #242030);
+  --gleam: var(--tone-gleam, #746e86);
+}
+.cgb .action-buttons .control-button > span {
+  transform: rotate(18deg);
+  font: 400 32px/1 "Lab Tall";
+  color: color-mix(in srgb, var(--button) 62%, #0d0a14);
+  text-shadow: 0.6px 0.8px color-mix(in srgb, var(--button) 60%, #fff);
+}
+.dmg .action-label {
+  position: absolute;
+  text-align: center;
+  width: 16px;
+  font: 400 12.3px/1 "Lab Squared";
+  color: var(--print);
+  top: 80px;
+}
+.dmg .action-label-a {
+  right: 29px;
+}
+.dmg .action-label-b {
+  left: 29px;
+}
+.dmg .meta-buttons {
+  left: 115px;
+  top: 531px;
+  gap: 15px;
+}
+:is(.handheld, .touch-plate) .meta-buttons .control-button {
+  --rubber: var(--cap-rubber, #898592);
+  position: relative;
+  height: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #413949;
+  box-shadow:
+    0 0 0 2px #34243333,
+    0 1px 0 3px #ffffff77;
+  transform: none;
+  transition: none;
+}
+:is(.handheld, .touch-plate) .meta-buttons .control-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--rubber);
+  border: 1.5px solid #2e2938;
+  box-shadow: inset 0 2px #ffffff38;
+  transform: translate(var(--lift, 0px), -2px);
+  transition: transform 85ms ease-out;
+}
+:is(.handheld, .touch-plate).dmg .meta-buttons .control-button {
+  --lift: 0.9px;
+  width: 53px;
+  transform: rotate(-25deg);
+}
+:is(.handheld, .touch-plate) .meta-buttons .control-button::after {
+  display: block;
+  color: var(--print);
+  top: 23px;
+  font: 400 9px/1 "Lab Squared";
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+:is(.handheld, .touch-plate) .meta-buttons .control-button:is(:active, .is-pressed)::before {
+  transform: translate(0, 0);
+  transition-duration: 42ms;
+}
+.cgb .meta-buttons {
+  transform: translateX(-50%);
+  top: 504px;
+  left: 50%;
+  gap: 18px;
+}
+.cgb .meta-buttons .control-button {
+  width: 35px;
+  height: 14px;
+  --rubber: var(--cap-rubber, #484259);
+}
+.cgb .meta-buttons .control-button::after {
+  font: 400 14.7px/1 "Lab Moulded";
+  letter-spacing: 0.03em;
+  color: var(--groove, #462f91);
+  text-shadow: 0.6px 0.8px var(--shine, #a288e4);
+}
+.dmg .speaker {
+  right: 29px;
+  bottom: 34px;
+  gap: 14px;
+  transform: rotate(-27deg);
+}
+.dmg .speaker i {
+  height: 64px;
+  width: 8px;
+  border: 0;
+  background: var(--groove, #817785);
+  box-shadow:
+    inset 3px 4px var(--hole, #3b3347),
+    1px 2px var(--shine);
+}
+.cgb .speaker {
+  right: 28px;
+  bottom: 24px;
+  gap: 6px;
+  transform: rotate(21deg);
+}
+.cgb .speaker i {
+  background: var(--hole, #3d2273);
+  box-shadow:
+    inset 1px 2px var(--hole, #24194f),
+    0 1px var(--hole-lip, #d0abf5);
+}
+
+/* The real spacing, measured from straight-on photographs of both consoles.
+   Everything above is the spacing for phones, which touch.css builds on. */
+.real.dmg .handheld-top span {
+  margin-left: 43px;
+}
+.real.dmg .dmg-bezel-label {
+  left: 11px;
+  right: 13px;
+  gap: 8px;
+}
+.real.dmg .dmg-bezel-label b {
+  letter-spacing: 0.12em;
+}
+.real.dmg .dmg-lines {
+  flex: none;
+  width: 90px;
+}
+.real.dmg .dmg-lines.short {
+  width: 38px;
+}
+.real.dmg .power-label {
+  left: 9px;
+  width: 41px;
+  top: 91px;
+  letter-spacing: 0.06em;
+}
+.real.dmg .power-label i {
+  margin: 0 0 9px 8px;
+}
+.real.dmg .dmg-brand {
+  left: 27px;
+  top: 313px;
+}
+.real.dmg .dmg-brand em {
+  font-size: 18.5px;
+  letter-spacing: -0.005em;
+}
+.real.dmg .dpad {
+  left: 30px;
+  top: 393px;
+  width: 102px;
+  height: 102px;
+}
+.real.dmg .action-buttons {
+  left: 242.5px;
+  right: auto;
+  top: 403.5px;
+  gap: 16px;
+  transform: rotate(-24.4deg);
+}
+.real.dmg .action-buttons .control-button {
+  width: 55px;
+  height: 55px;
+}
+.real.dmg .action-label {
+  top: 77px;
+}
+.real.dmg .action-label-a {
+  right: 20px;
+}
+.real.dmg .action-label-b {
+  left: 31px;
+}
+.real.dmg .meta-buttons {
+  left: 118px;
+  top: 533px;
+}
+.real.dmg .meta-buttons .control-button::after {
+  top: 25px;
+}
+.real.dmg .speaker {
+  left: 256px;
+  right: auto;
+  top: 550px;
+  bottom: auto;
+  gap: 14.5px;
+  transform: rotate(-27.5deg);
+}
+.real.dmg .speaker i {
+  height: 66px;
+}
+.real.dmg .base-stamp {
+  left: 145px;
+  bottom: 8px;
+}
+.real.cgb .handheld-top {
+  padding-left: 66px;
+}
+.app-shell:not(.screen-only) .real.cgb .screen-frame {
+  top: 28px;
+}
+.real.cgb .power-label {
+  top: 76px;
+  left: 4px;
+}
+.real.cgb .power-label i {
+  margin-left: 2px;
+}
+.real.cgb .screen-caption {
+  --cgb-caption-gap: 19px;
+}
+.real.cgb .cgb-nintendo {
+  top: 330px;
+}
+.real.cgb .dpad {
+  left: 26.5px;
+  top: 363px;
+  width: 92px;
+  height: 92px;
+}
+.real.cgb .action-buttons {
+  left: 213px;
+  right: auto;
+  gap: 23.7px;
+  transform: rotate(-17.5deg);
+}
+.real.cgb .action-buttons .control-button {
+  width: 44.5px;
+  height: 44.5px;
+  --legend: 17.5deg;
+}
+.real.cgb .action-buttons .control-button:not(:active, .is-pressed) > span {
+  transform: rotate(var(--legend));
+}
+.real.cgb .meta-buttons {
+  left: 180px;
+  top: 506px;
+  gap: 20px;
+}
+.real.cgb .meta-buttons .control-button {
+  width: 34px;
+}
+.real.cgb .meta-buttons .control-button::after {
+  top: 26px;
+}
+/* Upright columns whose rows climb to the right. Every other hole is blind. */
+.real.cgb .speaker {
+  left: 260px;
+  right: auto;
+  top: 502px;
+  bottom: auto;
+  gap: 5.1px;
+  grid-template-columns: repeat(8, 5px);
+  transform: skewY(-10.5deg);
+}
+.real.cgb .speaker i {
+  visibility: inherit;
+}
+.real.cgb .speaker i:is(:nth-child(1), :nth-child(8), :nth-child(57), :nth-child(64)) {
+  visibility: hidden;
+}
+.real.cgb .speaker i:is(:nth-child(16n + 1), :nth-child(16n + 3), :nth-child(16n + 5), :nth-child(16n + 7), :nth-child(16n + 10), :nth-child(16n + 12), :nth-child(16n + 14), :nth-child(16n + 16)) {
+  opacity: 0.4;
+}
+
+/* Real cases and the GBC's lens have outlines a border radius can't draw, so
+   caseShape.js traces them. --outline is that shape, and everything on the case is
+   cut to it. The rim's light and shade are the outline moved over and cut out. */
+:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.real,
+.shell-reverse.real {
+  outline: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(.case, .case-edges, .case-face, .case-under, .case-rim, .case-wall) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.case-under {
+  overflow: visible;
+  stroke: none;
+}
+.shell-reverse :is(.case-under, .case-rim) {
+  stroke: none;
+}
+:is(.case-face, .case-rim, .case-wall),
+.real > :is(.shell-paint, .shell-insides, .shell-print, .shell-glint, .handheld-top),
+.real.cgb .display-bezel > .shell-print,
+.real .hardware-controls::before {
+  clip-path: var(--outline);
+}
+:is(.case, .case-under, .case-shadow) {
+  --shell-lift: inherit;
+}
+.case-shadow {
+  fill: var(--desk-shadow);
+  transform: translate(calc(10px * var(--shell-lift)), calc(16px * var(--shell-lift)));
+}
+.case-line {
+  fill: var(--pen);
+  stroke: var(--pen);
+  stroke-width: 4px;
+}
+.case-lip {
+  fill: var(--back-edge, var(--edge));
+}
+.case-face {
+  background: var(--finish, none), var(--case);
+}
+.rim-shine {
+  fill: var(--rim-lit, var(--shine));
+  transform: translate(6px, 6px);
+}
+.rim-shade {
+  fill: var(--rim-dim, var(--shade));
+  transform: translate(-9px, -9px);
+}
+.real > :is(.shell-paint, .shell-insides)::after {
+  box-shadow: none;
+}
+.shell-paint ~ .case-edges {
+  --rim-lit: color-mix(in srgb, var(--shine) 45%, transparent);
+  --rim-dim: color-mix(in srgb, var(--groove) 45%, transparent);
+}
+.shell-insides ~ .case-edges {
+  --rim-lit: color-mix(in srgb, var(--shine) 75%, transparent);
+  --rim-dim: color-mix(in srgb, var(--shade) 75%, transparent);
+}
+.shell-reverse.real {
+  --rim-lit: color-mix(in srgb, var(--back, var(--case)) 60%, #ffffff);
+  --rim-dim: var(--back-edge, var(--shade));
+}
+.shell-reverse .case-face {
+  background: var(--finish, none), var(--back, var(--case));
+}
+:is(.app-shell:not(.screen-only), .console-transition-shell) .real.dmg .display-bezel {
+  border-radius: 11px 11px 50px 11px;
+}
+:is(.app-shell:not(.screen-only), .console-transition-shell) .real.cgb .display-bezel {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.lens-case {
+  position: absolute;
+  inset: -2px;
+  --rim-lit: #ffffff30;
+  --rim-dim: #201c3750;
+}
+.lens-lip {
+  fill: var(--shine);
+  transform: translateY(2px);
+}
+.lens-case .case-face {
+  background:
+    linear-gradient(130deg, #ffffff10 17%, transparent 17% 21%, #ffffff09 21% 28%, transparent 28%),
+    var(--lens, #302d40);
+}
+.lens-case .rim-shine {
+  transform: translate(5px, 5px);
+}
+.lens-case .rim-shade {
+  transform: translate(-6px, -6px);
+}
+.rim-line {
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 4px;
+}
+
+/* A colour change flicks the console over. These are its back and the body
+   between the two faces, which only exist while it turns. */
+.shell-reverse {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  outline: 2px solid var(--pen);
+  background: var(--finish, none), var(--back, var(--case));
+  box-shadow:
+    inset 6px 6px color-mix(in srgb, var(--back, var(--case)) 60%, #ffffff),
+    inset -9px -9px var(--back-edge, var(--shade)),
+    0 6px var(--back-edge, var(--edge)),
+    0 7px 0 2px var(--pen),
+    calc(10px * var(--shell-lift)) calc(16px * var(--shell-lift)) 0 var(--desk-shadow);
+}
+.shell-reverse.dmg {
+  border-radius: 15px 15px 10px 85px / 15px 15px 10px 86px;
+}
+.shell-reverse.cgb {
+  border-radius: 14px 14px 49% 49% / 14px 14px 36px 36px;
+}
+.shell-reverse.wide.dmg {
+  border-radius: 15px 15px 12px 70px;
+}
+.shell-reverse.wide.cgb {
+  border-radius: 26px 26px 64px 64px;
+}
+.shell-reverse svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 2;
+}
+.shell-reverse :is(.reverse-slot, .reverse-bay, .reverse-latch) {
+  fill: var(--back-edge, var(--shade));
+}
+.shell-reverse .reverse-door {
+  fill: color-mix(in srgb, var(--back, var(--case)) 92%, #ffffff);
+}
+[data-shell="sunny"] .reverse-door {
+  fill: var(--case);
+}
+.shell-reverse .reverse-seam {
+  stroke: var(--back-edge, var(--edge));
+  stroke-width: 3;
+}
+.shell-reverse .reverse-label {
+  fill: #33313d;
+}
+.shell-reverse .reverse-print {
+  stroke: #a9a6b8;
+}
+.shell-reverse .reverse-emboss {
+  stroke: var(--back-edge, var(--edge));
+}
+.shell-reverse .reverse-screw {
+  fill: #b9b6c2;
+}
+.shell-reverse text {
+  fill: var(--lettering);
+  stroke: none;
+  text-anchor: middle;
+  font: italic 900 19px/1 Arial, sans-serif;
+}
+.shell-reverse .reverse-stamp {
+  fill: var(--back-edge, var(--edge));
+}
+/* shellSpin.js draws the solid case here, and reads the two colours from it. */
+.shell-body {
+  position: absolute;
+  z-index: 1;
+  border: 0 solid var(--back, var(--case));
+  color: var(--case);
+  pointer-events: none;
+}
+/* The new case catches the light once as it lands, in pixel steps. */
+.shell-glint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.shell-glint::before {
+  content: "";
+  position: absolute;
+  inset: 0 -100%;
+  background: linear-gradient(118deg, transparent 46%, #ffffffb8 46% 51%, transparent 51% 52.5%, #ffffff8c 52.5% 54%, transparent 54%);
+  animation: shell-glint 600ms steps(12, end) both;
+}
+@keyframes shell-glint {
+  from {
+    transform: translateX(-38%);
+  }
+  to {
+    transform: translateX(38%);
+  }
+}
+.device-rig[data-turning] :is(.handheld, .cartridge-visual-rig, .shell-reverse) {
+  transform-origin: 50% 100%;
+}
+.device-rig[data-turning] .handheld {
+  transition: none;
+}
+.console-wrap:has(.device-rig[data-turning]) {
+  overflow: visible;
+  z-index: 6;
+}

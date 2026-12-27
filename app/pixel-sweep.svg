@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 256 256" shape-rendering="crispEdges">
+  <!-- One cell = 8px. Diagonal translation keeps x-y fixed, so every
+       cell keeps its threshold and a revealed pixel never disappears.
+       Keep the first diagonal cell opaque on step one. An empty
+       initial tile can briefly disable masking on rotated cards.
+       16 rows repeat down the diagonal. The scatter band is 24 cells. -->
+  <defs>
+    <g id="tile">
+      <path d="M0 0h237v1H0zM238 0h3v1H238zM242 0h1v1H242zM244 0h1v1H244zM248 0h1v1H248zM250 0h1v1H250z"/>
+      <path d="M0 1h238v1H0zM239 1h1v1H239zM241 1h1v1H241zM243 1h1v1H243zM245 1h1v1H245zM251 1h1v1H251z"/>
+      <path d="M0 2h232v1H0zM233 2h2v1H233zM236 2h1v1H236zM238 2h1v1H238zM240 2h1v1H240zM242 2h1v1H242zM244 2h1v1H244zM246 2h1v1H246z"/>
+      <path d="M0 3h233v1H0zM234 3h2v1H234zM237 3h1v1H237zM239 3h1v1H239zM241 3h1v1H241zM243 3h1v1H243zM247 3h1v1H247z"/>
+      <path d="M0 4h231v1H0zM232 4h2v1H232zM235 4h2v1H235zM238 4h1v1H238zM240 4h1v1H240zM242 4h1v1H242zM244 4h1v1H244z"/>
+      <path d="M0 5h232v1H0zM233 5h2v1H233zM236 5h2v1H236zM239 5h1v1H239zM243 5h1v1H243zM245 5h1v1H245z"/>
+      <path d="M0 6h227v1H0zM228 6h3v1H228zM232 6h1v1H232zM234 6h1v1H234zM237 6h2v1H237zM240 6h1v1H240zM246 6h1v1H246z"/>
+      <path d="M0 7h228v1H0zM229 7h3v1H229zM233 7h1v1H233zM235 7h1v1H235zM239 7h1v1H239zM241 7h1v1H241zM247 7h1v1H247z"/>
+      <path d="M0 8h229v1H0zM230 8h3v1H230zM234 8h1v1H234zM236 8h1v1H236zM240 8h1v1H240zM242 8h1v1H242z"/>
+      <path d="M0 9h230v1H0zM231 9h1v1H231zM233 9h1v1H233zM235 9h1v1H235zM237 9h1v1H237zM243 9h1v1H243z"/>
+      <path d="M0 10h224v1H0zM225 10h2v1H225zM228 10h1v1H228zM230 10h1v1H230zM232 10h1v1H232zM234 10h1v1H234zM236 10h1v1H236zM238 10h1v1H238z"/>
+      <path d="M0 11h225v1H0zM226 11h2v1H226zM229 11h1v1H229zM231 11h1v1H231zM233 11h1v1H233zM235 11h1v1H235zM239 11h1v1H239z"/>
+      <path d="M0 12h223v1H0zM224 12h2v1H224zM227 12h2v1H227zM230 12h1v1H230zM232 12h1v1H232zM234 12h1v1H234zM236 12h1v1H236z"/>
+      <path d="M0 13h224v1H0zM225 13h2v1H225zM228 13h2v1H228zM231 13h1v1H231zM235 13h1v1H235zM237 13h1v1H237z"/>
+      <path d="M0 14h219v1H0zM220 14h3v1H220zM224 14h1v1H224zM226 14h1v1H226zM229 14h2v1H229zM232 14h1v1H232zM238 14h1v1H238z"/>
+      <path d="M0 15h220v1H0zM221 15h3v1H221zM225 15h1v1H225zM227 15h1v1H227zM231 15h1v1H231zM233 15h1v1H233zM239 15h1v1H239z"/>
+    </g>
+  </defs>
+  <use href="#tile" x="0" y="0"/>
+  <use href="#tile" x="-16" y="16"/>
+  <use href="#tile" x="-32" y="32"/>
+  <use href="#tile" x="-48" y="48"/>
+  <use href="#tile" x="-64" y="64"/>
+  <use href="#tile" x="-80" y="80"/>
+  <use href="#tile" x="-96" y="96"/>
+  <use href="#tile" x="-112" y="112"/>
+  <use href="#tile" x="-128" y="128"/>
+  <use href="#tile" x="-144" y="144"/>
+  <use href="#tile" x="-160" y="160"/>
+  <use href="#tile" x="-176" y="176"/>
+  <use href="#tile" x="-192" y="192"/>
+  <use href="#tile" x="-208" y="208"/>
+  <use href="#tile" x="-224" y="224"/>
+  <use href="#tile" x="-240" y="240"/>
+</svg>

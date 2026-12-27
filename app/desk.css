@@ -1,0 +1,681 @@
+@import "@fontsource/archivo-black/latin-400.css";
+@import "@fontsource/space-grotesk/latin-500.css";
+@import "@fontsource/space-grotesk/latin-700.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+
+/* The lettering on the consoles, drawn in fonts/lettering.py. */
+@font-face {
+  font-family: "Lab Original";
+  src: url("./fonts/original.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Lab Color";
+  src: url("./fonts/color.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Lab Playful";
+  src: url("./fonts/playful.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Lab Squared";
+  src: url("./fonts/squared.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Lab Moulded";
+  src: url("./fonts/moulded.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Lab Tall";
+  src: url("./fonts/tall.woff2") format("woff2");
+}
+
+.app-shell {
+  --font-mono: "IBM Plex Mono", monospace;
+  --sans: "Space Grotesk", sans-serif;
+  --surface: #f3f2eb;
+  --grid-line: #383c5010;
+  padding: 0;
+  background: var(--surface);
+  font-family: var(--sans);
+}
+.app-shell.theme-dark {
+  --surface: #1b1d25;
+  --grid-line: #cdd3ed0e;
+}
+.app-shell[data-surface="grid"] {
+  background:
+    linear-gradient(var(--grid-line) 1px, transparent 1px) center / 34px 34px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) center / 34px 34px,
+    var(--surface);
+}
+.app-shell[data-surface="wood"] {
+  background:
+    url("./wood.svg") center,
+    #e8ae74;
+}
+.app-shell.theme-dark[data-surface="wood"] {
+  background:
+    linear-gradient(#21182d80, #21182d80),
+    url("./wood.svg") center,
+    #954b32;
+}
+.app-shell .topbar {
+  min-height: 75px;
+  padding: 13px clamp(16px, 2.5vw, 48px);
+  max-width: none;
+  border-bottom: 2px solid var(--pen);
+  background: var(--paper);
+  gap: 10px;
+}
+.brand-lockup,
+.desk-tools,
+.desk-button,
+.desk-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-lockup {
+  font-size: clamp(21px, 2.2vw, 32px);
+  user-select: none;
+  gap: 0.43em;
+}
+.brand-mark {
+  width: 1.54em;
+  transition: rotate 200ms var(--ease-spring);
+}
+.brand-lockup:hover .brand-mark {
+  rotate: -7deg;
+}
+.brand-mark .wink {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform 85ms;
+}
+.brand-lockup:hover .wink {
+  transform: scaleY(0.4);
+}
+.app-shell:has(.control-deck.open:not(.library-deck)) .desk-tools {
+  visibility: hidden;
+}
+.device-rig[data-swapping] {
+  transition: none;
+}
+/* Both consoles travel past the edges of the stage while they swap. */
+.console-wrap:has(.device-rig[data-swapping]) {
+  overflow: visible;
+  z-index: 6;
+}
+.device-rig[data-swapping] :is(.handheld, .cartridge-visual-rig) {
+  transform-origin: 50% 100%;
+}
+/* In front of the rig, so the cartridge slides out from behind the old shell. */
+.console-swap-shell {
+  position: absolute;
+  z-index: 2;
+  transform-origin: center;
+  will-change: auto;
+}
+.console-swap-body,
+.console-swap-shell .handheld {
+  position: absolute;
+  inset: 0;
+}
+.console-swap-shell .handheld {
+  z-index: 2;
+}
+.device-rig:focus {
+  outline: none;
+}
+@media (max-width: 1149px) {
+  .drawer-open .desk-tools {
+    visibility: hidden;
+  }
+}
+.wordmark {
+  width: 8.3em;
+  display: block;
+}
+.theme-dark .wordmark {
+  --pen: #c3fa43;
+  --acid: #191a23;
+}
+.theme-dark .brand-mark {
+  filter: drop-shadow(1px 1px var(--cyan));
+}
+.desk-status {
+  margin-right: 16px;
+  font: 600 11px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.desk-status i {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  background: #b0afb5;
+  border-radius: 50%;
+}
+.desk-status[data-live="true"] i {
+  background: var(--acid);
+  box-shadow: 0 0 0 3px #b1e64d40;
+  animation: power-on 0.48s ease-out;
+}
+.desk-button {
+  border: 2px solid var(--pen);
+  height: 39px;
+  border-radius: 7px;
+  padding: 0 15px;
+  justify-content: center;
+  background: var(--card);
+  color: var(--pen);
+  font: 600 12px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  gap: 9px;
+  box-shadow: 3px 3px var(--pen);
+  cursor: pointer;
+  transition:
+    translate 85ms ease-out,
+    box-shadow 140ms,
+    background-color 140ms;
+}
+.desk-button svg {
+  width: 18px;
+  height: 18px;
+}
+.desk-button:not(:has(span)) {
+  width: 40px;
+  padding: 0;
+}
+.desk-button:last-child {
+  background: var(--acid);
+}
+.desk-button:hover:not(:disabled) {
+  background: var(--cyan);
+}
+.desk-button:active:not(:disabled) {
+  translate: 3px 3px;
+  box-shadow: none;
+}
+.desk-button:disabled {
+  cursor: wait;
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+.desk-message {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 110;
+  width: max-content;
+  max-width: min(92vw, 530px);
+  background: var(--pen);
+  color: #fff;
+  padding: 12px 18px;
+  box-shadow: 4px 4px var(--cyan);
+  font: 600 12px/1.4 var(--font-mono);
+  pointer-events: none;
+}
+/* Above the drawers, and clear of the cartridge and the game's controls. */
+.save-warning {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 4px 4px var(--magenta);
+  pointer-events: auto;
+}
+@media (min-width: 1000px) {
+  .save-warning {
+    left: 36px;
+    translate: 0 0;
+    max-width: 330px;
+  }
+}
+.save-warning button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: 700 18px/1 var(--sans);
+  cursor: pointer;
+}
+.app-shell .workspace {
+  max-width: none;
+  --tray-width: min(590px, 94vw);
+}
+.app-shell .workspace[data-pulling="true"] {
+  user-select: none;
+}
+/* tray.js moves these, from 0 to 1. They don't inherit, so a frame of movement
+   never restyles the cartridges inside the tray. */
+@property --tray-out {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tray-stow {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tray-lane {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+.workspace .library-deck {
+  width: var(--tray-width);
+  transform: translateX(calc((var(--tray-out) - 1) * 100%));
+  border-right: 2px solid var(--pen);
+  transition: none;
+}
+.tray-handle {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  z-index: 39;
+  width: 122px;
+  height: 179px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-direction: column;
+  background: var(--pen);
+  color: var(--pen);
+  border: 2px solid var(--pen);
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  box-shadow: 5px 5px var(--cyan);
+  --reveal: -19px;
+  /* It rides on the tray's edge and tucks in behind it once the tray is let go. */
+  transform: translate(calc(var(--tray-width) * var(--tray-out) - 86px * var(--tray-stow)), -50%);
+  translate: var(--reveal);
+  transition:
+    translate 220ms var(--ease-glide),
+    box-shadow 140ms;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.tray-handle:hover,
+.tray-handle:focus-visible {
+  --reveal: 0px;
+  box-shadow: 6px 6px var(--magenta);
+}
+.tray-handle:active {
+  cursor: grabbing;
+}
+.workspace[data-pulling="true"] .tray-handle[aria-expanded="false"] {
+  --reveal: 0px;
+}
+.tab-carts {
+  width: 85px;
+  margin: 0 34px 13px 0;
+  transition: rotate 200ms var(--ease-spring);
+}
+.tray-handle:hover .tab-carts {
+  rotate: -6deg;
+}
+.tab-count {
+  color: white;
+  font: 600 16px/1 var(--font-mono);
+  margin: 0 32px 16px 0;
+}
+.tab-grip {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  writing-mode: vertical-rl;
+  background: var(--acid);
+  width: 34px;
+  border-radius: 0 4px 4px 0;
+  font: 700 14px/1 var(--sans);
+  letter-spacing: 0.12em;
+}
+.tab-grip i {
+  width: 16px;
+  height: 21px;
+  background: repeating-linear-gradient(transparent 0 3px, #171821 3px 5px);
+}
+.tab-grip svg {
+  width: 16px;
+}
+.tray-handle[aria-expanded="true"] {
+  --reveal: 0px;
+  box-shadow: 3px 3px var(--pen);
+}
+.tray-handle[aria-expanded="true"] .tab-grip svg {
+  rotate: 180deg;
+}
+@media (min-width: 1150px) and (max-width: 1849px) {
+  .drawer-open .tray-handle[aria-expanded="false"]:not(:hover, :focus-visible) {
+    /* Leave space beside the shell, keeping at least the grip in reach. */
+    --reveal: clamp(-86px, (100vw - 564px - var(--console-width)) / 2 - 138px, -19px);
+  }
+}
+@media (max-width: 740px) {
+  .drawer-open .tray-handle[aria-expanded="false"] {
+    visibility: hidden;
+  }
+}
+
+.idle-open {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 0;
+  cursor: pointer;
+  background: none;
+}
+.idle-open:focus-visible {
+  outline-offset: -4px;
+}
+/* Lies over the two rows of the menu drawn on the LCD, 46 of its 144 lines. */
+.resume-choice {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 0;
+  height: calc(100% * 46 / 144);
+  display: grid;
+}
+.resume-choice button {
+  border: 0;
+  cursor: pointer;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.resume-choice button:focus-visible {
+  outline-offset: -4px;
+}
+/* The physical outline doubles as the hit area, including its outer lip. */
+.drop-ring {
+  position: absolute;
+  z-index: 10;
+  inset: -14px -14px -21px;
+  border: 3px dashed var(--ink);
+  border-radius: 30px 30px 100px 21px / 30px 30px 116px 21px;
+  box-shadow:
+    0 0 0 2px var(--acid),
+    inset 0 0 0 2px var(--acid);
+  transition: box-shadow 140ms;
+}
+.drop-ring[data-over] {
+  border-style: solid;
+  box-shadow:
+    0 0 0 5px var(--acid),
+    inset 0 0 0 5px var(--acid);
+}
+.model-cgb .drop-ring {
+  border-radius: 31px 31px 50% 50% / 31px 31px 56px 56px;
+}
+.screen-only .drop-ring {
+  inset: -14px;
+  border-radius: calc(14px + var(--lcd-bezel-width));
+}
+/* A phone's console fills the screen, so only the slot takes a cartridge. */
+.phone .drop-ring {
+  inset: -58px calc(50% - var(--cartridge-width) / 2 - 16px) auto;
+  height: 150px;
+  border-radius: 22px;
+}
+.phone.sideways .drop-ring {
+  top: -5px;
+  height: 97px;
+}
+.drop-ring span {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% -50%;
+  color: var(--pen);
+  background: var(--acid);
+  border: 2px solid var(--pen);
+  padding: 7px 15px;
+  font: 600 14px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  white-space: nowrap;
+}
+.app-shell:not(.screen-only) .device-rig[data-target] {
+  transform: translate(-50%, -50%) scale(calc(var(--console-scale) * 0.9));
+}
+.screen-only .device-rig[data-target] {
+  transform: scale(calc(var(--screen-only-scale) * 0.87));
+}
+.workspace:has(.drop-ring) .drawer-backdrop {
+  display: none;
+}
+@media (max-width: 1149px) {
+  .workspace:has(.drop-ring) .tray-handle {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1149px) {
+  .insert-tip {
+    display: none;
+  }
+}
+@media (max-width: 925px) {
+  .desk-status {
+    display: none;
+  }
+}
+@media (max-width: 740px), (max-height: 530px) {
+  .app-shell .topbar {
+    padding: 10px 14px;
+    min-height: 58px;
+  }
+  .desk-tools {
+    gap: 7px;
+  }
+  .desk-tools .desk-button {
+    width: 35px;
+    height: 35px;
+    padding: 0;
+  }
+  .desk-tools span {
+    display: none;
+  }
+  .tray-handle:not([aria-expanded="true"]) {
+    --reveal: -86px;
+  }
+}
+@media (max-width: 620px) {
+  .app-shell .workspace {
+    --tray-width: min(100vw, 460px);
+    padding-bottom: 56px;
+  }
+  .tray-handle {
+    top: auto;
+    bottom: 14px;
+    transform: translateX(calc(var(--tray-width) * var(--tray-out) - 2px - 113px * var(--tray-stow)));
+    width: 113px;
+    height: 36px;
+  }
+  /* It rides out of sight with the tray first. */
+  .tray-handle[aria-expanded="true"] {
+    visibility: hidden;
+    transition: translate 220ms var(--ease-glide), box-shadow 140ms, visibility 0s 500ms;
+  }
+  .tab-grip {
+    writing-mode: horizontal-tb;
+    width: 100%;
+    font-size: 12px;
+  }
+  .tab-grip i {
+    width: 11px;
+    height: 14px;
+    rotate: 90deg;
+  }
+  .tab-count,
+  .tab-carts {
+    display: none;
+  }
+  .brand-lockup {
+    font-size: clamp(11px, calc((100vw - 226px) / 10.4), 21px);
+  }
+  .desk-tools .desk-button {
+    width: 31px;
+    height: 32px;
+    box-shadow: 2px 2px var(--pen);
+  }
+}
+@media (max-width: 350px) {
+  .brand-lockup {
+    font-size: 11.5px;
+  }
+  .brand-mark {
+    display: none;
+  }
+}
+.app-shell[data-hints="false"]
+  :is(.insert-tip, .cartridge-tooltip-layer, .cartridge-prompt-hint, .controls-key-hint) {
+  display: none;
+}
+.app-shell .scale-toast,
+.app-shell .cartridge-info-tooltip {
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--pen);
+  border-radius: 3px;
+  box-shadow: 3px 3px var(--cyan);
+  font: 600 11px/1.3 var(--font-mono);
+  letter-spacing: 0;
+}
+.app-shell .cartridge-info-tooltip span {
+  color: var(--muted);
+}
+.app-shell .cartridge-info-tooltip strong {
+  font: 700 13px/1.15 var(--sans);
+}
+.app-shell .cartridge-prompt-hint {
+  filter: none;
+}
+.app-shell .cartridge-prompt-hint span {
+  background: var(--acid);
+  color: var(--pen);
+  border: 2px solid var(--pen);
+  border-radius: 3px;
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.03em;
+  padding: 3px 7px;
+}
+.app-shell .cartridge-prompt-hint b {
+  display: none;
+}
+
+/* Both cart layers sit behind the handheld, including while the tray moves. */
+.flight-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.cartridge-flight,
+.cartridge-flight-front {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: auto;
+  aspect-ratio: 57 / 66;
+  pointer-events: none;
+}
+/* A dropped cartridge starts in front of the console and slips behind it. */
+.flight-front {
+  z-index: 5;
+}
+.cartridge-held {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+  filter: drop-shadow(13px 18px 0 var(--cart-cast));
+  animation: cartridge-lift 160ms ease-out;
+}
+.cartridge-held svg {
+  display: block;
+  height: auto;
+  aspect-ratio: 57 / 66;
+  overflow: visible;
+  transform-origin: 0 0;
+}
+.cartridge-held .cart-shadow {
+  fill: var(--cart-lift);
+}
+.cartridge-held .cart-label-shadow {
+  fill: var(--cart-groove);
+}
+@keyframes cartridge-lift {
+  from {
+    filter: drop-shadow(4px 5px 0 var(--cart-cast));
+  }
+}
+/* Marks beside the slot as the cartridge clicks home. */
+.seat-lines {
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  z-index: 1;
+  pointer-events: none;
+}
+.seat-lines i {
+  position: absolute;
+  left: 0;
+  background: var(--ink);
+  transform-origin: 0 50%;
+}
+/* The raised card can pass over the top bar before the original slide. */
+.console-wrap:is(.cartridge-preflight, .cartridge-inserting) {
+  overflow: visible;
+  z-index: 6;
+}
+.console-wrap:has(.device-rig[data-lifting]) {
+  overflow: visible;
+  z-index: 41;
+  pointer-events: none;
+}
+.lcd-output[data-lcd-renderer="2d-fallback"] {
+  image-rendering: pixelated;
+}
+.device-rig[data-lifting] .game-cartridge {
+  visibility: hidden;
+}
+.device-rig[data-lifting] .cartridge-hover-target {
+  pointer-events: none;
+}
+.app-shell .game-cartridge .cart-shadow,
+.cartridge-flight .cart-shadow,
+.cartridge-flight-front .cart-shadow {
+  fill: #191a23;
+}
+@keyframes power-on {
+  from {
+    scale: 0.65;
+    box-shadow: 0 0 0 0 var(--acid);
+  }
+  55% {
+    scale: 1.2;
+    box-shadow: 0 0 0 7px #c3fa4366;
+  }
+}
+.tab-carts g {
+  transition: translate 200ms var(--ease-spring);
+}
+.tray-handle:hover g:first-child {
+  translate: 1px -8px;
+}
+.tray-handle:hover g:nth-child(2) {
+  translate: 0 -4px;
+}
+.workspace[data-pulling="true"] .tab-grip {
+  background: var(--cyan);
+}
