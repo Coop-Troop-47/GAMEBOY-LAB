@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { LCDShaderRenderer } from "./lib/lcdShader";
-import { drawDropScreen, drawPausedFrame, drawResumeMenu, drawWaitingScreen, PAUSE_STEP_MS, PAUSE_STEPS } from "./lib/screenScenes";
+import { drawBlankScreen, drawDropScreen, drawPausedFrame, drawResumeMenu, drawWaitingScreen, PAUSE_STEP_MS, PAUSE_STEPS } from "./lib/screenScenes";
 
 const DMG_LCD_CONTRAST_BASE = 150;
 const DMG_SHARP_CONTRAST_BASE = 112;
@@ -109,6 +109,14 @@ export function useLcd({
       { resetHistory },
     );
   }, []);
+
+  // A stopped or paused core may not supply a fresh frame for some time.
+  const clearLcd = useCallback((nextModel) => {
+    const context = sourceCanvasRef.current?.getContext("2d", { alpha: false });
+    if (!context) return;
+    drawBlankScreen(context, nextModel);
+    uploadSoftwareScreen(true);
+  }, [uploadSoftwareScreen]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -270,6 +278,6 @@ export function useLcd({
     sharpDmgContrast: (DMG_SHARP_CONTRAST_BASE + dmgContrastAdjustment) / 100,
     canvasRef, transitionCanvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
     resetPersistence, captureDisplayTransition, releaseDisplayTransition, clearDisplayTransition,
-    uploadSoftwareScreen,
+    clearLcd, uploadSoftwareScreen,
   };
 }

@@ -7,12 +7,17 @@ import {
   replaceSaveArchive,
 } from "../app/lib/saveArchive.js";
 import { SaveStore } from "../app/lib/saveStore.js";
-import { encodeStateValue } from "../app/lib/stateCodec.js";
+import { libraryRamSizes } from "../app/lib/saveSlots.js";
+import { bytesToBase64, encodeStateValue } from "../app/lib/stateCodec.js";
 
-function snapshot(model = "dmg") {
+const ram = (size, fill = 7) => bytesToBase64(new Uint8Array(size).fill(fill));
+
+function snapshot(model = "dmg", ramCode = 0) {
   const game = new GameBoy(model);
   const bytes = new Uint8Array(32768);
   bytes.set([0x18, 0xfe], 0x100);
+  bytes[0x147] = ramCode ? 3 : 0;
+  bytes[0x149] = ramCode;
   game.loadROM(bytes);
   return encodeStateValue(game.exportState());
 }
@@ -75,14 +80,14 @@ test("backs up every battery save and save state without bundling preferences", 
 
 test("validates and transactionally replaces save records while preserving app settings", async () => {
   const source = new MemoryStorage([
-    ["gbc-lab-save:65536:cafebabe", "AQID"],
+    ["gbc-lab-save:65536:cafebabe", ram(8192)],
     ["gbc-lab-state:65536:cafebabe:2", JSON.stringify({
       version: 1,
       romKey: "65536:cafebabe",
       title: "RESTORED",
       model: "cgb",
       savedAt: 5678,
-      state: snapshot("cgb"),
+      state: snapshot("cgb", 2),
     })],
   ]);
   const parsed = parseSaveArchive(JSON.stringify(createSaveArchive(await new SaveStore({ localStorage: source }).records()).archive));
@@ -95,7 +100,7 @@ test("validates and transactionally replaces save records while preserving app s
 
   assert.equal(summary.records, 2);
   assert.equal(target.getItem("gbc-lab-save:old"), null);
-  assert.equal(target.getItem("gbc-lab-save:65536:cafebabe"), "AQID");
+  assert.equal(target.getItem("gbc-lab-save:65536:cafebabe"), ram(8192));
   assert.match(target.getItem("gbc-lab-state:65536:cafebabe:2"), /RESTORED/);
   assert.equal(target.getItem("gbc-lab-preferences"), "{\"volume\":70}");
 });
@@ -129,12 +134,12 @@ test("a restore that does not fit puts the previous saves back", async () => {
   const target = new MemoryStorage([["gbc-lab-save:old", "OLD"]]);
   const write = target.setItem.bind(target);
   target.setItem = (key, value) => {
-    if (value === "TOO BIG") throw new Error("test quota");
+    if (value === ram(8192)) throw new Error("test quota");
     write(key, value);
   };
   const archive = { entries: [
-    { type: "battery", romKey: "a", value: "FITS" },
-    { type: "battery", romKey: "b", value: "TOO BIG" },
+    { type: "battery", romKey: "a", value: ram(512) },
+    { type: "battery", romKey: "b", value: ram(8192) },
   ] };
   await assert.rejects(replaceSaveArchive(new SaveStore({ localStorage: target }), archive), /test quota/);
   assert.deepEqual([...target.values], [["gbc-lab-save:old", "OLD"]]);
@@ -171,7 +176,7 @@ test("a damaged save inside valid JSON cannot replace the local collection", asy
     ["gbc-lab-state:bad:0", JSON.stringify({ romKey: "bad", savedAt: 1, state: { title: "TEST" } })],
   ]) {
     // The old data remains exportable for recovery.
-    const { archive } = createSaveArchive([["gbc-lab-save:a", "AQID"], record]);
+    const { archive } = createSaveArchive([["gbc-lab-save:a", ram(8192)], record]);
     assert.throws(() => parseSaveArchive(JSON.stringify(archive)), /invalid cartridge|incompatible save state/i);
     await assert.rejects(replaceSaveArchive(store, archive), /invalid cartridge|incompatible save state/i);
     assert.deepEqual([...target.values], previous);
@@ -190,4 +195,104 @@ test("a timer-only cartridge and an older state with no external RAM survive a r
   const target = new MemoryStorage();
   await replaceSaveArchive(new SaveStore({ localStorage: target }), archive);
   assert.deepEqual([...target.values], records);
+});
+
+test("a valid Base64 string with the wrong amount of RAM cannot overwrite a save", async () => {
+  const rom = new Uint8Array(32768);
+  rom[0x147] = 3;
+  rom[0x149] = 2;
+  const sizes = libraryRamSizes([{ id: "test", rom: rom.buffer }]);
+  const key = "gbc-lab-save:test";
+  const previous = ram(8192);
+  const target = new MemoryStorage([[key, previous]]);
+  const store = new SaveStore({ localStorage: target });
+  const backup = createSaveArchive([[key, previous]]).archive;
+  backup.entries[0].value = ram(2048);
+  assert.throws(() => parseSaveArchive(JSON.stringify(backup)), /wrong length/);
+  await assert.rejects(replaceSaveArchive(store, backup), /wrong length/);
+  assert.equal(target.getItem(key), previous);
+  for (const size of [1, 8191, 8193, 2048]) {
+    for (const value of [ram(size), JSON.stringify({ version: 2, ram: ram(size), rtc: null })]) {
+      const { archive } = createSaveArchive([[key, value]]);
+      delete archive.entries[0].valueLength; // Backups from 4.0.0 and earlier.
+      const known = size === 2048 ? sizes : undefined;
+      assert.throws(() => parseSaveArchive(JSON.stringify(archive), known), /invalid cartridge/);
+      await assert.rejects(replaceSaveArchive(store, archive, known), /invalid cartridge/);
+      assert.equal(target.getItem(key), previous);
+    }
+  }
+  for (const size of [512, 2048, 8192, 32768, 65536, 131072]) {
+    const { archive } = createSaveArchive([[key, ram(size)]]);
+    assert.equal(parseSaveArchive(JSON.stringify(archive)).summary.batterySaves, 1);
+  }
+  rom[0x147] = 6;
+  assert.equal(libraryRamSizes([{ id: "test", rom }]).get("test"), 512);
+});
+
+test("clock registers, flags and timing are checked before replacing any saves", async () => {
+  const state = snapshot();
+  const clock = { ...state.rtc, seconds: 63, minutes: 63, hours: 31, days: 511, subsecond: 999, halt: true };
+  const archiveFor = (rtc) => createSaveArchive([
+    ["gbc-lab-save:clock", JSON.stringify({ version: 2, ram: "", rtc })],
+  ]).archive;
+  assert.equal(parseSaveArchive(JSON.stringify(archiveFor(clock))).summary.games, 1);
+  const previous = [["gbc-lab-save:test", ram(8192)]];
+  const target = new MemoryStorage(previous);
+  const store = new SaveStore({ localStorage: target });
+  for (const invalid of [
+    { seconds: -17 }, { seconds: 64 }, { minutes: 64 }, { hours: 200 }, { days: 512 },
+    { days: 1.5 }, { halt: "false" }, { carry: 0 }, { last: -1 }, { subsecond: 1000 },
+  ]) {
+    const archive = archiveFor({ ...clock, ...invalid });
+    assert.throws(() => parseSaveArchive(JSON.stringify(archive)), /invalid cartridge/);
+    await assert.rejects(replaceSaveArchive(store, archive), /invalid cartridge/);
+    assert.deepEqual([...target.values], previous);
+  }
+  for (const field of ["rtc", "latchedRTC"]) {
+    const value = JSON.stringify({ romKey: "clock", savedAt: 1, state: { ...state, [field]: { ...clock, hours: 32 } } });
+    const { archive } = createSaveArchive([["gbc-lab-state:clock:0", value]]);
+    assert.throws(() => parseSaveArchive(JSON.stringify(archive)), /incompatible save state/);
+  }
+});
+
+test("an empty collection cannot become a destructive restore, even without the preview", async () => {
+  const archive = { format: "gameboy-lab-save-archive", version: 1, entries: [] };
+  const previous = [["gbc-lab-save:keep", ram(8192)]];
+  const target = new MemoryStorage(previous);
+  const store = new SaveStore({ localStorage: target });
+  assert.throws(() => createSaveArchive([]), /no saves/);
+  assert.throws(() => parseSaveArchive(JSON.stringify(archive)), /no saves/);
+  await assert.rejects(replaceSaveArchive(store, archive), /no saves/);
+  await assert.rejects(store.replaceAll([]), /no saves/);
+  assert.deepEqual([...target.values], previous);
+});
+
+test("a corrupted program counter prevents the entire backup replacing good saves", async () => {
+  const state = snapshot();
+  state.scalars.pc = 65536;
+  const previous = [["gbc-lab-save:keep", ram(8192)]];
+  const target = new MemoryStorage(previous);
+  const { archive } = createSaveArchive([
+    ["gbc-lab-save:other", ram(512)],
+    ["gbc-lab-state:other:0", JSON.stringify({ romKey: "other", savedAt: 1, state })],
+  ]);
+  assert.throws(() => parseSaveArchive(JSON.stringify(archive)), /incompatible save state/);
+  await assert.rejects(replaceSaveArchive(new SaveStore({ localStorage: target }), archive), /incompatible save state/);
+  assert.deepEqual([...target.values], previous);
+});
+
+test("before a game is installed its slots and battery must agree on RAM size", () => {
+  const records = [
+    ["gbc-lab-save:game", ram(2048)],
+    ["gbc-lab-state:game:0", JSON.stringify({ romKey: "game", savedAt: 1, state: snapshot("dmg", 2) })],
+  ];
+  const { archive } = createSaveArchive(records);
+  const installed = new Map();
+  for (const entry of archive.entries) delete entry.valueLength;
+  for (const entries of [archive.entries, [...archive.entries].reverse()]) {
+    assert.throws(() => parseSaveArchive(JSON.stringify({ ...archive, entries }), installed), /invalid cartridge RAM/);
+  }
+  assert.equal(installed.size, 0);
+  archive.entries.find(entry => entry.type === "battery").value = ram(8192);
+  assert.equal(parseSaveArchive(JSON.stringify(archive)).summary.records, 2);
 });

@@ -14,7 +14,6 @@ const SILENT = 0.4;
 // caught, thrown and turned round anywhere along its rail.
 export function createTray() {
   const listeners = { move: new Set(), away: new Set() };
-  const waiting = [];
   let stage = null;
   let deck = null;
   let handle = null;
@@ -41,9 +40,7 @@ export function createTray() {
     travelled = out;
   }
 
-  const lane = createMover({ lane: 0 }, (values) => stage?.style.setProperty("--tray-lane", values.lane.toFixed(4)), {
-    onRest: () => waiting.splice(0).forEach((callback) => callback()),
-  });
+  const lane = createMover({ lane: 0 }, (values) => stage?.style.setProperty("--tray-lane", values.lane.toFixed(4)));
   const mover = createMover({ out: 0, stow: 0 }, (values, speeds) => {
     if (!stage) return;
     for (const part of [deck, handle]) part.style.setProperty("--tray-out", values.out.toFixed(5));
@@ -109,10 +106,8 @@ export function createTray() {
     // Let go without changing its mind. It carries on at the speed it had.
     letGo: go,
     out: () => mover.values.out,
-    // A promise for when the console has finished making room or coming back, or null
-    // if it is still. Only these widths make room, as in globals.css.
-    consoleStops: () => (lane.isMoving && window.matchMedia("(min-width: 1150px) and (max-width: 1849px)").matches
-      ? new Promise((resolve) => { waiting.push(resolve); }) : null),
+    // Only these widths make room for the tray, as in globals.css.
+    consoleMoving: () => lane.isMoving && window.matchMedia("(min-width: 1150px) and (max-width: 1849px)").matches,
     isMoving: () => mover.isMoving,
     isPulled: () => pulled,
     // How long until it sets off.

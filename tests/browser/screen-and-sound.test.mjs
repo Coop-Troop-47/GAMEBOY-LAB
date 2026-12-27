@@ -300,3 +300,35 @@ test("the LCD redraws after the graphics hardware resets", async (t) => {
   await page.waitForTimeout(300);
   assert.equal(await stillPicture(page), before);
 });
+
+test("the LCD recovers a first frame delivered during a graphics reset", async (t) => {
+  const page = await openDesk(t);
+  const source = readFileSync(new URL("../../app/lib/lcdShader.js", import.meta.url), "utf8");
+  const brightness = await page.evaluate(async (moduleSource) => {
+    const { LCDShaderRenderer } = await import("data:text/javascript," + encodeURIComponent(moduleSource));
+    const canvas = document.createElement("canvas");
+    canvas.width = 160;
+    canvas.height = 144;
+    document.body.append(canvas);
+    const renderer = new LCDShaderRenderer(canvas);
+    const gl = canvas.getContext("webgl2");
+    const reset = gl.getExtension("WEBGL_lose_context");
+    const once = (event) => new Promise((resolve) => {
+      canvas.addEventListener(event, resolve, { once: true });
+    });
+    const lost = once("webglcontextlost");
+    reset.loseContext();
+    await lost;
+    renderer.uploadFrame(new Uint8Array(160 * 144 * 4).fill(255));
+    const restored = once("webglcontextrestored");
+    await new Promise((resolve) => { window.setTimeout(resolve, 50); });
+    reset.restoreContext();
+    await restored;
+    const pixel = new Uint8Array(4);
+    gl.readPixels(80, 72, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    renderer.dispose();
+    canvas.remove();
+    return pixel[0];
+  }, source);
+  assert.ok(brightness > 0);
+});

@@ -1619,3 +1619,23 @@ test("HALT batching matches individual machine cycles across hardware events", (
     compareFrame((gb) => gb.write8(0xff40, 0));
   }
 });
+
+test("state import validates the CPU, clock and memory before changing the machine", () => {
+  const gb = new GameBoy("dmg");
+  gb.loadROM(makeRom());
+  const state = gb.exportState();
+  state.memory.vram[0] = 0x75;
+  const before = gb.exportState();
+  for (const invalid of [
+    { pc: 0x10000 }, { pc: -1 }, { sp: 1.5 }, { sp: "0" }, { f: 0x0f },
+    ...["a", "f", "b", "c", "d", "e", "h", "l"].map(key => ({ [key]: 256 })),
+  ]) {
+    assert.equal(gb.importState({ ...state, scalars: { ...state.scalars, ...invalid } }), false);
+  }
+  assert.equal(gb.importState({ ...state, rtc: { ...state.rtc, days: 512 } }), false);
+  assert.equal(gb.importState({ ...state, memory: { ...state.memory, wram: { length: gb.wram.length } } }), false);
+  assert.deepEqual(gb.exportState(), before);
+  Object.assign(state.scalars, { pc: 0xffff, sp: 0xffff, f: 0xf0, a: 0xff });
+  assert.ok(gb.importState(state));
+  assert.equal(gb.vram[0], 0x75);
+});

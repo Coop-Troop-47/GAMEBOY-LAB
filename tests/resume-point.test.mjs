@@ -93,3 +93,11 @@ test("time away fits the console's screen", () => {
   );
   assert.equal(timeAway(undefined), "");
 });
+
+test("a resume point with invalid CPU registers leaves the game at power on", () => {
+  const rom = cartridge();
+  const game = insert(rom, "cgb");
+  const point = JSON.parse(packResumePoint(game, "game", 1000));
+  point.state.scalars.sp = -1;
+  assert.equal(openResumePoint(JSON.stringify(point), "game", null, model => insert(rom, model)), null);
+});

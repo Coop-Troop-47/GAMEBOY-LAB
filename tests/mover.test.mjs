@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isActiveMotion } from "../app/lib/timeline.js";
 import { createMover, SPRINGS, swing } from "../app/lib/mover.js";
 
 // A clock that only moves when told to.
@@ -104,4 +105,15 @@ test("a shift moves it without touching its speed", () => {
   assert.deepEqual([mover.values.x, mover.speeds.x], [x - 300, speed]);
   run(3000);
   assert.equal(mover.values.x, 100);
+});
+
+test("queued console changes wait only for finite animations that are moving", () => {
+  const animation = (endTime, playState = "running", playbackRate = 1) => ({
+    effect: { getComputedTiming: () => ({ endTime }) }, playState, playbackRate,
+  });
+  const slide = animation(220);
+  assert.deepEqual([
+    slide, animation(0), animation(100, "paused"), animation(220, "finished"),
+    animation(Infinity), animation(220, "running", 0), { playState: "idle", effect: null },
+  ].filter(isActiveMotion), [slide]);
 });

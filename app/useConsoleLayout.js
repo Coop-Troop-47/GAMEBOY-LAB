@@ -69,11 +69,12 @@ function onResize(measure, ...elements) {
 }
 
 export function useConsoleLayout({
-  model, form, viewMode, viewModeTransition, setViewModeTransition, setViewMode, integerScaling,
+  model, form, viewMode, setViewMode, integerScaling, motion,
   manualScale, setManualScale, anyDrawerOpen, cartridgePresent, cartridgeInserting,
-  showSaveTooltip, cartridgePreflight, presentationAnimationLocked, scaleAnimationLocked,
-  screenFrameRef, deviceRigRef, lcdRendererRef, replayCartridgeInsertion, lockUntil, tray,
+  showSaveTooltip, cartridgePreflight,
+  screenFrameRef, deviceRigRef, lcdRendererRef, replayCartridgeInsertion,
 }) {
+  const { consoleWrapRef, viewModeTransition, setViewModeTransition, lockUntil, runChange, scaleAnimationLocked } = motion;
   const scaleToastTimerRef = useRef(0);
   const viewTransitionTimerRef = useRef(0);
   const viewTransitionCleanupFrameRef = useRef(0);
@@ -83,10 +84,6 @@ export function useConsoleLayout({
   const targetScreenWidthRef = useRef(null);
   const targetConsoleScaleRef = useRef(null);
   const targetConsoleOffsetYRef = useRef(null);
-  const consoleWrapRef = useRef(null);
-  const queuedViewModeRef = useRef(null);
-  const [viewModeQueued, setViewModeQueued] = useState(false);
-  const switchViewModeRef = useRef(null);
   const shell = SHELLS[form][model];
   const frameRatio = viewMode === "screen" ? LCD_FRAME_RATIO : 1 + 2 * shell.rim / shell.lcd;
 
@@ -117,22 +114,24 @@ export function useConsoleLayout({
     if (!previous || !rig) return;
     rig.dataset.swapping = "true";
     rig.before(previous.copy);
+    let disposed = false;
     let animations = [];
     let followTimer = 0;
     // The new scale and position are committed after this effect. Measure them
     // in the same frame, before anything is painted.
     const frame = window.requestAnimationFrame(() => {
       animations = swapConsoles(rig, previous, model === "cgb" ? 1 : -1);
-      lockUntil(animations);
       if (previous.cartridge) followTimer = window.setTimeout(replayCartridgeInsertion, CARTRIDGE_FOLLOW_DELAY);
-      Promise.all(animations.map((animation) => animation.finished)).then(() => {
+      lockUntil("model", animations).then(() => {
+        if (disposed) return;
         previous.copy.remove();
         delete rig.dataset.swapping;
         // The LCD raster followed a tilted shell. Fit it to the resting one.
         lcdRendererRef.current?.resizeAndRender();
-      }, () => {});
+      });
     });
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(frame);
       window.clearTimeout(followTimer);
       animations.forEach((animation) => animation.cancel());
@@ -152,8 +151,6 @@ export function useConsoleLayout({
     window.clearTimeout(viewTransitionTimerRef.current);
     window.cancelAnimationFrame(viewTransitionCleanupFrameRef.current);
     viewTransitionRunRef.current += 1;
-    queuedViewModeRef.current = null;
-    setViewModeQueued(false);
     viewTransitionAnimationRef.current?.cancel();
     clearParts(viewTransitionPendingRef.current);
     viewTransitionPendingRef.current = null;
@@ -207,25 +204,7 @@ export function useConsoleLayout({
     replayCartridgeInsertion({ holdGame: true });
   }, [replayCartridgeInsertion]);
 
-  const switchViewMode = useCallback((nextViewMode) => {
-    if (nextViewMode === viewMode || presentationAnimationLocked || queuedViewModeRef.current) return;
-    // The arms work where the console stands. While it slides aside for a drawer, or
-    // back, let it arrive first, or the LCD would carry on without the other parts.
-    const slides = [
-      tray.consoleStops(), ...(consoleWrapRef.current?.getAnimations() ?? []).map(({ finished }) => finished),
-    ].filter(Boolean);
-    if (slides.length) {
-      queuedViewModeRef.current = nextViewMode;
-      setViewModeQueued(true);
-      // The console's scale is measured again a frame after it arrives.
-      Promise.allSettled(slides).then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
-        const queued = queuedViewModeRef.current;
-        queuedViewModeRef.current = null;
-        setViewModeQueued(false);
-        if (queued) switchViewModeRef.current(queued);
-      })));
-      return;
-    }
+  const startViewTransition = useCallback((nextViewMode) => {
     const sourceFrame = screenFrameRef.current;
     const sourceBounds = sourceFrame?.getBoundingClientRect();
     if (!sourceFrame || !sourceBounds?.width || !sourceBounds.height) {
@@ -279,11 +258,14 @@ export function useConsoleLayout({
     completeViewModeTransition,
     deviceRigRef,
     replayCartridgeInsertion,
-    presentationAnimationLocked,
-    tray,
-    viewMode,
+    setViewMode,
+    setViewModeTransition,
   ]);
-  useLayoutEffect(() => { switchViewModeRef.current = switchViewMode; }, [switchViewMode]);
+
+  const switchViewMode = useCallback((nextViewMode) => {
+    if (nextViewMode === viewMode || viewTransitionPendingRef.current) return;
+    return runChange("view", () => startViewTransition(nextViewMode));
+  }, [runChange, startViewTransition, viewMode]);
 
   const resizeWithWheel = useCallback((event) => {
     if (window.innerWidth < 900) return;
@@ -642,8 +624,8 @@ export function useConsoleLayout({
     ?? (viewMode === "screen" ? resolvedContentWidth * LCD_BEZEL_RATIO : shell.rim);
 
   return {
-    consoleWrapRef, captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
-    setCartridgeHovered, switchViewMode, viewModeQueued, resizeWithWheel, scaleToast, resolvedFrameWidth,
+    captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
+    setCartridgeHovered, switchViewMode, resizeWithWheel, scaleToast, resolvedFrameWidth,
     resolvedContentWidth, resolvedBezelWidth,
   };
 }

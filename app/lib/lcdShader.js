@@ -276,7 +276,6 @@ export class LCDShaderRenderer {
     this.dmgContrast = 1.5;
     this.pausePainter = null;
     this.resetHistory = true;
-    this.hasFrame = false;
     this.historyIndex = 0;
     this.lastFrame = null;
     // Called with every new frame while a clip is being recorded.
@@ -415,7 +414,6 @@ export class LCDShaderRenderer {
     this.lastFrame = frame;
     if (this.gl && !this.gl.isContextLost() && this.displayProgram) {
       this.uploadSource(frame);
-      this.hasFrame = true;
       if (resetHistory) this.resetHistory = true;
       this.updatePersistence();
     }
@@ -443,7 +441,7 @@ export class LCDShaderRenderer {
 
   updatePersistence() {
     const gl = this.gl;
-    if (!gl || !this.hasFrame || gl.isContextLost() || !this.persistenceProgram) return;
+    if (!gl || !this.lastFrame || gl.isContextLost() || !this.persistenceProgram) return;
     const nextIndex = 1 - this.historyIndex;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
     gl.framebufferTexture2D(
@@ -536,7 +534,7 @@ export class LCDShaderRenderer {
 
   render() {
     const gl = this.gl;
-    if (!gl || !this.hasFrame || this.disposed || gl.isContextLost() || !this.displayProgram) return;
+    if (!gl || !this.lastFrame || this.disposed || gl.isContextLost() || !this.displayProgram) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.displayProgram);

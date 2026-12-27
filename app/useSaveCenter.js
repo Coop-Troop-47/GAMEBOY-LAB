@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { powerOnCartridge } from "./lib/bootSequence";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { downloadBytes, safeFileStem } from "./lib/download";
 import { modelLabel } from "./lib/format";
 import { createSaveArchive, parseSaveArchive, replaceSaveArchive } from "./lib/saveArchive";
 import { decodeSaveFile, encodeSaveFile } from "./lib/saveFile";
+import { libraryRamSizes } from "./lib/saveSlots";
 import { saveStore } from "./lib/saveStore";
-import { drawBlankScreen } from "./lib/screenScenes";
 import { decodeStateValue, encodeStateValue } from "./lib/stateCodec";
 
 // One frozen instant of a game, with the picture that was on its LCD.
@@ -44,7 +45,7 @@ export function useSaveCenter({
   } = storage;
   const { pauseGame, resumeGame, dropResumeOffer } = pause;
   const { flushAudio } = audio;
-  const { sourceCanvasRef, lcdRendererRef, presentFrame } = display;
+  const { clearLcd, presentFrame } = display;
 
   const [backupStatus, setBackupStatus] = useState("READY");
   const [confirmingSlot, setConfirmingSlot] = useState(null);
@@ -117,8 +118,9 @@ export function useSaveCenter({
     const key = romKeyRef.current;
     if (!romRef.current || !key) return;
     try {
+      const moment = momentRef.current;
       const raw = await saveStore.readState(key, slot);
-      if (romKeyRef.current !== key || cartridgeSwitchingRef.current) return;
+      if (moment !== momentRef.current || romKeyRef.current !== key || cartridgeSwitchingRef.current || restoringRef.current) return;
       if (!raw) throw new Error("This save state could not be found.");
       const stored = JSON.parse(raw);
       if (stored.romKey !== romKeyRef.current) throw new Error("This state belongs to another cartridge.");
@@ -129,6 +131,8 @@ export function useSaveCenter({
       const emulator = newEmulator(snapshot.model);
       emulator.loadROM(romRef.current, readStoredBattery(romKeyRef.current));
       if (!emulator.importState(snapshot)) throw new Error("This state is incompatible with the loaded cartridge.");
+      // Keep the player's live input, even if the slot was saved mid-press.
+      emulator.joypad = emulatorRef.current.joypad;
       emulatorRef.current = emulator;
       if (momentRef.current) holdMoment();
       dropResumeOffer();
@@ -169,6 +173,7 @@ export function useSaveCenter({
       return;
     }
     const key = romKeyRef.current;
+    if (!key || restoringRef.current) return;
     try {
       await saveStore.removeState(key, slot);
       setSaveDataRevision((value) => value + 1);
@@ -195,8 +200,9 @@ export function useSaveCenter({
   const importCartridgeSave = useCallback(async (file) => {
     if (!file || !info.battery) return;
     try {
-      const save = decodeSaveFile(new Uint8Array(await file.arrayBuffer()));
       const emulator = emulatorRef.current;
+      const save = decodeSaveFile(new Uint8Array(await file.arrayBuffer()));
+      if (emulatorRef.current !== emulator || cartridgeSwitchingRef.current || restoringRef.current) return;
       if (!emulator.importBattery(save)) {
         const needed = emulator.eram.length;
         setSaveFeedback({ battery: !file.size
@@ -249,7 +255,7 @@ export function useSaveCenter({
   const prepareSaveRestore = useCallback(async (file) => {
     if (!file) return;
     try {
-      const parsed = parseSaveArchive(await file.text());
+      const parsed = parseSaveArchive(await file.text(), libraryRamSizes(libraryRoms));
       if (runningRef.current) pauseGame("safety");
       setPendingRestore({
         ...parsed,
@@ -261,9 +267,10 @@ export function useSaveCenter({
       setBackupStatus("INVALID BACKUP");
       setMessage(error instanceof Error ? error.message : "Unable to read that backup.");
     }
-  }, [pauseGame]);
+  }, [libraryRoms, pauseGame]);
 
   const cancelSaveRestore = useCallback(() => {
+    if (restoringRef.current) return;
     setPendingRestore(null);
     setBackupStatus("RESTORE CANCELLED");
     if (pauseReasonRef.current === "safety") resumeGame("safety");
@@ -272,10 +279,12 @@ export function useSaveCenter({
   const restoreAllSaves = useCallback(async () => {
     if (!pendingRestore || restoringRef.current) return;
     restoringRef.current = true;
+    setBackupStatus("RESTORING");
     try {
-      const summary = await replaceSaveArchive(saveStore, pendingRestore.archive);
+      const summary = await replaceSaveArchive(saveStore, pendingRestore.archive, libraryRamSizes(libraryRoms));
       refreshSaveSlots();
       setSaveDataRevision((value) => value + 1);
+      let started = false;
       if (romRef.current) {
         const displayTitle = titleRef.current;
         const currentModel = modelRef.current;
@@ -288,32 +297,16 @@ export function useSaveCenter({
         setSaveStatus(header.battery
           ? restoredBattery ? "RESTORED" : "READY"
           : "NOT SUPPORTED");
-        lcdRendererRef.current?.resetPersistence();
-
         flushAudio();
-        boot.waitForPicture(true);
-        const context = sourceCanvasRef.current?.getContext("2d", { alpha: false });
-        if (context) {
-          drawBlankScreen(context, currentModel);
-          lcdRendererRef.current?.uploadFrame(
-            context.getImageData(0, 0, GAMEBOY_WIDTH, GAMEBOY_HEIGHT).data,
-            { resetHistory: true },
-          );
-        }
-        boot.startCartridge(emulator.bootEnabled);
-
-        runningRef.current = true;
-        setRunning(true);
-        setStatus(emulator.bootEnabled
-          ? `${modelLabel(currentModel)} BIOS running`
-          : `${modelLabel(currentModel)} fallback startup`);
+        clearLcd(currentModel);
+        started = powerOnCartridge(session, emulator, setMessage);
       }
       setPendingRestore(null);
       setBackupStatus(`${summary.games} GAMES RESTORED`);
-      setMessage(
+      if (!romRef.current || started) setMessage(
         `Replaced local save data with ${summary.batterySaves} cartridge saves and ${summary.saveStates} save states.`,
       );
-      if (anyDrawerOpen && pauseOnMenu) {
+      if (started && anyDrawerOpen && pauseOnMenu && (!pausedRef.current || pauseReasonRef.current === "safety")) {
         pausedRef.current = true;
         pauseReasonRef.current = "menu";
         setPaused(true);
@@ -333,6 +326,8 @@ export function useSaveCenter({
     flushAudio,
     pauseOnMenu,
     pendingRestore,
+    clearLcd,
+    libraryRoms,
     readStoredBattery,
     refreshSaveSlots,
     resumeGame,

@@ -1,4 +1,4 @@
-import { GameBoy } from "./gameboy.js";
+import { GameBoy, isCartridgeRamSize, validCartridgeClock } from "./gameboy.js";
 import { MAX_SLOTS, batteryKey, parseSaveKey, stateKey } from "./saveStore.js";
 import { base64ToBytes, decodeStateValue } from "./stateCodec.js";
 
@@ -31,68 +31,72 @@ function storageKeyForEntry(entry) {
   throw new Error("The backup contains an unknown save record.");
 }
 
-// A backup can include games that aren't installed here. Check the bytes before
-// replacing any saves, leaving compatibility with a particular ROM to insertion.
-function validBattery(ram, rtc) {
-  if (rtc != null) {
-    if (
-      typeof rtc !== "object"
-      || !Number.isFinite(rtc.seconds)
-      || !Number.isFinite(rtc.minutes)
-      || !Number.isFinite(rtc.hours)
-      || !Number.isFinite(rtc.days)
-      || (rtc.last != null && !Number.isFinite(rtc.last))
-    ) {
-      return false;
-    }
-  }
+function batteryRamSize(ram, rtc) {
+  if (rtc != null && !validCartridgeClock(rtc)) return null;
   try {
-    // A timer-only cartridge has a clock but no RAM.
-    return base64ToBytes(ram).length > 0 || Boolean(rtc);
+    const size = base64ToBytes(ram).length;
+    return size > 0 || rtc != null ? size : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function validState(record) {
+function stateRamSize(record) {
   try {
     const snapshot = decodeStateValue(record.state);
     if (!["dmg", "cgb"].includes(snapshot.model) || typeof snapshot.title !== "string"
-      || !(snapshot.memory?.eram instanceof Uint8Array) || !Number.isInteger(snapshot.scalars?.pc)) return false;
+      || !(snapshot.memory?.eram instanceof Uint8Array)
+      || !isCartridgeRamSize(snapshot.memory.eram.length)) return null;
     // Use the core's own version and memory checks on a disposable machine.
     // Only the title and external RAM size would normally come from the ROM.
     const machine = new GameBoy(snapshot.model);
     machine.title = snapshot.title;
     machine.eram = snapshot.memory.eram;
-    return machine.importState(snapshot);
+    return machine.importState(snapshot) ? snapshot.memory.eram.length : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function validateEntry(entry, { restoring = false } = {}) {
+function validateEntry(entry, ramSizes) {
   if (!entry || typeof entry !== "object" || typeof entry.value !== "string") {
     throw new Error("The backup contains a damaged save record.");
   }
+  // A truncated record might still decode to a smaller cartridge's valid RAM
+  // size. Older backups have no length, so keep checking the payload below.
+  if (entry.valueLength !== undefined && entry.valueLength !== entry.value.length) {
+    throw new Error("The backup contains a save record with the wrong length.");
+  }
   const storageKey = storageKeyForEntry(entry);
+  let size;
   if (entry.type === "battery") {
     if (!entry.value) throw new Error("The backup contains an empty cartridge save.");
     // Older saves contain just the Base64 RAM, without a JSON wrapper.
     const { ram, rtc } = entry.value.startsWith("{") ? JSON.parse(entry.value) : { ram: entry.value };
-    if (typeof ram !== "string" || (restoring && !validBattery(ram, rtc))) {
+    if (ramSizes && typeof ram === "string") size = batteryRamSize(ram, rtc);
+    if (typeof ram !== "string" || (ramSizes && !isCartridgeRamSize(size))) {
       throw new Error("The backup contains invalid cartridge RAM or clock data.");
     }
   } else {
     const parsed = JSON.parse(entry.value);
+    if (ramSizes && parsed?.state) size = stateRamSize(parsed);
     if (
       !parsed
       || parsed.romKey !== entry.romKey
       || !parsed.state
       || !Number.isFinite(parsed.savedAt)
-      || (restoring && !validState(parsed))
+      || (ramSizes && size == null)
     ) {
       throw new Error("The backup contains an incompatible save state.");
     }
+  }
+  if (ramSizes) {
+    // Even before a ROM is installed, all slots and its battery save have
+    // to agree on the size of that cartridge's RAM.
+    if (ramSizes.has(entry.romKey) && ramSizes.get(entry.romKey) !== size) {
+      throw new Error("The backup contains invalid cartridge RAM for this game.");
+    }
+    ramSizes.set(entry.romKey, size);
   }
   return {
     type: entry.type,
@@ -100,6 +104,7 @@ function validateEntry(entry, { restoring = false } = {}) {
     ...(entry.type === "state" ? { slot: entry.slot } : {}),
     ...(typeof entry.title === "string" && entry.title ? { title: entry.title } : {}),
     value: entry.value,
+    valueLength: entry.value.length,
     storageKey,
   };
 }
@@ -139,13 +144,28 @@ export function createSaveArchive(records, titleByRomKey = new Map()) {
     createdAt: new Date().toISOString(),
     entries: collectSaveEntries(records, titleByRomKey),
   };
-  return {
-    archive,
-    summary: summarizeSaveArchive(archive),
-  };
+  if (!archive.entries.length) throw new Error("There are no saves to back up yet.");
+  return { archive, summary: summarizeSaveArchive(archive) };
 }
 
-export function parseSaveArchive(text) {
+function validateRestore(entries, installedSizes) {
+  if (!entries.length) throw new Error("The backup contains no saves.");
+  if (entries.length > 10000) {
+    throw new Error("That backup contains too many save records.");
+  }
+  const ramSizes = new Map(installedSizes);
+  const seen = new Set();
+  return entries.map((entry) => {
+    const validated = validateEntry(entry, ramSizes);
+    if (seen.has(validated.storageKey)) {
+      throw new Error("That backup contains duplicate save records.");
+    }
+    seen.add(validated.storageKey);
+    return validated;
+  });
+}
+
+export function parseSaveArchive(text, ramSizes) {
   if (typeof text !== "string" || text.length > 256 * 1024 * 1024) {
     throw new Error("That backup file is too large or unreadable.");
   }
@@ -162,16 +182,7 @@ export function parseSaveArchive(text) {
   ) {
     throw new Error("That backup format or version is not supported.");
   }
-  if (input.entries.length > 10000) {
-    throw new Error("That backup contains too many save records.");
-  }
-  const seen = new Set();
-  const entries = input.entries.map((entry) => {
-    const validated = validateEntry(entry, { restoring: true });
-    if (seen.has(validated.storageKey)) {
-      throw new Error("That backup contains duplicate save records.");
-    }
-    seen.add(validated.storageKey);
+  const entries = validateRestore(input.entries, ramSizes).map((validated) => {
     const portableEntry = { ...validated };
     delete portableEntry.storageKey;
     return portableEntry;
@@ -189,8 +200,8 @@ export function parseSaveArchive(text) {
   };
 }
 
-export async function replaceSaveArchive(store, archive) {
-  const incoming = archive.entries.map((entry) => validateEntry(entry, { restoring: true }));
+export async function replaceSaveArchive(store, archive, ramSizes) {
+  const incoming = validateRestore(archive.entries, ramSizes);
   await store.replaceAll(incoming.map((entry) => [entry.storageKey, entry.value]));
   return summarizeSaveArchive({ entries: incoming });
 }

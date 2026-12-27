@@ -31,8 +31,8 @@ export function Dpad({ model, pressedButtons, pressButton }) {
   const pointer = useRef(null);
   const held = useRef([]);
   const hold = (directions) => {
-    for (const button of held.current) if (!directions.includes(button)) pressButton(button, false);
-    for (const button of directions) if (!held.current.includes(button)) pressButton(button, true);
+    for (const button of held.current) if (!directions.includes(button)) pressButton(button, false, held);
+    for (const button of directions) if (!held.current.includes(button)) pressButton(button, true, held);
     held.current = directions;
   };
   const letGo = (event) => {
@@ -41,7 +41,7 @@ export function Dpad({ model, pressedButtons, pressButton }) {
     hold([]);
   };
   useEffect(() => () => {
-    held.current.forEach((button) => pressButton(button, false));
+    held.current.forEach((button) => pressButton(button, false, held));
     held.current = [];
   }, [pressButton]);
 

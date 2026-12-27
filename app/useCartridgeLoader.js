@@ -1,15 +1,14 @@
 import { useCallback, useEffect } from "react";
+import { powerOnCartridge } from "./lib/bootSequence";
 import { resolveRomArtwork } from "./lib/artwork";
 import { readBuiltInRom } from "./lib/builtInRoms";
 import { CARTRIDGE_FOLLOW_DELAY } from "./lib/consoleSwap";
-import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH, readRomTitle, unsupportedChip } from "./lib/gameboy";
+import { readRomTitle, unsupportedChip } from "./lib/gameboy";
 import { safeFileStem } from "./lib/download";
-import { modelLabel } from "./lib/format";
 import { afterNextPaint, liftCartridge, waitForMotion, waitForVisualStability } from "./lib/motion";
 import { openResumePoint, timeAway } from "./lib/resumePoint";
 import { createLibraryRecord, hashBytes, putLibraryRom, romSystem } from "./lib/romLibrary";
 import { saveStore } from "./lib/saveStore";
-import { drawBlankScreen } from "./lib/screenScenes";
 import { playSeatImpact } from "./lib/seatImpact";
 import { EMPTY_DIAGNOSTICS, EMPTY_INFO } from "./lib/session";
 
@@ -19,7 +18,7 @@ const CARTRIDGE_POWER_FADE_DURATION = 180;
 // animation. Also takes the cartridge out again.
 export function useCartridgeLoader({
   session, cartridge, storage, pause, library, audio, display, captureConsoleSwap, deviceRigRef,
-  autoSwitchToGbc, newEmulator, offerResume, navigationLocked, saveDrawerOpen, closeDrawers,
+  autoSwitchToGbc, newEmulator, offerResume, motion, saveDrawerOpen, closeDrawers,
   setCartridgeHovered, setConfirmingSlot, setSaveFeedback, setUnsupportedCart, setMessage,
 }) {
   const {
@@ -36,9 +35,10 @@ export function useCartridgeLoader({
   } = cartridge;
   const { setSaveStatus, readStoredBattery, refreshSaveSlots, saveBattery, keepPlace } = storage;
   const { pauseGame, resumeGame } = pause;
+  const { runChange, navigationLocked, isChanging } = motion;
   const { setLibraryRoms, setLibraryStatus, setActiveLibraryId, refreshLibrary } = library;
   const { startAudio, flushAudio } = audio;
-  const { sourceCanvasRef, lcdRendererRef, presentFrame, clearDisplayTransition } = display;
+  const { clearLcd, presentFrame, clearDisplayTransition } = display;
 
   const insertCartridge = useCallback(async (entry, bytes, drop) => {
     const switchRun = cartridgeSwitchRunRef.current + 1;
@@ -108,7 +108,7 @@ export function useCartridgeLoader({
           - (window.performance.now() - powerDownStarted),
       );
       if (remainingPowerFade > 0) {
-        await new Promise((resolve) => window.setTimeout(resolve, remainingPowerFade));
+        await waitForMotion(remainingPowerFade);
       }
       if (!switchIsCurrent()) return;
 
@@ -172,7 +172,6 @@ export function useCartridgeLoader({
       if (!switchIsCurrent()) return;
       // Store a save found under its old name again under the current one.
       if (renamed) emulator.batteryDirty = emulator.hasBattery;
-      boot.waitForPicture(!resumePoint);
 
       updateResumeOffer(null);
       emulatorRef.current = resumePoint?.emulator ?? emulator;
@@ -188,35 +187,21 @@ export function useCartridgeLoader({
       // Replace every visible pixel while the power cover is still opaque.
       // Validate only after this clear so a rejected cartridge can never
       // uncover stale pixels from the previously inserted game.
-      const sourceContext = sourceCanvasRef.current?.getContext("2d", { alpha: false });
-      if (sourceContext) {
-        drawBlankScreen(sourceContext, nextModel);
-        lcdRendererRef.current?.uploadFrame(
-          sourceContext.getImageData(0, 0, GAMEBOY_WIDTH, GAMEBOY_HEIGHT).data,
-          { resetHistory: true },
-        );
-      }
+      clearLcd(nextModel);
       clearDisplayTransition();
 
-      if ((!header.logoValid || !header.checksumValid) && !emulator.bootEnabled) {
-        setStatus("Header check failed");
-        runningRef.current = false;
-        setRunning(false);
+      if (!powerOnCartridge(session, emulator, setMessage, { resume: Boolean(resumePoint) })) {
         cartridgeSwitchingRef.current = false;
         cartridgeStartingRef.current = false;
         pauseOnStartupRef.current = false;
         setCartridgeSwitching(false);
         setCartridgeStarting(false);
         revealCartridgeScreen();
-        setMessage("Hardware lockout: cartridge logo or header checksum is invalid.");
         return;
       }
 
-      runningRef.current = true;
-      setRunning(true);
+      resumeGame();
       if (resumePoint) {
-        boot.reset();
-        resumeGame();
         pauseGame("resume");
         updateResumeOffer({
           choice: "resume",
@@ -229,13 +214,6 @@ export function useCartridgeLoader({
         setCartridgeStarting(false);
         presentFrame({ resetHistory: true });
         revealCartridgeScreen();
-        setStatus("Resume or power on");
-      } else {
-        // The cover now reveals either the real BIOS framebuffer or the fallback
-        // startup, never the previous cartridge or a white canvas.
-        boot.startCartridge(emulator.bootEnabled);
-        resumeGame();
-        setStatus(emulator.bootEnabled ? `${modelLabel(nextModel)} BIOS running` : `${modelLabel(nextModel)} fallback startup`);
       }
       cartridgeSwitchingRef.current = false;
       setCartridgeSwitching(false);
@@ -319,6 +297,7 @@ export function useCartridgeLoader({
     cartridgePresent,
     captureConsoleSwap,
     clearDisplayTransition,
+    clearLcd,
     closeDrawers,
     coverCartridgeScreen,
     flushAudio,
@@ -342,7 +321,9 @@ export function useCartridgeLoader({
 
   const loadLibraryRom = useCallback((entry, drop = null) => {
     if (
-      cartridgeSwitchingRef.current
+      navigationLocked
+      || isChanging()
+      || cartridgeSwitchingRef.current
       || cartridgeStartingRef.current
       || (!entry?.rom && !entry?.romElement)
     ) return;
@@ -357,7 +338,7 @@ export function useCartridgeLoader({
       return false;
     }
     insertCartridge(entry, bytes, drop);
-  }, [insertCartridge]);
+  }, [insertCartridge, isChanging, navigationLocked]);
 
   const dropCartridge = useCallback((entry, drop) => {
     if (navigationLocked || cartridgePresent) return false;
@@ -369,8 +350,9 @@ export function useCartridgeLoader({
     if (cartridgeInserting) playSeatImpact(deviceRigRef.current);
   }, [cartridgeAnimationKey, cartridgeInserting]);
 
-  const ejectCartridge = async () => {
+  const ejectCartridge = () => runChange("eject", async () => {
     if (!saveDrawerOpen || !romRef.current || cartridgeSwitchingRef.current || cartridgeStartingRef.current) return;
+    const current = emulatorRef.current;
     // Take both from the same moment, before anything waits.
     const savingBattery = saveBattery();
     const keepingPlace = keepPlace();
@@ -379,7 +361,7 @@ export function useCartridgeLoader({
       return;
     }
     const placeKept = await keepingPlace;
-    if (!romRef.current || cartridgeSwitchingRef.current || cartridgeStartingRef.current) return;
+    if (emulatorRef.current !== current || !romRef.current || cartridgeSwitchingRef.current || cartridgeStartingRef.current) return;
     cartridgeSwitchingRef.current = true;
     cartridgeSwitchRunRef.current += 1;
     cartridgeAnimationRunRef.current += 1;
@@ -393,7 +375,7 @@ export function useCartridgeLoader({
       setCartridgeSwitching(false);
       revealCartridgeScreen();
     }
-  };
+  });
 
   const removeCartridge = async (placeKept) => {
     setCartridgeHovered(false);

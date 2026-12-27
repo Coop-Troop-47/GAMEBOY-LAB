@@ -14,8 +14,11 @@ const DATABASE_VERSION = 1;
 // so opening the app never reads megabytes of snapshots. "legacy" remembers the
 // localStorage copy last seen for each key.
 const STORES = ["data", "meta", "legacy"];
-// An eject waits for these writes, so it must not wait forever.
+// Every transaction has a deadline. A full restore can write hundreds of MB.
 const WRITE_LIMIT = 4000;
+const RESTORE_LIMIT = 30000;
+// Opening the library and inserting a cartridge both await save storage.
+const READ_LIMIT = 10000;
 
 export const batteryKey = (romKey) => `${BATTERY_PREFIX}${romKey}`;
 export const stateKey = (romKey, slot) => `${STATE_PREFIX}${romKey}:${slot}`;
@@ -66,6 +69,7 @@ export class SaveStore {
     this.connection = null;
     this.usesDatabase = false;
     this.opening = null;
+    this.connecting = null;
     this.meta = new Map();
     // Cartridge saves of the games played in this visit, readable without
     // waiting, plus any save that IndexedDB has not accepted yet.
@@ -119,7 +123,7 @@ export class SaveStore {
       await this.refreshMeta();
     } catch {
       // Without IndexedDB, saves keep working from localStorage as before.
-      this.connection = null;
+      this.dropConnection();
       this.usesDatabase = false;
       this.meta.clear();
       this.localKeys().forEach((key) => this.describeLocal(key));
@@ -135,25 +139,42 @@ export class SaveStore {
   }
 
   connect() {
-    return new Promise((resolve, reject) => {
+    if (this.connecting) return this.connecting;
+    this.connecting = new Promise((resolve, reject) => {
       const { indexedDB } = this.environment;
       if (!indexedDB) throw new Error("This browser does not provide IndexedDB.");
       const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-      request.onerror = () => reject(request.error || new Error("Unable to open the save storage."));
+      let expired = false;
+      const fail = (error) => {
+        expired = true;
+        globalThis.clearTimeout(timer);
+        reject(error);
+      };
+      const timer = globalThis.setTimeout(() => fail(new Error("Save storage did not answer.")), READ_LIMIT);
+      request.onerror = () => fail(request.error || new Error("Unable to open the save storage."));
+      request.onblocked = () => fail(new Error("Save storage is blocked by another tab."));
       request.onupgradeneeded = () => STORES.forEach((name) => request.result.createObjectStore(name));
       request.onsuccess = () => {
         const database = request.result;
+        // An open request can't be cancelled. A late result must not silently
+        // switch a session back from localStorage, or replace a newer connection.
+        if (expired) return database.close();
+        globalThis.clearTimeout(timer);
         // The browser can close the connection, for example after clearing site data.
-        database.onclose = () => { this.connection = null; };
+        const disconnected = () => {
+          if (this.connection === database) this.connection = null;
+        };
+        database.onclose = disconnected;
         database.onversionchange = () => {
           database.close();
-          this.connection = null;
+          disconnected();
         };
         this.usesDatabase = true;
         this.connection = database;
         resolve(database);
       };
-    });
+    }).finally(() => { this.connecting = null; });
+    return this.connecting;
   }
 
   dropConnection() {
@@ -168,14 +189,14 @@ export class SaveStore {
 
   // Runs one all-or-nothing change and resolves only after it is committed.
   // With a live connection the transaction starts immediately, which matters
-  // when the page is closing. With a limit, a change the browser never answers
-  // counts as failed after that many milliseconds.
-  transact(mode, operation, { limit = 0, retried = false } = {}) {
+  // when the page is closing. A silent connection cannot hold a menu open forever.
+  transact(mode, operation, { limit = mode === "readonly" ? READ_LIMIT : WRITE_LIMIT, retried = false } = {}) {
     const reconnect = () => this.connect().then(() => this.transact(mode, operation, { limit, retried: true }));
-    if (!this.connection) return reconnect();
+    const connection = this.connection;
+    if (!connection) return retried ? Promise.reject(new Error("Save storage disconnected.")) : reconnect();
     let transaction;
     try {
-      transaction = this.connection.transaction(STORES, mode, { durability: "strict" });
+      transaction = connection.transaction(STORES, mode, { durability: "strict" });
     } catch (error) {
       // A browser can drop the connection without saying so, for example while
       // the computer sleeps. Every later save and game would fail with it.
@@ -183,9 +204,14 @@ export class SaveStore {
       return retried ? Promise.reject(error) : reconnect();
     }
     return new Promise((resolve, reject) => {
-      const timer = limit && globalThis.setTimeout(() => {
-        this.dropConnection();
+      const timer = globalThis.setTimeout(() => {
         reject(new Error("The browser did not answer."));
+        try {
+          transaction.abort();
+        } catch {
+          // A transaction already committing cannot be cancelled.
+        }
+        if (this.connection === connection) this.dropConnection();
       }, limit);
       const [data, meta, legacy] = STORES.map((name) => transaction.objectStore(name));
       let result;
@@ -225,13 +251,22 @@ export class SaveStore {
   async importLocal() {
     const keys = this.localKeys();
     if (!keys.length) return;
+    const keepUnmigrated = () => {
+      this.importFailed = true;
+      for (const key of keys) {
+        if (this.meta.has(key)) continue;
+        const meta = describeSave(key, this.readLocal(key));
+        if (meta) this.meta.set(key, { ...meta, local: true });
+      }
+    };
     let seen;
     try {
       seen = await this.transact("readonly", ({ legacy }) => (
         Promise.all([requestResult(legacy.getAllKeys()), requestResult(legacy.getAll())])
       ));
     } catch {
-      seen = [[], []];
+      // Without the migration history, an old mirror could overwrite newer saves.
+      return keepUnmigrated();
     }
     const known = new Map(seen[0].map((key, i) => [key, seen[1][i]]));
     for (const key of keys) {
@@ -255,6 +290,7 @@ export class SaveStore {
         // Keep using the old copy. The next visit tries again.
         this.importFailed = true;
         if (!outdated) this.meta.set(key, { ...meta, local: true });
+        if (!this.connection) return keepUnmigrated();
       }
     }
   }
@@ -330,7 +366,7 @@ export class SaveStore {
           stores.data.put(value, key);
           stores.meta.put(meta, key);
           if (mirror !== null) stores.legacy.put(fingerprint(mirror), key);
-        }, { limit: WRITE_LIMIT });
+        });
       } else if (mirrorError) {
         throw mirrorError;
       }
@@ -345,6 +381,8 @@ export class SaveStore {
   // Tries again with every cartridge save that is still only in memory.
   async retry() {
     for (const [key, value] of [...this.pending]) {
+      // A newer save or a restore can finish while another key is retrying.
+      if (this.pending.get(key) !== value) continue;
       await this.writeBattery(parseSaveKey(key).romKey, value);
     }
   }
@@ -388,7 +426,7 @@ export class SaveStore {
   // connection the request starts straight away, even as the page closes.
   async writeResume(romKey, value) {
     if (!this.usesDatabase) throw new Error("This browser has no room for resume points.");
-    await this.transact("readwrite", ({ data }) => { data.put(value, RESUME_PREFIX + romKey); }, { limit: WRITE_LIMIT });
+    await this.transact("readwrite", ({ data }) => { data.put(value, RESUME_PREFIX + romKey); });
   }
 
   async readResume(romKey) {
@@ -421,6 +459,7 @@ export class SaveStore {
 
   // Replaces everything in one transaction. A failure leaves the old saves.
   async replaceAll(records) {
+    if (!records.length) throw new Error("The backup contains no saves.");
     await this.open();
     const described = records.map(([key, value]) => {
       const meta = describeSave(key, value);
@@ -438,7 +477,7 @@ export class SaveStore {
         });
         // The old copies must not come back over the restored saves.
         old.forEach(([key, print]) => legacy.put(print, key));
-      });
+      }, { limit: RESTORE_LIMIT });
     } else {
       this.replaceLocal(records);
     }

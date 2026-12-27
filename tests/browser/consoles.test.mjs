@@ -232,3 +232,35 @@ test("a clear faceplate comes off without a copy of the boards", async (t) => {
   await page.locator(".part-face").waitFor({ state: "detached" });
   assert.equal(await page.locator(".handheld .shell-insides").count(), 0);
 });
+
+test("phone shell and model changes wait for the actual drawer and keep one owner", async (t) => {
+  const page = await openDesk(t, { viewport: { width: 390, height: 800 }, hasTouch: true });
+  await page.addStyleTag({ content: "#options-drawer:not(.open) { transition-duration: 850ms !important; }" });
+  const rig = page.locator(".device-rig");
+  for (const kind of ["shell", "model"]) {
+    await page.getByLabel("Options", { exact: true }).tap();
+    await page.waitForFunction(() => document.querySelector("#options-drawer").getBoundingClientRect().left <= 1);
+    await page.evaluate((kind) => {
+      const shell = document.querySelector('.shell-picker [aria-label="Radiant Red"]');
+      const model = document.querySelector(".model-switch button:last-child");
+      const drawer = document.querySelector("#options-drawer");
+      const rig = document.querySelector(".device-rig");
+      window.firstMove = null;
+      const watch = () => {
+        if (rig.matches("[data-turning], [data-swapping]")) {
+          window.firstMove = { left: drawer.getBoundingClientRect().left, turning: rig.hasAttribute("data-turning") };
+        } else window.requestAnimationFrame(watch);
+      };
+      watch();
+      (kind === "shell" ? shell : model).click();
+      document.querySelector('.topbar [aria-label="Screen only"]').click();
+    }, kind);
+    await page.waitForFunction(() => window.firstMove, null, { timeout: 4500 });
+    const first = await page.evaluate(() => window.firstMove);
+    assert.ok(first.left >= 389, `drawer still covers the ${kind} at ${first.left}`);
+    assert.equal(first.turning, kind === "shell");
+    await waitForControls(page);
+    assert.equal(await page.locator(".screen-only, .console-swap-shell, .shell-reverse").count(), 0);
+    assert.equal(await rig.locator(kind === "shell" ? '.handheld.dmg[data-shell="red"]' : ".handheld.cgb").count(), 1);
+  }
+});

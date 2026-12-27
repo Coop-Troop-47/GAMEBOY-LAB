@@ -4,7 +4,8 @@
 
 | Area | Entry point | Responsibility |
 | --- | --- | --- |
-| Desk | `app/Emulator.jsx` | Puts the pieces together and decides which animation blocks which command |
+| Desk | `app/Emulator.jsx` | Connects the session, drawers, physical controls and display |
+| Motion | `app/useMotionLock.js`, `app/lib/mover.js`, `app/lib/timeline.js` | Coordinates console actions, advances springs and samples keyframes |
 | Session | `app/useSession.js`, `app/usePause.js`, `app/lib/session.js` | The running machine, its state, and why it is paused |
 | Cartridge | `app/useCartridge.js`, `app/useCartridgeLoader.js`, `app/useCatalogue.js` | The cartridge's movement, inserting and ejecting, and adding a ROM |
 | Adding a ROM | `app/CataloguingOverlay.jsx`, `app/CartridgeParts.jsx`, `app/LabelPress.jsx`, `app/lib/assembleCartridge.js`, `app/lib/labelPress.js`, `app/lib/shelveCartridge.js` | Building the cartridge, painting its label and shelving it |
@@ -297,9 +298,19 @@ the emulator framebuffer, save previews or LCD persistence history.
   paused. The hooks share `session`, `cartridge`, `pause`, `storage`, `audio` and
   `display` as whole objects. Those are new on every render, so list the members
   you use as dependencies, never the object.
-  `useMotionLock.js` waits for finite transitions, including cancellations.
   `Controls.jsx` contains shared settings controls. Keep drawer styling in
   `drawers.css` and library interactions in `LibraryDrawer.jsx`.
+- `useMotionLock.js` decides when the desk can accept another action and when
+  the game and audio need to stand still. Fullscreen, model, shell and eject
+  actions enter through `runChange`. It claims the console before the first
+  asynchronous step, including any battery write. For a queued zoom it reads
+  the tray spring and current layout animations. On phones it waits for the
+  covering drawer to move clear before changing hardware. A cancelled, paused
+  or looping drawer effect cannot hold up the queue.
+- `lockUntil` tracks each group of model and shell animations until it finishes
+  or is cancelled. The model swap and the shell turn use the same completion
+  for cleanup. The save ring reports its return directly. Each component still
+  owns its own poses and timing.
 - `usePreferences.js` reads and validates stored settings before first paint.
   Add defaults and validation there. `useGameAudio.js` owns playback and
   uses the same rate-adjusted presets for the worklet and fallback.
@@ -322,6 +333,10 @@ the emulator framebuffer, save previews or LCD persistence history.
   finishes even if the page is closing. On launch, a localStorage record that
   changed since the last visit is copied in, so progress made in an older build
   is kept. Without IndexedDB, everything falls back to localStorage.
+- `saveArchive.js` checks a backup before confirmation and again before writing.
+  A game's records must agree on RAM size, including when the ROM is absent.
+  `GameBoy.importState` checks the CPU registers, memory and clock for backups,
+  resume points and slot loads before copying state into the machine.
 - The save menu always holds the game. `useSaveCenter` takes `saveMoment` as it
   opens, and every state saved before it closes is that moment.
 - Keep the seated cartridge, library and save ring faces in `app/Cartridge.jsx`.

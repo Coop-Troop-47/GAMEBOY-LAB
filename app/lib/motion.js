@@ -2,7 +2,7 @@ import { playSound } from "./deskSounds";
 import { clamp, mix, smooth } from "./numbers";
 
 export function waitForMotion(ms) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
+  return new Promise((resolve) => { window.setTimeout(resolve, ms); });
 }
 
 export function afterNextPaint() {

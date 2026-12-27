@@ -1,5 +1,5 @@
 import { openCartridges } from "./scripts/cartridges.mjs";
-import { cartridgeHasBattery, cartridgeName, readRomTitle } from "./app/lib/gameboy.js";
+import { cartridgeHasBattery, cartridgeName, cartridgeRamSize, readRomTitle } from "./app/lib/gameboy.js";
 import { hashBytes } from "./app/lib/romLibrary.js";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
@@ -65,6 +65,7 @@ function embeddedLibraryRoms() {
         cartridgeKind: cgb ? "gbc" : "gb",
         mapper: cartridgeName(bytes[0x147]),
         battery: cartridgeHasBattery(bytes[0x147]),
+        ramSize: cartridgeRamSize(bytes[0x147], bytes[0x149]),
         romSize: bytes.length,
         romElement: embed(`library-rom-${index}`, bytes.toString("base64")),
         artworkElement: artwork

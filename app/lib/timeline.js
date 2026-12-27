@@ -1,4 +1,11 @@
-import { clamp, mix } from "./numbers";
+import { clamp, mix } from "./numbers.js";
+
+// Only wait for motion that can actually finish. A paused effect or a
+// decorative loop on the console must never hold up a queued view change.
+export function isActiveMotion(animation) {
+  const end = animation.effect?.getComputedTiming().endTime;
+  return animation.playState === "running" && animation.playbackRate !== 0 && Number.isFinite(end) && end > 1;
+}
 
 // Keyframes read as a timeline: [milliseconds, values, easing to the next].
 // The same steps drive a Web Animation and can be read back at any moment, so

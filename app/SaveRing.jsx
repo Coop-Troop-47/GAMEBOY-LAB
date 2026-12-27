@@ -3,7 +3,7 @@ import { SaveBack, SolidCartridge } from "./Cartridge";
 import { formatSavedAt } from "./lib/format";
 import { createSaveRing } from "./lib/saveRing";
 
-export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartridgeKind, onAct, onDismiss, onReopen }) {
+export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartridgeKind, onAct, onTurn, onDismiss, onReopen }) {
   const { controlsRef, loadedRef, carts, out, showFront, dropCart, putAway, step } = ring;
   const stageRef = useRef(null);
   // The console forgets its cartridge and its moment while this one is still in the air.
@@ -11,7 +11,7 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
   if (open) worn.current = { artwork, cartridgeKind, picture: moment?.preview };
   const act = useRef({});
   useLayoutEffect(() => {
-    act.current = { onAct, onDismiss, onReopen, showFront, dropCart, putAway };
+    act.current = { onAct, onTurn, onDismiss, onReopen, showFront, dropCart, putAway };
   });
 
   useLayoutEffect(() => {
@@ -19,7 +19,11 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
     const stage = stageRef.current;
     const controls = createSaveRing({
       stage, rig: rigRef.current,
-      onFront: (id, moved) => act.current.showFront(id, moved),
+      onFront: (id, moved) => {
+        act.current.showFront(id);
+        // Moving the ring around the player is different from turning it by hand.
+        if (!moved) act.current.onTurn();
+      },
       onAct: () => act.current.onAct(),
       onDismiss: () => act.current.onDismiss(),
       onReopen: () => act.current.onReopen(),

@@ -4,6 +4,9 @@ import { fingers, openDesk, PHONE, screenOnly, waitForControls, waitForPressed }
 
 test("the D-pad follows a sliding thumb and lets go cleanly", async (t) => {
   const page = await openDesk(t, { ...PHONE, viewport: { width: 390, height: 844 } });
+  // Wait for the phone's initial scale transition before measuring touch targets.
+  await page.locator(".device-rig").evaluate((rig) =>
+    Promise.allSettled(rig.getAnimations().map((animation) => animation.finished)));
   const touch = await fingers(page);
   for (const mode of ["console", "screen"]) {
     if (mode === "screen") await screenOnly(page);
@@ -197,4 +200,16 @@ test("the on-screen controls setting stays off desktops", async (t) => {
   await page.getByLabel("Options", { exact: true }).click();
   await page.getByLabel("Show hints").waitFor();
   assert.equal(await page.getByLabel("On-screen controls in screen-only mode").count(), 0);
+});
+
+test("a pointer tap cannot release a button held on the keyboard", async (t) => {
+  const page = await openDesk(t);
+  await page.locator(".device-rig").focus();
+  await page.keyboard.down("x");
+  await waitForPressed(page, "A");
+  await page.locator(".button-a:visible").first().click();
+  await page.waitForTimeout(125);
+  assert.equal(await page.locator(".button-a.is-pressed:visible").count(), 1);
+  await page.keyboard.up("x");
+  await waitForPressed(page, "");
 });

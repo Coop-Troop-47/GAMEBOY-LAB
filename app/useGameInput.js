@@ -20,6 +20,8 @@ export function useGameInput({
   const buttonSoundsRef = useRef(buttonSounds);
   const buttonPressStartedRef = useRef(new Map());
   const buttonReleaseTimerRef = useRef(new Map());
+  const heldSourcesRef = useRef(new Map());
+  const keysDownRef = useRef(new Map());
   const padHeldRef = useRef(new Set());
   const padSticksRef = useRef(new Map());
   const [bindingTarget, setBindingTarget] = useState(null);
@@ -40,7 +42,21 @@ export function useGameInput({
     });
   }, []);
 
-  const setEmulatedButton = useCallback((button, pressed) => {
+  const setEmulatedButton = useCallback((button, pressed, source) => {
+    // Only the first press and the last release reach the console.
+    const held = heldSourcesRef.current;
+    const sources = held.get(button);
+    if (pressed) {
+      if (sources) {
+        sources.add(source);
+        return;
+      }
+      held.set(button, new Set([source]));
+    } else {
+      if (!sources?.delete(source) || sources.size) return;
+      held.delete(button);
+    }
+
     const releaseTimers = buttonReleaseTimerRef.current;
     if (pressed) {
       const pendingRelease = releaseTimers.get(button);
@@ -68,9 +84,9 @@ export function useGameInput({
     else releaseTimers.set(button, window.setTimeout(releaseVisual, remaining));
   }, [setButtonVisual]);
 
-  const pressButton = useCallback((button, pressed) => {
+  const pressButton = useCallback((button, pressed, source) => {
     if (pressed) startAudio();
-    setEmulatedButton(button, pressed);
+    setEmulatedButton(button, pressed, source);
   }, [setEmulatedButton, startAudio]);
 
   // The frame loop calls this just before it runs the game, so a press reaches
@@ -93,10 +109,10 @@ export function useGameInput({
       if (previous.has(button)) continue;
       // Browsers do not count a pad as a user gesture for starting sound.
       if (window.navigator.userActivation?.hasBeenActive !== false) startAudio();
-      setEmulatedButton(button, true);
+      setEmulatedButton(button, true, "gamepad");
     }
     for (const button of previous) {
-      if (!held.has(button)) setEmulatedButton(button, false);
+      if (!held.has(button)) setEmulatedButton(button, false, "gamepad");
     }
   }, [setEmulatedButton, startAudio]);
 
@@ -158,24 +174,28 @@ export function useGameInput({
       if (!button) return;
       event.preventDefault();
       event.stopPropagation();
-      if (event.repeat) return;
+      if (event.repeat || keysDownRef.current.has(event.code)) return;
+      keysDownRef.current.set(event.code, button);
       startAudio();
-      setEmulatedButton(button, true);
+      setEmulatedButton(button, true, event.code);
     };
     const up = (event) => {
       // Release held keys even when focus moved to a drawer during the press.
-      const button = BINDING_ORDER.find((name) => keyBindingsRef.current[name] === event.code);
+      const button = keysDownRef.current.get(event.code);
       if (!button) return;
+      keysDownRef.current.delete(event.code);
       if (!isInteractiveControl(event.target)) {
         event.preventDefault();
         event.stopPropagation();
       }
-      setEmulatedButton(button, false);
+      setEmulatedButton(button, false, event.code);
     };
     const blur = () => {
       for (const timer of buttonReleaseTimerRef.current.values()) window.clearTimeout(timer);
       buttonReleaseTimerRef.current.clear();
       buttonPressStartedRef.current.clear();
+      heldSourcesRef.current.clear();
+      keysDownRef.current.clear();
       padHeldRef.current = new Set();
       emulatorRef.current.joypad = 0xff;
       setPressedButtons(new Set());

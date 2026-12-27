@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 // One drawer is open at a time. Opening one can pause the game, and closing it
 // gives the keyboard back to the console.
 export function useDrawers({
-  session, cartridge, pause, anyDrawerOpen, setDrawer, deviceRigRef, pauseOnMenu, setPauseOnMenu,
+  session, cartridge, pause, isChanging, anyDrawerOpen, setDrawer, deviceRigRef, pauseOnMenu, setPauseOnMenu,
   setCartridgeHovered, setBindingTarget, setPickedCart, setConfirmingSlot, setRemovingLibraryId,
 }) {
   const { romRef, pauseReasonRef } = session;
@@ -61,6 +61,7 @@ export function useDrawers({
   }, [pauseGame]);
 
   const changeDrawer = useCallback(next => {
+    if (next && isChanging()) return;
     if (next === "saves") {
       if (!romRef.current || cartridgeSwitchingRef.current || cartridgeStartingRef.current) return;
       setCartridgeHovered(false);
@@ -73,7 +74,7 @@ export function useDrawers({
     setConfirmingSlot(null);
     setRemovingLibraryId(null);
     setDrawer(next);
-  }, [pauseForDrawer, pauseOnMenu, releaseDrawerPause]);
+  }, [isChanging, pauseForDrawer, pauseOnMenu, releaseDrawerPause]);
 
   const openLibraryDrawer = useCallback(() => changeDrawer("library"), [changeDrawer]);
   const openSaveDrawer = useCallback(() => changeDrawer("saves"), [changeDrawer]);

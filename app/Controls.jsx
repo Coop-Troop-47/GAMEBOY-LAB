@@ -129,11 +129,11 @@ export function ControlButton({ label, sublabel, button, onPress, pressed = fals
   const release = () => {
     if (!held.current) return;
     held.current = false;
-    onPress(button, false);
+    onPress(button, false, held);
   };
   // A finger can still be down when the layout changes and removes the button.
   useEffect(() => () => {
-    if (held.current) onPress(button, false);
+    if (held.current) onPress(button, false, held);
     held.current = false;
   }, [button, onPress]);
   return (
@@ -146,7 +146,7 @@ export function ControlButton({ label, sublabel, button, onPress, pressed = fals
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           held.current = true;
-          onPress(button, true);
+          onPress(button, true, held);
         },
         onPointerUp(event) {
           event.preventDefault();
@@ -159,8 +159,9 @@ export function ControlButton({ label, sublabel, button, onPress, pressed = fals
         // Pointer input is already handled above; detail 0 is a keyboard-
         // generated activation and gets a short, deterministic button pulse.
         if (event.detail !== 0) return;
-        onPress(button, true);
-        window.setTimeout(() => onPress(button, false), 90);
+        const pulse = Symbol();
+        onPress(button, true, pulse);
+        window.setTimeout(() => onPress(button, false, pulse), 90);
       }}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -171,6 +172,7 @@ export function ControlButton({ label, sublabel, button, onPress, pressed = fals
 }
 
 export function SafetyPrompt({
+  busy = false,
   cancelLabel = "CANCEL",
   confirmLabel,
   detail,
@@ -199,6 +201,7 @@ export function SafetyPrompt({
           (event.target === cancel ? confirm : cancel).focus();
         }}
         role="alertdialog"
+        aria-busy={busy}
         aria-modal="true"
         aria-labelledby="safety-prompt-title"
         aria-describedby="safety-prompt-detail"
@@ -207,9 +210,9 @@ export function SafetyPrompt({
         <h2 id="safety-prompt-title">{title}</h2>
         <p id="safety-prompt-detail">{detail}</p>
         <div className="safety-prompt-actions">
-          <button type="button" onClick={onCancel}>{cancelLabel}</button>
+          <button type="button" disabled={busy} onClick={onCancel}>{cancelLabel}</button>
           {onConfirm && (
-            <button type="button" className="confirming" onClick={onConfirm}>
+            <button type="button" className="confirming" disabled={busy} onClick={onConfirm}>
               {confirmLabel}
             </button>
           )}

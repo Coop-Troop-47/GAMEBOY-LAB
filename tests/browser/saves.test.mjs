@@ -28,9 +28,14 @@ async function refuseBatteryWrites(page) {
 test("eject stops on a failed battery write and a completed hold keeps the library save", async (t) => {
   const page = await openDesk(t);
   await page.locator(".idle-open").click();
-  const game = page.getByLabel("Play Donkey Kong", { exact: true });
+  let game = page.getByLabel("Play Donkey Kong", { exact: true });
   await page.locator("#library-drawer[aria-busy=false]").waitFor();
-  if (!(await game.count())) return t.skip("Local battery cartridge unavailable");
+  if (!(await game.count())) {
+    await page.keyboard.press("Escape");
+    await waitForControls(page);
+    await addCart(page, { title: "EJECTSAFE", type: 3, ram: 2 });
+    game = page.getByLabel(/^Play EJECTSAFE$/i);
+  }
   await game.click();
   await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
   await page.locator(".cartridge-hover-target").click();
@@ -437,4 +442,24 @@ test("ejecting still works after the browser drops its save storage", async (t) 
   await waitForControls(page);
   await page.locator(".tabletop-cartridge").click();
   await page.locator(".resume-choice").waitFor({ timeout: 20000 });
+});
+
+test("loading a slot releases keys held only in the saved frame", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "KEYTEST" });
+  await page.locator(".device-rig").focus();
+  await page.keyboard.down("x");
+  await openRing(page);
+  await page.keyboard.up("x");
+  await page.getByLabel("Save current game to slot 1").click();
+  await page.getByRole("button", { name: "Load", exact: true }).click();
+  await page.locator(".save-ring").waitFor({ state: "detached" });
+  await openRing(page);
+  await page.getByLabel("Save current game to slot 2").click();
+  await page.locator(".ring-title").filter({ hasText: "Slot 2 saved." }).waitFor();
+  const buttons = (await savedRecords(page))
+    .filter(([key]) => key.startsWith("gbc-lab-state:"))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, value]) => JSON.parse(value).state.scalars.joypad);
+  assert.deepEqual(buttons, [0xef, 0xff]);
 });

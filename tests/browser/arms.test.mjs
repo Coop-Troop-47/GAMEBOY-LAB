@@ -430,3 +430,26 @@ test("the LCD stays in the console when full screen is pressed as a drawer slide
     }
   }
 });
+
+test("a queued zoom survives a replaced slide and a paused effect without a second command", async (t) => {
+  const page = await openDesk(t);
+  await page.evaluate(() => {
+    const wrap = document.querySelector(".console-wrap");
+    const slide = () => wrap.animate([{ marginLeft: "3px" }, { marginLeft: "0px" }], 60000);
+    window.slide = slide();
+    document.querySelector('.topbar [aria-label="Screen only"]').click();
+    document.querySelector('.topbar [aria-label="Options"]').click();
+    window.slide.cancel();
+    window.slide = slide();
+  });
+  await page.locator(".workspace[aria-disabled=true]").waitFor({ timeout: 2000 });
+  await page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => window.requestAnimationFrame(resolve));
+  });
+  assert.equal(await page.locator(".screen-only, #options-drawer.open").count(), 0);
+  await page.evaluate(() => window.slide.pause());
+  await page.locator(".console-parts").first().waitFor({ state: "attached", timeout: 2500 });
+  await page.locator('.topbar [aria-label="Show console"]:enabled').waitFor({ timeout: 7000 });
+  await page.evaluate(() => window.slide.cancel());
+  assert.equal(await page.locator(".console-parts, #options-drawer.open").count(), 0);
+});

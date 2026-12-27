@@ -3,9 +3,9 @@ import { flushSync } from "react-dom";
 import { spinShell } from "./lib/shellSpin";
 
 // The case on the console trails the one that was picked until it has turned.
-export function useShellColour({ rigRef, model, colour, wide, viewMode, lockUntil }) {
+export function useShellColour({ rigRef, model, colour, wide, viewMode, motion }) {
+  const { lockUntil, shellTurning } = motion;
   const [worn, setWorn] = useState({ model, colour });
-  const [turning, setTurning] = useState(false);
   const spinRef = useRef(null);
   const shown = worn.model === model ? worn.colour : colour;
 
@@ -22,23 +22,18 @@ export function useShellColour({ rigRef, model, colour, wide, viewMode, lockUnti
       wear: (next) => flushSync(() => setWorn({ model, colour: next })),
     });
     spinRef.current = animation;
-    lockUntil([animation]);
-    setTurning(true);
-    const done = () => {
-      if (spinRef.current !== animation) return;
-      spinRef.current = null;
-      setTurning(false);
-    };
-    animation.finished.then(done, done);
+    lockUntil("shell", [animation]).then(() => {
+      if (spinRef.current === animation) spinRef.current = null;
+    });
   });
 
   useEffect(() => {
-    if (spinRef.current) return;
+    if (shellTurning) return;
     // flushSync cannot run inside an effect.
     const frame = window.requestAnimationFrame(() => change());
     return () => window.cancelAnimationFrame(frame);
-  }, [colour, model, turning]);
+  }, [colour, model, shellTurning]);
   useLayoutEffect(() => () => spinRef.current?.cancel(), [model]);
 
-  return [shown, turning];
+  return shown;
 }

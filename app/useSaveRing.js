@@ -7,7 +7,7 @@ const newId = () => (lastId += 1);
 
 // What the save ring holds and which cartridge faces the player. The movement
 // itself is in lib/saveRing.js.
-export function useSaveRing({ open, saveSlots, onTurn }) {
+export function useSaveRing({ open, saveSlots }) {
   const controlsRef = useRef(null);
   const loadedRef = useRef(false);
   const [ring, setRing] = useState({ out: false, slots: null, carts: [] });
@@ -21,11 +21,6 @@ export function useSaveRing({ open, saveSlots, onTurn }) {
     if (!ring.out) setFrontId(carts[0].id);
   }
 
-  // `moved` means the ring changed around the player, who did not turn it.
-  const showFront = useCallback((id, moved) => {
-    setFrontId(id);
-    if (!moved) onTurn();
-  }, [onTurn]);
   const dropCart = useCallback((id) => setRing((now) => ({ ...now, carts: now.carts.filter((cart) => cart.id !== id) })), []);
   const putAway = useCallback(() => setRing({ out: false, slots: null, carts: [] }), []);
   const step = useCallback((by) => controlsRef.current?.step(by), []);
@@ -37,6 +32,6 @@ export function useSaveRing({ open, saveSlots, onTurn }) {
   const freeSlot = Array.from({ length: MAX_SLOTS }, (_, slot) => slot).find((slot) => !saveSlots[slot]) ?? null;
   return {
     controlsRef, loadedRef, carts: ring.carts, out: ring.out, returning: ring.out && !open,
-    front: kept[place] ?? null, place, count: kept.length, freeSlot, showFront, dropCart, putAway, step, stamp,
+    front: kept[place] ?? null, place, count: kept.length, freeSlot, showFront: setFrontId, dropCart, putAway, step, stamp,
   };
 }

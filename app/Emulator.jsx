@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { CGB_COMPATIBILITY_PALETTES, GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { modelLabel } from "./lib/format";
 import { saveStore } from "./lib/saveStore";
@@ -71,9 +71,9 @@ export default function Emulator() {
   const cartridge = useCartridge({ hints, romRef });
   const {
     cartridgeSwitchingRef, cartridgeStartingRef, pauseOnStartupRef, hintsRef,
-    cartridgePresent, cartridgeInserting, insertionHoldsGame, cartridgeSwitching, cartridgeStarting, cartridgeBusy,
+    cartridgePresent, cartridgeInserting, cartridgeSwitching, cartridgeStarting, cartridgeBusy,
     cartridgePreflight, cartridgeScreenCovered, revealCartridgeScreen, cartridgeName, cartridgeKind,
-    cartridgeArtwork, cartridgeAnimationKey, replayCartridgeInsertion, showSaveTooltip, saveTooltipFading,
+    cartridgeArtwork, cartridgeAnimationKey, replayCartridgeInsertion, showSaveTooltip,
   } = cartridge;
 
   const fileRef = useRef(null);
@@ -111,25 +111,18 @@ export default function Emulator() {
     removingLibraryId, setRemovingLibraryId, deletingLibraryId, activeLibraryId, removeFromLibrary,
   } = library;
 
-  const [viewModeTransition, setViewModeTransition] = useState("");
-  const [motionRunning, lockUntil] = useMotionLock();
-  const [ringReturning, setRingReturning] = useState(false);
-  const motionLocked = motionRunning || ringReturning;
-  // Only block settings while another action owns the physical console.
-  // Drawer slides, highlights and reveal effects can all be interrupted.
-  const [queuedModel, setQueuedModel] = useState(null);
-  const [queuedShell, setQueuedShell] = useState(null);
-  const [wornShell, shellTurning] = useShellColour({
-    rigRef: deviceRigRef, model, colour: shellColour, wide: sideways, viewMode, lockUntil,
+  const storage = useSaveStorage({ session, offerResume });
+  const ring = useSaveRing({ open: saveDrawerOpen, saveSlots: storage.saveSlots });
+  const motion = useMotionLock({
+    cartridge, ringReturning: ring.returning, tray, anyDrawerOpen, drawerHidesConsole, viewMode,
   });
-  const presentationAnimationLocked = Boolean(
-    viewModeTransition
-    || cartridgeSwitching
-    || cartridgePreflight
-    || cartridgeInserting
-    || showSaveTooltip
-    || saveTooltipFading
-  );
+  const {
+    consoleWrapRef, viewModeTransition, motionLocked, settingsLocked, navigationLocked,
+    presentationAnimationLocked, scaleAnimationLocked, gameHeld,
+  } = motion;
+  const wornShell = useShellColour({
+    rigRef: deviceRigRef, model, colour: shellColour, wide: sideways, viewMode, motion,
+  });
   const display = useLcd({
     preferences, emulatorRef, runningRef, modelRef, cartridgeSwitchingRef, model, running, paused,
     pauseReason, dragging, cartridgePresent, cartridgeSwitching, cartridgeBusy,
@@ -137,26 +130,18 @@ export default function Emulator() {
   });
   const {
     canvasRef, transitionCanvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
-    resetPersistence,
+    clearLcd, resetPersistence,
   } = display;
-  const settingsLockedBase = Boolean(viewModeTransition || cartridgeSwitching || motionLocked || queuedModel || queuedShell);
   const {
-    consoleWrapRef, captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
-    setCartridgeHovered, switchViewMode, viewModeQueued, resizeWithWheel, scaleToast, resolvedFrameWidth,
+    captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
+    setCartridgeHovered, switchViewMode, resizeWithWheel, scaleToast, resolvedFrameWidth,
     resolvedContentWidth, resolvedBezelWidth,
   } = useConsoleLayout({
-    model, form, viewMode, viewModeTransition, setViewModeTransition, setViewMode: setPreference.viewMode, integerScaling,
+    model, form, viewMode, motion, setViewMode: setPreference.viewMode, integerScaling,
     manualScale, setManualScale: setPreference.manualScale, anyDrawerOpen, cartridgePresent, cartridgeInserting,
-    showSaveTooltip, cartridgePreflight, presentationAnimationLocked,
-    scaleAnimationLocked: presentationAnimationLocked || settingsLockedBase || cartridgeStarting,
-    screenFrameRef, deviceRigRef, lcdRendererRef, replayCartridgeInsertion, lockUntil, tray,
+    showSaveTooltip, cartridgePreflight,
+    screenFrameRef, deviceRigRef, lcdRendererRef, replayCartridgeInsertion,
   });
-  const settingsLocked = settingsLockedBase || viewModeQueued;
-  const navigationLocked = settingsLocked || cartridgeStarting;
-  // The game stands still while the arms move the LCD, until the cartridge is
-  // back in, and until the console is back after the save ring. This is not a
-  // pause, so nothing on the desk or the LCD says so.
-  const gameHeld = Boolean(viewModeTransition || ringReturning || shellTurning || queuedShell || (cartridgeInserting && insertionHoldsGame && !cartridgeBusy));
   const audio = useGameAudio({
     emulatorRef, cartridgeSwitchingRef, model, muted, volume, audioFilter, audioLatency, paused: paused || gameHeld,
     idle: libraryReady && !anyDrawerOpen && !navigationLocked && !running,
@@ -173,10 +158,8 @@ export default function Emulator() {
     // Full screen has no buttons to hear, unless they are on a touch screen.
     buttonSounds: preferences.buttonSounds && (viewMode === "console" || touch),
   });
-  const scaleAnimationLocked = presentationAnimationLocked || navigationLocked;
 
   const pause = usePause({ session, flushAudio, anyDrawerOpen, pauseOnMenu: menuHoldsGame, backgroundPause });
-  const storage = useSaveStorage({ session, offerResume });
   const { saveWarning, setSaveWarning, saveDataRevision, readStoredBattery } = storage;
   const saves = useSaveCenter({
     session, cartridgeSwitchingRef, storage, pause, audio, display, libraryRoms, newEmulator,
@@ -189,7 +172,7 @@ export default function Emulator() {
   const {
     changeDrawer, openLibraryDrawer, openSaveDrawer, closeDrawers, togglePauseOnMenu, finishCartridgeStartup,
   } = useDrawers({
-    session, cartridge, pause, anyDrawerOpen, setDrawer, deviceRigRef, pauseOnMenu,
+    session, cartridge, pause, isChanging: motion.isChanging, anyDrawerOpen, setDrawer, deviceRigRef, pauseOnMenu,
     setPauseOnMenu: setPreference.pauseOnMenu, setCartridgeHovered, setBindingTarget, setPickedCart,
     setConfirmingSlot, setRemovingLibraryId,
   });
@@ -200,15 +183,13 @@ export default function Emulator() {
   });
   const { loadLibraryRom, dropCartridge, ejectCartridge } = useCartridgeLoader({
     session, cartridge, storage, pause, library, audio, display, captureConsoleSwap, deviceRigRef,
-    autoSwitchToGbc, newEmulator, offerResume, navigationLocked, saveDrawerOpen, closeDrawers,
+    autoSwitchToGbc, newEmulator, offerResume, motion, saveDrawerOpen, closeDrawers,
     setCartridgeHovered, setConfirmingSlot, setSaveFeedback, setUnsupportedCart, setMessage,
   });
   const forgetPrompts = useCallback(() => {
     setConfirmingSlot(null);
     setSaveFeedback(null);
   }, [setConfirmingSlot, setSaveFeedback]);
-  const ring = useSaveRing({ open: saveDrawerOpen, saveSlots: storage.saveSlots, onTurn: forgetPrompts });
-  useLayoutEffect(() => setRingReturning(ring.returning), [ring.returning]);
   // A hint about the game would outlive it, and can cover the button that confirms.
   const removeCartridge = useCallback((id) => {
     clearMessage();
@@ -229,11 +210,10 @@ export default function Emulator() {
     pendingModel, switchModel, cancelModelSwitch, confirmModelSwitch, chooseShell,
   } = useConsoleChange({
     session, cartridge, storage, pause, display, captureConsoleSwap, newEmulator, pauseOnMenu,
-    viewMode, shellColour, setPreference, anyDrawerOpen, drawerHidesConsole, closeDrawers, presentationAnimationLocked,
-    queuedModel, setQueuedModel, queuedShell, setQueuedShell, setMessage,
+    shellColour, setPreference, anyDrawerOpen, closeDrawers, motion, setMessage,
   });
   const { highlightStart, chooseStart } = useResumeMenu({
-    session, cartridge, pause, audio, readStoredBattery, resetPersistence, captureConsoleSwap, newEmulator,
+    session, cartridge, pause, audio, readStoredBattery, clearLcd, captureConsoleSwap, newEmulator,
     anyDrawerOpen, pauseOnMenu: menuHoldsGame, menuInputRef, setMessage,
   });
 
@@ -360,7 +340,7 @@ export default function Emulator() {
           onOpen={openLibraryDrawer} onClose={closeDrawers} />
         <SaveRing open={saveDrawerOpen} ejecting={cartridgeSwitching} ring={ring} rigRef={deviceRigRef}
           moment={saves.saveMoment} artwork={cartridgeArtwork} cartridgeKind={cartridgeKind}
-          onAct={actOnFrontCart} onDismiss={closeDrawers} onReopen={openSaveDrawer} />
+          onAct={actOnFrontCart} onTurn={forgetPrompts} onDismiss={closeDrawers} onReopen={openSaveDrawer} />
         <div
           ref={consoleWrapRef}
           className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeScreenCovered ? "cartridge-screen-covered" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
@@ -447,7 +427,7 @@ export default function Emulator() {
           activeLibraryId={activeLibraryId}
           cartridgePresent={cartridgePresent}
           keepsPlace={keepsPlace}
-          interactionLocked={cartridgeBusy}
+          interactionLocked={navigationLocked}
           deletingLibraryId={deletingLibraryId}
           libraryFilter={libraryFilter}
           libraryQuery={libraryQuery}
@@ -556,7 +536,8 @@ export default function Emulator() {
           eyebrow="REPLACE LOCAL SAVE DATA"
           title="Restore complete backup?"
           detail={`${pendingRestore.fileName} contains ${pendingRestore.summary.batterySaves} cartridge saves and ${pendingRestore.summary.saveStates} save states across ${pendingRestore.summary.games} games. Continuing replaces every save currently cached by GAMEBOY LAB.`}
-          confirmLabel="REPLACE & RESTORE"
+          busy={backupStatus === "RESTORING"}
+          confirmLabel={backupStatus === "RESTORING" ? "RESTORING…" : "REPLACE & RESTORE"}
           onCancel={cancelSaveRestore}
           onConfirm={restoreAllSaves}
         />

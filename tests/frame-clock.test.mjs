@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FrameClock, FRAME_DURATION } from "../app/lib/frameClock.js";
-import { BootSequence } from "../app/lib/bootSequence.js";
+import { BootSequence, powerOnCartridge } from "../app/lib/bootSequence.js";
 
 test("catch-up respects the CPU budget and bounds the backlog after a long stall", () => {
   let time = 0;
@@ -54,4 +54,30 @@ test("a restored state bypasses the fallback intro and clears the old frame wait
   assert.equal(boot.active, false);
   assert.equal(boot.pending, false);
   assert.equal(boot.waited, 0);
+});
+
+test("every power-on resets stale boot state and leaves native cartridge checks to firmware", () => {
+  const boot = new BootSequence();
+  const session = {
+    boot, runningRef: {},
+    setRunning(value) { running = value; },
+    setStatus(value) { status = value; },
+  };
+  let running, status;
+  const messages = [];
+  const start = (emulator, options) => powerOnCartridge(session, emulator, value => messages.push(value), options);
+  const emulator = { model: "dmg", bootEnabled: false, header: { logoValid: true, checksumValid: true } };
+  assert.ok(start(emulator));
+  assert.ok(boot.active && boot.pending && running && session.runningRef.current);
+  for (const key of ["logoValid", "checksumValid"]) {
+    const bad = { ...emulator, header: { ...emulator.header, [key]: false } };
+    assert.equal(start(bad), false);
+    assert.ok(!boot.active && !boot.pending && !running && !session.runningRef.current);
+    assert.match(status, /failed/);
+    assert.ok(start({ ...bad, bootEnabled: true }));
+    assert.ok(boot.native && boot.pending && running);
+  }
+  assert.equal(messages.length, 2);
+  assert.ok(start(emulator, { resume: true }));
+  assert.ok(!boot.active && !boot.pending && running);
 });

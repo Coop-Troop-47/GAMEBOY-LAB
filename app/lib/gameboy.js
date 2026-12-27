@@ -148,12 +148,36 @@ for (let value = 0; value < 0x8000; value += 1) {
 
 const CGB_LCD_OFF = CGB_COLOR_LUT_PACKED[0x7fff];
 
+function fits(value, max) {
+  return Number.isInteger(value) && value >= 0 && value <= max;
+}
+
+// MBC3 exposes 6/6/5/9-bit counters. A game can write 63 seconds or
+// 31 hours and must get those bits back, even on a stopped clock.
+export function validCartridgeClock(clock) {
+  return clock != null
+    && fits(clock.seconds, 63) && fits(clock.minutes, 63)
+    && fits(clock.hours, 31) && fits(clock.days, 511)
+    && (clock.last === undefined || fits(clock.last, 8.64e15))
+    && (clock.subsecond === undefined || fits(clock.subsecond, 999))
+    && (clock.halt === undefined || typeof clock.halt === "boolean")
+    && (clock.carry === undefined || typeof clock.carry === "boolean");
+}
+
+const BYTE_REGISTERS = ["a", "f", "b", "c", "d", "e", "h", "l"];
+
+function validRegisters(cpu) {
+  return fits(cpu?.pc, 0xffff) && fits(cpu.sp, 0xffff)
+    && BYTE_REGISTERS.every((key) => fits(cpu[key], 0xff))
+    && (cpu.f & 0x0f) === 0;
+}
+
 // Required in every state format. Validate all sizes before touching the CPU.
 const STATE_MEMORY = [
   "vram", "wram", "eram", "oam", "hram", "io", "bgPalette", "objPalette", "framebuffer",
 ];
 const STATE_SCALARS = [
-  "a", "f", "b", "c", "d", "e", "h", "l", "sp", "pc",
+  ...BYTE_REGISTERS, "sp", "pc",
   "ime", "imeDelay", "halted", "stopped", "locked", "haltBug", "ie", "iflag",
   "joypad", "joypSelect", "divCounter", "tima", "tma", "tac",
   "timerReload", "timerReloading", "serialData", "serialControl", "serialCycles",
@@ -314,6 +338,17 @@ export function cartridgeHasBattery(type) {
   return CARTRIDGE_TYPES[type]?.battery ?? false;
 }
 
+const RAM_SIZES = [0, 0x800, 0x2000, 0x8000, 0x20000, 0x10000];
+const MBC2_RAM_SIZE = 0x200;
+
+export function cartridgeRamSize(type, code) {
+  return CARTRIDGE_TYPES[type]?.mapper === 2 ? MBC2_RAM_SIZE : (RAM_SIZES[code] ?? 0);
+}
+
+export function isCartridgeRamSize(size) {
+  return size === MBC2_RAM_SIZE || RAM_SIZES.includes(size);
+}
+
 export function cartridgeName(type) {
   return CARTRIDGE_TYPES[type]?.name ?? `Unsupported (0x${type.toString(16).padStart(2, "0")})`;
 }
@@ -464,9 +499,7 @@ export class GameBoy {
       && NINTENDO_LOGO.every((value, index) => bytes[0x40000 + 0x104 + index] === value);
     this.hasBattery = cartridgeHasBattery(this.cartType);
     this.hasRTC = cartridge?.rtc ?? false;
-    const ramCode = bytes[0x149];
-    const ramSizes = { 0: 0, 1: 0x800, 2: 0x2000, 3: 0x8000, 4: 0x20000, 5: 0x10000 };
-    const ramSize = this.mapper === 2 ? 0x200 : (ramSizes[ramCode] || 0);
+    const ramSize = cartridgeRamSize(this.cartType, bytes[0x149]);
     // MBC30, the largest MBC3 board, has one more ROM and RAM bank bit.
     this.mbc30 = this.mapper === 3 && (bytes.length > 0x200000 || ramSize > 0x8000);
     this.eram = new Uint8Array(ramSize);
@@ -4536,9 +4569,15 @@ export class GameBoy {
       || (snapshot.hardwareRevision
         && snapshot.hardwareRevision !== this.hardwareRevision)
       || snapshot.title !== this.title
+      || !validRegisters(snapshot.scalars)
+      || (snapshot.rtc != null && !validCartridgeClock(snapshot.rtc))
+      || (snapshot.latchedRTC != null && !validCartridgeClock(snapshot.latchedRTC))
     ) return false;
     const memory = snapshot.memory ?? {};
-    if (!STATE_MEMORY.every((key) => memory[key]?.length === this[key].length)) return false;
+    if (!STATE_MEMORY.every((key) => (
+      (memory[key] instanceof Uint8Array || memory[key] instanceof Uint8ClampedArray)
+      && memory[key].length === this[key].length
+    ))) return false;
     for (const key of STATE_MEMORY) this[key].set(memory[key]);
     for (const key of STATE_SCALARS) {
       if (Object.hasOwn(snapshot.scalars ?? {}, key)) this[key] = snapshot.scalars[key];
