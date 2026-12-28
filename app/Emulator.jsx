@@ -43,6 +43,7 @@ import { useSaveCenter } from "./useSaveCenter";
 import { useSaveRing } from "./useSaveRing";
 import { useSaveStorage } from "./useSaveStorage";
 import { useSession } from "./useSession";
+import { useVolumeDial } from "./useVolumeDial";
 import { useShellColour } from "./useShellColour";
 import { useUpdateCheck } from "./useUpdateCheck";
 
@@ -122,7 +123,12 @@ export default function Emulator() {
     consoleWrapRef, viewModeTransition, motionLocked, settingsLocked, navigationLocked,
     presentationAnimationLocked, scaleAnimationLocked, gameHeld,
   } = motion;
+  useVolumeDial({
+    rigRef: deviceRigRef, model, wide: sideways, muted, volume, motion,
+    visible: viewMode === "console" && !saveDrawerOpen && !(anyDrawerOpen && drawerHidesConsole),
+  });
   const wornShell = useShellColour({
+    level: muted ? 0 : volume,
     rigRef: deviceRigRef, model, colour: shellColour, wide: sideways, viewMode, motion,
   });
   const display = useLcd({
@@ -131,7 +137,7 @@ export default function Emulator() {
     cartridgeScreenCovered, excited: Boolean(pickedCart), resumeOffer,
   });
   const {
-    canvasRef, transitionCanvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
+    canvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
     clearLcd, resetPersistence,
   } = display;
   const {
@@ -347,7 +353,7 @@ export default function Emulator() {
           onAct={actOnFrontCart} onTurn={forgetPrompts} onDismiss={closeDrawers} onReopen={openSaveDrawer} />
         <div
           ref={consoleWrapRef}
-          className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeScreenCovered ? "cartridge-screen-covered" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
+          className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
           onWheel={resizeWithWheel}
           style={{
             "--insert-duration": `${INSERTION_MS}ms`,
@@ -390,7 +396,6 @@ export default function Emulator() {
               viewMode={viewMode}
               form={form === "wide" && viewMode === "screen" ? "upright" : form}
               canvasRef={canvasRef}
-              transitionCanvasRef={transitionCanvasRef}
               sourceCanvasRef={sourceCanvasRef}
               screenFrameRef={screenFrameRef}
               model={model}
@@ -406,7 +411,6 @@ export default function Emulator() {
               pressedButtons={pressedButtons}
               cartridgePresent={cartridgePresent}
               cartridgeSwitching={cartridgeSwitching}
-              cartridgeScreenCovered={cartridgeScreenCovered}
               cartridgeBusy={cartridgeBusy}
               openLibraryDrawer={openLibraryDrawer}
               pressButton={pressButton}
@@ -550,7 +554,7 @@ export default function Emulator() {
         />
       )}
       <Hint className="scale-toast" text={hints ? scaleToast : ""} />
-      {availableUpdate && (
+      {availableUpdate && !motionLocked && !cartridgeBusy && !anyDrawerOpen && (!running || paused) && (
         <UpdatePrompt
           update={availableUpdate}
           onDismiss={() => setAvailableUpdate(null)}

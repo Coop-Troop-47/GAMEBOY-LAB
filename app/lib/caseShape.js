@@ -30,11 +30,18 @@ const rim = (path) => `<path class="rim-shade" fill-rule="evenodd" d="M-60 -60H7
 
 export function caseMarkup(model, options) {
   const path = casePath(model, options);
-  return `<svg class="case-under"><path class="case-shadow" d="${path}"/>`
-    + `<path class="case-line" d="${casePath(model, { ...options, foot: 7 })}"/><path class="case-lip" d="${casePath(model, { ...options, foot: 6 })}"/>`
+  return `<svg class="case-under"><g class="desk-depth"><path class="case-shadow" d="${path}"/>`
+    + `<path class="case-line" d="${casePath(model, { ...options, foot: 7 })}"/><path class="case-lip" d="${casePath(model, { ...options, foot: 6 })}"/></g>`
     + `<path class="case-line" d="${path}"/></svg><div class="case-face"></div>`;
 }
-export const rimMarkup = (model, options) => rim(casePath(model, { ...options, seam: false }));
+export function rimMarkup(model, options) {
+  const path = casePath(model, { ...options, seam: false });
+  return rim(path) + `<path class="rim-bead" fill="none" d="${path}"/>`;
+}
 export const lensStyle = { "--outline": clipTo(CGB_LENS) };
 export const lensMarkup = `<svg class="case-under"><path class="lens-lip" d="${CGB_LENS}"/></svg><div class="case-face"></div>`
   + `<svg class="case-rim">${rim(CGB_LENS)}<path class="rim-line" d="${CGB_LENS}"/></svg>`;
+
+// The same black tri-wing fastener sits in the rear well and flies out during teardown.
+export const screwHead = `<circle cx="9" cy="9" r="7.5" fill="#191920" stroke="#0e0e15" stroke-width="1.5"/>
+  <path d="M9 9V4.2M9 9L4.9 11.4M9 9L13.1 11.4" stroke="#747382" stroke-width="1.8"/>`;

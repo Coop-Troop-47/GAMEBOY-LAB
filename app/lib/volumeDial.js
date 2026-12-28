@@ -1,0 +1,86 @@
+import { dialTravel, mountShell } from "./consoleShell";
+import { playSound } from "./deskSounds";
+import { animateArms, restGrip } from "./robotArms";
+import { valuesAt } from "./timeline";
+
+const GRIP = 255;
+const STOP = 460;
+const DURATION = 740;
+
+// Measure once in the contact pose. The browser projects the contact point
+// through the same perspective, drawer translation and scale as the shell.
+function contact(shell, angle) {
+  const { x, y, z } = shell.volume;
+  const marker = document.createElement("span");
+  marker.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translateZ(${z}px)`;
+  shell.body.append(marker);
+  shell.pose(angle, 0);
+  const point = marker.getBoundingClientRect();
+  marker.remove();
+  shell.pose(0, 0);
+  return point;
+}
+
+export function turnDial(rig, model, wide, from, to) {
+  const shell = mountShell(rig, model, wide, from);
+  const { box, volume } = shell;
+  const { hand } = volume;
+  const angle = -hand * 58;
+  const { x, y } = contact(shell, angle);
+  const centre = box.left + box.width / 2;
+  const scale = box.width / shell.width;
+  const room = hand > 0 ? window.innerWidth - x : x;
+  const size = Math.min(1, scale * (wide ? .64 : .86), Math.max(.36, room / 135));
+  const compact = room < 182 * size;
+  const spread = Math.abs(x - centre) + (compact ? -26 : 70) * size;
+  const rest = restGrip(hand, centre, spread, size);
+  const direction = to > from ? -1 : 1;
+  const stroke = direction * size * Math.min(22, Math.abs(to - from) * .66);
+  const hold = (offset, tilt, open, away = 0) => () => ({
+    x: x + hand * (away + 13) * size, y: y + offset, angle: tilt, open,
+  });
+  const path = [
+    [0, rest, "brake"], [145, hold(-66 * size, 44, 32, 61), "inOut"],
+    [210, hold(-stroke, 12, 23, 6), "land"], [GRIP, hold(-stroke, 9, 1), "swing"],
+    [STOP, hold(stroke, 9 + direction * 13, 1), "land"],
+    [515, hold(stroke, 24, 30, 55), "in"], [DURATION, rest],
+  ];
+  const poses = [
+    [0, { angle: 0, y: 0 }, "swing"], [205, { angle, y: 0 }],
+    [STOP, { angle, y: 0 }, "out"], [505, { angle: angle * 1.09, y: direction * 7 }, "swing"],
+    [675, { angle: -angle * .055, y: 0 }, "out"], [DURATION, { angle: 0, y: 0 }],
+  ];
+  const turn = [[GRIP, { level: from }, "swing"], [STOP, { level: to }]];
+  const layer = document.createElement("div");
+  layer.className = "console-transition-shell parts-arms dial-arm";
+  layer.setAttribute("aria-hidden", "true");
+  rig.closest(".app-shell").append(layer);
+  const sounds = [];
+  const pair = [layer, layer];
+  const arms = animateArms(pair, pair, { [hand < 0 ? "left" : "right"]: path },
+    { centre, spread, size, duration: DURATION, bend: (compact ? 12 : 76) * size, sounds });
+  sounds.push(playSound("stop", { at: { x }, delay: STOP, loudness: .6 }));
+  const ticks = Math.ceil(Math.abs(from - to) / 14);
+  for (let i = 0; i < ticks; i++) {
+    sounds.push(playSound("notch", { at: { x }, delay: GRIP + 30 + i * 125 / ticks,
+      note: -direction * (i - ticks / 2), loudness: .65 }));
+  }
+  let parked = false;
+  function draw(time) {
+    const holding = time >= poses[1][0] && time <= STOP;
+    if (!holding || !parked) {
+      const pose = valuesAt(poses, time);
+      shell.pose(pose.angle, pose.y);
+    }
+    parked = holding;
+    if (time >= GRIP) {
+      const { level } = valuesAt(turn, Math.min(time, STOP));
+      volume.wheel.style.setProperty("--roll", dialTravel(volume, level));
+    }
+  }
+  function finish() {
+    arms.forEach(animation => animation.cancel());
+    layer.remove();
+  }
+  return shell.play({ duration: DURATION, draw, finish, sounds, cancelOnResize: true });
+}

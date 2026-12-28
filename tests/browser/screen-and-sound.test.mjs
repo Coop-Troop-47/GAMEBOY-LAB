@@ -246,7 +246,7 @@ test("a colour change whooshes and lands once", async (t) => {
 test("the LCD comes back after a menu or a state cuts the start-up short", async (t) => {
   const page = await openDesk(t);
   const uncovered = () => page.waitForFunction(() =>
-    window.getComputedStyle(document.querySelector(".cartridge-power-cover")).opacity === "0"
+    document.querySelector(".device-rig .lcd-output")?.dataset.covered === "off"
     && !document.querySelector(".is-paused"));
   const entry = await addCart(page, { title: "COVERED", banks: 4 });
   // Open Options in the gap between the cartridge seating and its first frame.
@@ -331,4 +331,49 @@ test("the LCD recovers a first frame delivered during a graphics reset", async (
     return pixel[0];
   }, source);
   assert.ok(brightness > 0);
+});
+
+test("mute turns the right dial on DMG and the left on Color, without stacking arms", async t => {
+  const page = await openDesk(t);
+  const button = page.locator(".sound-button");
+  for (const side of ["right", "left"]) {
+    if (side === "left") {
+      await openMenu(page, "Options");
+      await page.locator(".model-switch button:last-child").click();
+      await page.locator(".handheld.cgb").waitFor();
+      await waitForControls(page);
+      await closeMenu(page);
+    }
+    await button.click();
+    await page.locator(`.dial-arm .arm-${side}`).waitFor({ state: "attached" });
+    assert.equal(await button.getAttribute("aria-label"), "Unmute");
+    const wheel = page.locator(".shell-wheel.volume");
+    const roll = await wheel.evaluate(node => parseFloat(node.style.getPropertyValue("--roll")));
+    assert.equal(Math.sign(roll), side === "right" ? -1 : 1);
+    await page.waitForFunction(() => document.querySelector(".desk-depth")?.style.getPropertyValue("--rest-depth") === "0");
+    if (side === "right") {
+      const fold = await page.locator(".speaker-corner").evaluate(node => {
+        const m = new window.DOMMatrix(node.style.transform);
+        return [m.m13, m.m23, node.querySelectorAll(".speaker i").length];
+      });
+      assert.ok(fold[0] < 0 && fold[1] < 0 && fold[2] === 6, "the six slots follow a receding plane");
+      assert.ok(await page.locator('.shell-wall[style*="--front-a"]').count() > 1, "the wall follows the slope");
+    }
+    await button.click();
+    assert.equal(await button.getAttribute("aria-label"), "Mute");
+    await page.waitForFunction(() => {
+      const node = document.querySelector(".shell-wheel.volume");
+      return node && !parseFloat(node.style.getPropertyValue("--roll"));
+    });
+    assert.equal(await page.locator(".dial-arm .robot-arm").count(), 1);
+    await waitForControls(page);
+    assert.equal(await page.locator(".dial-arm, .shell-body, .shell-reverse").count(), 0);
+    assert.equal(await page.locator(".handheld").evaluate(node => node.style.clipPath), "");
+    assert.equal(await page.locator(".desk-depth").evaluate(node => window.getComputedStyle(node).opacity), "1");
+  }
+  await button.click();
+  await page.locator(".dial-arm").waitFor();
+  await page.setViewportSize({ width: 1100, height: 730 });
+  await waitForControls(page);
+  assert.equal(await page.locator(".dial-arm, .device-rig[data-turning]").count(), 0);
 });

@@ -122,11 +122,13 @@
   left: 98.6%;
 }
 .cart-lid > .cart-chamfer.left {
-  left: 6.1%;
+  left: 4.02%;
 }
 .cart-lid > .cart-chamfer.right {
-  left: 95.75%;
+  left: 97.84%;
 }
+.cart-lid > .cart-chamfer.heel.left { left: 6.92%; }
+.cart-lid > .cart-chamfer.heel.right { left: 94.95%; }
 .cart-lid > .inspection-back {
   transform: translateZ(calc(var(--thickness) * .5));
   inset: .4% 1.4% 2.6% 3.3%;

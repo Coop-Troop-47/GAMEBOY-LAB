@@ -101,6 +101,18 @@ plastics. A new case needs an entry in both. I matched the tones by eye to photo
 [Game Boy Museum](https://www.gameboymuseum.com/single-post/game-boy-dmg-01-colour-variants).
 See-through cases show the boards from `app/lib/consoleBoards.js`.
 
+The upright shell profiles use [Nintendo's dimensions](https://www.nintendo.com/it-it/Assistenza/Console-precedenti/Dati-tecnici-619585.html)
+for overall depth. The profiles, controls, recesses and corner radii are visual
+estimates from the [DMG left](https://assets.pawnamerica.com/ProductImages/a4e5d4d7-09a7-4b26-bebb-f9cc677e78e8.JPG),
+[DMG right](https://www.geekgearstore.com/wp-content/uploads/2025/06/IMG_2597-Copy.jpg),
+[Color left](https://assets.pawnamerica.com/ProductImages/baf16f24-8679-44c0-b9f3-2f249596ff01.JPG)
+and [Color right](https://assets.pawnamerica.com/ProductImages/051797ef-efba-4933-84db-9b70c33ac741.JPG).
+Rear artwork follows [G01085686](https://gbhwdb.gekkio.fi/consoles/dmg/G01085686.html)
+and [C10405970](https://gbhwdb.gekkio.fi/consoles/cgb/C10405970.html).
+The landscape phone shell is an adaptation with a shallower back.
+The [cartridge cross section](https://consolemods.org/wiki/Dimensions_for_Game_Cartridges)
+is scaled to the visible width of the shell inside its drawing.
+
 The special editions copy the plastics of the real ones: case, back, buttons and finish.
 `app/lib/shellPrints.js` draws what is printed on them, in the same place, size and
 colours as on the real console. Plain shapes, flags and patterns are the same. The
@@ -116,8 +128,7 @@ the fonts listed in [third-party notices](third-party-notices.md).
 `app/fonts/lettering.py` draws the lettering every console has: GAME BOY, COLOR, A, B,
 SELECT and START. The letters are our own, built from pen strokes and matched by eye to
 the real consoles. It saves them as six small fonts beside it, so run it after a change.
-`app/lib/editionNames.js` holds the real names that stay out of public builds;
-`shells.js` has a joke for each. I matched the colours and prints to photographs from
+`app/lib/shells.js` supplies the same edition names in every build. I matched the colours and prints to photographs from
 the [Game Boy Collection](https://thegameboycollection.com), [Console
 Variations](https://consolevariations.com) and [Altar of
 Gaming](https://altarofgaming.com). `--back` sets a two-tone case, and `--pad`,
@@ -366,8 +377,14 @@ the emulator framebuffer, save previews or LCD persistence history.
   and is removed when the last movement ends.
 - `app/lib/shellSpin.js` flips the console over when its colour changes, and
   `app/useShellColour.js` keeps the old case on until it is out of sight. The
-  spin poses the console in steps from one animation's clock, and draws the solid
-  between its faces from the outline of the case.
+  spin and `app/lib/volumeDial.js` share the shell in `app/lib/consoleShell.js`.
+  Both call the same playback and cleanup code. The [DMG close-up](https://i.ebayimg.com/images/g/zNAAAOSwRgBkQfL1/s-l1600.jpg)
+  shows the three marks over the headphone jack and where the speaker slots
+  bend. `app/lib/speakerCorner.js` cuts the walls and grille at that fold.
+  The shoulder of the battery door follows the rear profile and case outline
+  at each height. The dial hand measures its target once in the contact pose.
+  `app/useVolumeDial.js` reserves the rig through the motion lock while the
+  game continues. Only the final mute choice needs a return stroke.
 - `app/lib/consoleParts.js` builds copies of the console parts, and
   `app/lib/consoleMoves.js` holds their movement and sounds in both directions.
   `app/lib/robotArms.js` solves the arms from grips that follow those same

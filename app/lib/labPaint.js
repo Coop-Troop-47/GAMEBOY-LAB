@@ -41,8 +41,8 @@ const BEAKERS = {
     badge: [34, 508],
   },
 };
-// A flask with acid in it, and LAB beside it.
-const BADGE = [
+// Share the pixel lettering with the header.
+export const LAB_BADGE = [
   "..#########....###.........#####...########.",
   "...##...##.....###........#######..#########",
   "...##...##.....###.......###...###.###...###",
@@ -96,13 +96,14 @@ export function mixPaint(canvas, design, width, height) {
   const { layer, depth } = settle(columns, rows, levels, upright ? 1 : 0.5);
   const tones = [beaker.plastic, ...beaker.liquids].map((name) => TONES[name]);
 
-  // Print, crests and bubble edges never change. Zero leaves a pixel to the light.
+  // The print stays fixed while the liquid moves under it.
   const fixed = new Int32Array(columns * rows);
+  const liquid = new Int32Array(columns * rows);
   const base = new Float32Array(columns * rows);
   for (let row = 0, i = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++, i++) {
       const under = depth[i];
-      if (under >= 0 && under < CELL) fixed[i] = tones[layer[i]][CREST];
+      if (under >= 0 && under < CELL) liquid[i] = tones[layer[i]][CREST];
       // Liquid is brightest just under its surface.
       base[i] = 0.5 + noise(column / 35, row / 23) * 1.5 + (under < 0 ? 0.3 : Math.exp(-under / 13) * 1.5);
     }
@@ -116,15 +117,15 @@ export function mixPaint(canvas, design, width, height) {
           const i = (centre + down) * columns + middle + across;
           const out = Math.round(Math.hypot(across, down));
           const lit = across + down < 0;
-          if (out === radius) fixed[i] = tone[lit ? CREST : RIM];
+          if (out === radius) liquid[i] = tone[lit ? CREST : RIM];
           // A glint sits inside the lit side of the larger ones.
-          else if (radius > 2 && out === radius - 2 && across < 0 && down < 0) fixed[i] = tone[CREST];
+          else if (radius > 2 && out === radius - 2 && across < 0 && down < 0) liquid[i] = tone[CREST];
           else if (out < radius) base[i] += 0.9;
         }
       }
     }
     const [left, top] = beaker.badge.map((value) => value / CELL);
-    BADGE.forEach((line, row) => Array.from(line).forEach((mark, column) => {
+    LAB_BADGE.forEach((line, row) => Array.from(line).forEach((mark, column) => {
       if (mark !== ".") fixed[(top + row) * columns + left + column] = mark === "a" ? ACID : CREAM;
     }));
   }
@@ -135,28 +136,35 @@ export function mixPaint(canvas, design, width, height) {
   }
   const flakes = [];
   for (let i = 0; i < fixed.length; i++) {
-    if (!fixed[i] && hash(i, 77) < 0.02) flakes.push([i, hash(i, 5), tones[layer[i]][RIM]]);
+    if (!fixed[i] && !liquid[i] && hash(i, 77) < 0.02) flakes.push([i, hash(i, 5), tones[layer[i]][RIM]]);
   }
 
-  return (x, y, turn = 0) => {
+  const shifts = new Int32Array(columns);
+  return (x, y, turn = 0, time = 0) => {
+    const phase = time * .001;
+    for (let col = 0; col < columns; col++) {
+      shifts[col] = columns * Math.round(1.45 * Math.sin(col * .062 + phase * 1.4)
+        + .85 * Math.sin(col * .027 - phase * 1.8));
+    }
     const swing = Math.sin(turn * Math.PI / 180) * 1.6;
     for (let row = 0, i = 0; row < rows; row++) {
       const down = row / rows * 2 - 1 - y;
       for (let column = 0; column < columns; column++, i++) {
-        if (fixed[i]) {
-          pixels[i] = fixed[i];
+        const sample = row > 3 && row < rows - 4 ? i + shifts[column] : i;
+        if (fixed[i] || liquid[sample]) {
+          pixels[i] = fixed[i] || liquid[sample];
           continue;
         }
         const across = column / columns * 2 - 1 - x - swing;
         const sheen = Math.max(0, 1 - Math.abs(across * 0.9 + down * 0.7) * 1.1) * 2.2;
         const dither = BAYER[(row & 3) * 4 + (column & 3)];
-        pixels[i] = tones[layer[i]][Math.min(SHEEN, Math.floor(base[i] + sheen + dither))];
+        pixels[i] = tones[layer[sample]][Math.min(SHEEN, Math.floor(base[sample] + sheen + dither))];
       }
     }
     // Each flake glints when the light reaches its own angle.
-    const facing = (x * 2.3 + y * 1.5 + swing * 3 + 24) * 0.37;
+    const facing = (x * 2.3 + y * 1.5 + swing * 3 + 24 + phase * .18) * 0.37;
     for (const [i, angle, glint] of flakes) {
-      if (Math.abs((angle + facing) % 1 - 0.5) < 0.12) pixels[i] = glint;
+      if (!liquid[i + shifts[i % columns]] && Math.abs((angle + facing) % 1 - 0.5) < 0.12) pixels[i] = glint;
     }
     context.putImageData(image, 0, 0);
   };

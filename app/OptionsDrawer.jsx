@@ -5,7 +5,7 @@ import { ConsoleIcon, RangeInput, SettingsHeading, PreferenceToggle } from "./Co
 import { DeskIcon, DrawerHeading, DrawerTabs } from "./Desk";
 import { SHELLS, findShell } from "./lib/shells";
 import { APP_VERSION } from "./version";
-import { BINDING_ORDER, DEFAULT_BINDINGS, DMG_CONTRAST_ADJUSTMENT_LIMIT } from "./usePreferences";
+import { alternateKey, BINDING_ORDER, DEFAULT_BINDINGS, DMG_CONTRAST_ADJUSTMENT_LIMIT } from "./usePreferences";
 
 function keyLabel(code) {
   const labels = {
@@ -22,10 +22,6 @@ function keyLabel(code) {
   };
   return labels[code] ?? code.replace(/^Key/, "").replace(/^Digit/, "");
 }
-
-// The file is missing from the public source, which a plain import would not allow.
-const names = Object.values(import.meta.glob("./lib/editionNames.js", { eager: true }))[0]?.EDITION_NAMES;
-const shellName = ({ id, label }) => names?.[id] ?? label;
 
 export const OptionsDrawer = memo(function OptionsDrawer({
   preferences, setPreference, model, drawerOpen, closeDrawers, presentationAnimationLocked,
@@ -93,13 +89,13 @@ export const OptionsDrawer = memo(function OptionsDrawer({
         </div>
         <div className="shell-picker">
           <span className="option-label">
-            Shell colour <b>{shellName(findShell(model, shellColour))}</b>
+            Shell colour <b>{findShell(model, shellColour).label}</b>
           </span>
           {[["Shell colour", false], ["Special editions", true]].map(([group, special]) => (
             <div key={group} role="group" aria-label={group}>
               {special && <span className="option-label">{group}</span>}
               {SHELLS[model].filter((shell) => Boolean(shell.special) === special).map((shell) => (
-                <button key={shell.id} type="button" aria-label={shellName(shell)} title={shellName(shell)}
+                <button key={shell.id} type="button" aria-label={shell.label} title={shell.label}
                   aria-pressed={shell.id === shellColour} disabled={presentationAnimationLocked}
                   onClick={() => chooseShell(shell.id)}>
                   <ConsoleIcon model={model} shellColour={shell.id} />
@@ -348,14 +344,10 @@ export const OptionsDrawer = memo(function OptionsDrawer({
           Click a key, then press its replacement
         </SettingsHeading>
         <p className="key-hint controls-key-hint">
-          <span>KEYS</span>
           {BINDING_ORDER.map((button) => (
             <span key={button}>
-              <kbd>{keyLabel(keyBindings[button])}</kbd>
-              <b className={["up", "down", "left", "right"].includes(button)
-                ? "direction-name"
-                : undefined}
-              >
+              <kbd>{[keyBindings[button], alternateKey(keyBindings, button)].filter(Boolean).map(keyLabel).join(" / ")}</kbd>
+              <b>
                 {button.toUpperCase()}
               </b>
             </span>
@@ -388,12 +380,6 @@ export const OptionsDrawer = memo(function OptionsDrawer({
           <span>GAMEPAD</span>
           <b>{connectedPad || "Press any button on your pad to connect it"}</b>
         </div>
-        <p className="key-hint gamepad-hint">
-          <span>MOVE</span> D-pad or left stick<br />
-          <span>A</span> Right or top button<br />
-          <span>B</span> Bottom or left button<br />
-          <span>START, SELECT</span> The two small centre buttons
-        </p>
       </section>
 
       <section className="deck-section" hidden={optionsPage !== "System"}>

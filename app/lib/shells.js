@@ -1,7 +1,5 @@
 // The cases each console can wear. The first one is the default. Their plastics
 // are at the top of hardware.css, and docs/workbench.md says where they came from.
-// Editions named after somebody's brand get a joke here. editionNames.js holds the
-// real names, and stays out of public builds.
 export const SHELLS = {
   dmg: [
     { id: "grey", label: "Original Grey" },

@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { CART_DEPTH } from "./lib/solidCartridge";
 import "./showcase.css";
 
 export const CartridgeGraphic = memo(function CartridgeGraphic({ artwork, cartridgeKind, className = "" }) {
@@ -45,7 +46,7 @@ export const CartridgeGraphic = memo(function CartridgeGraphic({ artwork, cartri
 // sit on its front face and `parts` inside the shell. showcase.css has its sides.
 export function SolidCartridge({ artwork, cartridgeKind, children, parts, back = <CartridgeBack /> }) {
   return (
-    <div className={`inspection-tilt ${cartridgeKind === "gbc" ? "gbc" : "gb"}-cartridge`}>
+    <div style={{ "--cart-depth": CART_DEPTH }} className={`inspection-tilt ${cartridgeKind === "gbc" ? "gbc" : "gb"}-cartridge`}>
       <div className="inspection-front">
         <CartridgeGraphic artwork={artwork} cartridgeKind={cartridgeKind} />
         {children}
@@ -94,7 +95,7 @@ export function SaveBack({ tag, note, model, stamp, children }) {
 }
 
 export function CartridgeSides() {
-  return ["cart-edge left", "cart-edge right", "cart-chamfer left", "cart-chamfer right", "cart-end top", "cart-end bottom"]
+  return ["cart-edge left", "cart-edge right", "cart-chamfer left", "cart-chamfer right", "cart-chamfer heel left", "cart-chamfer heel right", "cart-end top", "cart-end bottom"]
     .map((side) => <div key={side} className={side} />);
 }
 

@@ -167,7 +167,7 @@
 [data-shell="heart"] {
   --case: #ffb7c5;
 }
-/* The special GBCs have a blacker lens with smaller words on it, and shallow
+/* The special GBCs have a darker lens, and shallow
    moulding that barely shows. */
 :is(
   [data-shell="aussie"], [data-shell="sunny"], [data-shell="gold"], [data-shell="pearl"], [data-shell="birthday"],
@@ -175,7 +175,6 @@
   [data-shell="clear-orange"], [data-shell="golden"], [data-shell="water"], [data-shell="seaglass"], [data-shell="clear-blue"]
 ) {
   --lens: #1c1b21;
-  --caption-scale: 0.96;
   --caption-ink: #bcc8ce;
   --print: color-mix(in srgb, var(--edge) 52%, var(--case));
 }
@@ -398,10 +397,6 @@
 .dmg[data-shell="lab"] :is(.handheld-top span, .base-stamp) {
   color: var(--print);
 }
-/* The moulded slope beside the speaker would cut across the liquid. */
-.dmg[data-shell="lab"] .hardware-controls::before {
-  content: none;
-}
 .shell-insides {
   position: absolute;
   inset: 0;
@@ -445,11 +440,11 @@
   outline: 2px solid var(--pen);
   background: var(--finish, none), var(--case);
   box-shadow:
-    inset 6px 6px var(--shine),
-    inset -9px -9px var(--shade),
-    0 6px var(--back-edge, var(--edge)),
-    0 7px 0 2px var(--pen),
-    calc(10px * var(--shell-lift)) calc(16px * var(--shell-lift)) 0 var(--desk-shadow);
+    inset 6px 6px color-mix(in srgb, var(--shine) var(--rim-strength, 100%), transparent),
+    inset -7px -8px color-mix(in srgb, var(--shade) var(--rim-strength, 100%), transparent),
+    0 calc(6px * var(--rest-depth, 1)) var(--back-edge, var(--edge)),
+    0 calc(7px * var(--rest-depth, 1)) 0 calc(2px * var(--rest-depth, 1)) var(--pen),
+    calc(10px * var(--shell-lift) * var(--rest-depth, 1)) calc(16px * var(--shell-lift) * var(--rest-depth, 1)) 0 var(--desk-shadow);
 }
 :is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.cgb {
   border-radius: 14px 14px 49% 49% / 14px 14px 36px 36px;
@@ -639,8 +634,6 @@
   color: var(--caption-ink, #e8e3f0);
   display: flex;
   align-items: baseline;
-  scale: var(--caption-scale, 1);
-  transform-origin: 0 50%;
 }
 .cgb .screen-caption strong {
   font: 400 24.6px/1 "Lab Color";
@@ -675,7 +668,7 @@
 }
 .dmg .base-stamp {
   position: absolute;
-  bottom: 10px;
+  bottom: 16px;
   left: 143px;
   width: 65px;
   height: 16px;
@@ -698,22 +691,15 @@
 .base-stamp svg {
   width: 10px;
 }
+/* The three grooves sit above the jack, to the right of the stamp centre. */
 .base-stamp::after {
   content: "";
   position: absolute;
-  top: 100%;
-  left: 50%;
-  width: 26px;
-  height: 10px;
-  background: repeating-linear-gradient(90deg, var(--groove, #a89fa6) 0 2px, var(--shine) 2px 3px, transparent 3px 6px);
-}
-.dmg .hardware-controls::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(151deg, transparent 0 86.4%, color-mix(in srgb, var(--shine) 39%, transparent) 86.5% 86.8%, #9186901c 86.9%);
-  pointer-events: none;
+  top: calc(100% + 2px);
+  right: 4px;
+  width: 19px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--edge) 0 2px, var(--shine) 2px 3px, transparent 3px 8px);
 }
 .action-buttons,
 .meta-buttons,
@@ -746,7 +732,7 @@
 .speaker i {
   border-radius: 6px;
 }
-.handheld .hardware-controls {
+:is(.handheld, .speaker-corner) .hardware-controls {
   border-radius: inherit;
   position: absolute;
   inset: 0;
@@ -1104,7 +1090,6 @@
 }
 .real.dmg .base-stamp {
   left: 145px;
-  bottom: 8px;
 }
 .real.cgb .handheld-top {
   padding-left: 66px;
@@ -1179,8 +1164,7 @@
 /* Real cases and the GBC's lens have outlines a border radius can't draw, so
    caseShape.js traces them. --outline is that shape, and everything on the case is
    cut to it. The rim's light and shade are the outline moved over and cut out. */
-:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.real,
-.shell-reverse.real {
+:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.real {
   outline: 0;
   border-radius: 0;
   background: none;
@@ -1197,17 +1181,16 @@
   overflow: visible;
   stroke: none;
 }
-.shell-reverse :is(.case-under, .case-rim) {
-  stroke: none;
-}
 :is(.case-face, .case-rim, .case-wall),
 .real > :is(.shell-paint, .shell-insides, .shell-print, .shell-glint, .handheld-top),
-.real.cgb .display-bezel > .shell-print,
-.real .hardware-controls::before {
+.real.cgb .display-bezel > .shell-print {
   clip-path: var(--outline);
 }
-:is(.case, .case-under, .case-shadow) {
+:is(.case, .case-under, .desk-depth, .case-shadow) {
   --shell-lift: inherit;
+}
+.desk-depth {
+  opacity: var(--rest-depth, 1);
 }
 .case-shadow {
   fill: var(--desk-shadow);
@@ -1219,10 +1202,24 @@
   stroke-width: 4px;
 }
 .case-lip {
-  fill: var(--back-edge, var(--edge));
+  fill: color-mix(in srgb, var(--back, var(--case)) 73%, var(--plastic-shadow));
 }
 .case-face {
   background: var(--finish, none), var(--case);
+}
+/* Keep the lens independent. Only the plastic rim turns into a side wall. */
+.case-edges {
+  --rim-lit: color-mix(in srgb, var(--shine) 92%, transparent);
+  --rim-dim: color-mix(in srgb, var(--case) 86%, var(--plastic-shadow));
+}
+.case-edges :is(.rim-shine, .rim-shade) {
+  opacity: var(--rim-strength, 100%);
+}
+/* The outline clips the outer half of the bead. It follows the speaker
+   corner without drawing a separate diagonal stripe on the face. */
+.rim-bead {
+  stroke: color-mix(in srgb, var(--pen) var(--join, 35%), transparent);
+  stroke-width: 3;
 }
 .rim-shine {
   fill: var(--rim-lit, var(--shine));
@@ -1230,7 +1227,7 @@
 }
 .rim-shade {
   fill: var(--rim-dim, var(--shade));
-  transform: translate(-9px, -9px);
+  transform: translate(-7px, -8px);
 }
 .real > :is(.shell-paint, .shell-insides)::after {
   box-shadow: none;
@@ -1242,13 +1239,6 @@
 .shell-insides ~ .case-edges {
   --rim-lit: color-mix(in srgb, var(--shine) 75%, transparent);
   --rim-dim: color-mix(in srgb, var(--shade) 75%, transparent);
-}
-.shell-reverse.real {
-  --rim-lit: color-mix(in srgb, var(--back, var(--case)) 60%, #ffffff);
-  --rim-dim: var(--back-edge, var(--shade));
-}
-.shell-reverse .case-face {
-  background: var(--finish, none), var(--back, var(--case));
 }
 :is(.app-shell:not(.screen-only), .console-transition-shell) .real.dmg .display-bezel {
   border-radius: 11px 11px 50px 11px;
@@ -1285,41 +1275,41 @@
   stroke-width: 4px;
 }
 
-/* A colour change flicks the console over. These are its back and the body
-   between the two faces, which only exist while it turns. */
+/* The back skin bends in depth along the battery housing. */
 .shell-reverse {
   position: absolute;
   inset: 0;
-  z-index: 3;
-  outline: 2px solid var(--pen);
-  background: var(--finish, none), var(--back, var(--case));
-  box-shadow:
-    inset 6px 6px color-mix(in srgb, var(--back, var(--case)) 60%, #ffffff),
-    inset -9px -9px var(--back-edge, var(--shade)),
-    0 6px var(--back-edge, var(--edge)),
-    0 7px 0 2px var(--pen),
-    calc(10px * var(--shell-lift)) calc(16px * var(--shell-lift)) 0 var(--desk-shadow);
-}
-.shell-reverse.dmg {
-  border-radius: 15px 15px 10px 85px / 15px 15px 10px 86px;
-}
-.shell-reverse.cgb {
-  border-radius: 14px 14px 49% 49% / 14px 14px 36px 36px;
-}
-.shell-reverse.wide.dmg {
-  border-radius: 15px 15px 12px 70px;
-}
-.shell-reverse.wide.cgb {
-  border-radius: 26px 26px 64px 64px;
+  transform-style: preserve-3d;
+  pointer-events: none;
 }
 .shell-reverse svg {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
   width: 100%;
   height: 100%;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
   fill: none;
   stroke: var(--pen);
   stroke-width: 2;
+}
+.shell-reverse .back-plastic {
+  fill: var(--back, var(--case));
+  stroke: none;
+}
+.shell-reverse .reverse-recess {
+  fill: var(--back-edge, var(--shade));
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+.shell-round {
+  position: absolute;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--plastic-shadow) var(--tone-start), var(--back, var(--case))),
+    color-mix(in srgb, var(--plastic-shadow) var(--tone-end), var(--back, var(--case))));
 }
 .shell-reverse :is(.reverse-slot, .reverse-bay, .reverse-latch) {
   fill: var(--back-edge, var(--shade));
@@ -1343,26 +1333,180 @@
 .shell-reverse .reverse-emboss {
   stroke: var(--back-edge, var(--edge));
 }
-.shell-reverse .reverse-screw {
-  fill: #b9b6c2;
-}
 .shell-reverse text {
   fill: var(--lettering);
   stroke: none;
   text-anchor: middle;
   font: italic 900 19px/1 Arial, sans-serif;
 }
-.shell-reverse .reverse-stamp {
-  fill: var(--back-edge, var(--edge));
+.shell-reverse .reverse-well { fill: #282631; }
+.shell-reverse .reverse-serial { fill: #f3efe1; stroke: var(--edge); }
+.shell-reverse .serial {
+  font: 600 16px var(--font-mono);
+  letter-spacing: 2px;
+  fill: #393642;
 }
-/* shellSpin.js draws the solid case here, and reads the two colours from it. */
+.shell-reverse .reverse-ridge {
+  stroke: color-mix(in srgb, var(--case), white 46%);
+  stroke-width: 4;
+}
+.shell-reverse .moulded-rating { stroke: var(--edge); }
+.shell-reverse :is(.moulded-rating, .printed-rating) text {
+  text-anchor: start;
+  font: 600 9px var(--font-mono);
+}
+.shell-reverse .moulded-rating text, .shell-reverse .reverse-stamp {
+  fill: var(--back-edge, var(--edge));
+  text-shadow: 0 1px #fff6;
+}
+.shell-reverse .printed-rating .plate-title { font: 400 16px "Lab Color"; }
+.shell-reverse .reverse-stamp { font: 400 24px "Lab Color"; }
+.shell-reverse .printed-rating .reverse-print { stroke-width: 1; }
+/* All faces turn in the same space. The wall's local Y axis is case depth. */
+.device-rig[data-turning], .shell-body {
+  transform-style: preserve-3d;
+}
 .shell-body {
   position: absolute;
-  z-index: 1;
-  border: 0 solid var(--back, var(--case));
-  color: var(--case);
+  inset: 0;
+  transform-origin: 50% 100%;
   pointer-events: none;
 }
+.speaker-corner {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+.speaker-corner.upright {
+  background: var(--case);
+  border-radius: 15px 15px 85px 10px / 15px 15px 86px 10px;
+  box-shadow: inset -7px -8px var(--shade);
+}
+.dmg:not(.wide) .hardware-controls::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  clip-path: var(--outline, none);
+  background: linear-gradient(152.52deg, transparent 49%, color-mix(in srgb, var(--shine) 68%, transparent) 49.5% 50%,
+    color-mix(in srgb, var(--plastic-shadow) 10%, transparent) 51% 100%) right bottom / 173px 90px no-repeat;
+}
+.shell-wall {
+  position: absolute;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  height: var(--depth);
+  --a: var(--front-a, 100%);
+  --b: var(--front-b, 100%);
+  clip-path: polygon(0 0, 100% 0, 100% var(--b), 0 var(--a));
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--plastic-shadow) var(--tone-start), transparent),
+      color-mix(in srgb, var(--plastic-shadow) var(--tone-end), transparent)),
+    linear-gradient(var(--back, var(--case)) calc(var(--seam-at) - 1px),
+      var(--groove, var(--edge)) calc(var(--seam-at) - 1px) calc(var(--seam-at) + 1px),
+      color-mix(in srgb, var(--case) 64%, var(--shine)) calc(var(--seam-at) + 1px) calc(var(--seam-at) + 2px),
+      var(--case) calc(var(--seam-at) + 2px));
+}
+/* The ink follows the trimmed speaker edge as well as the straight runs. */
+.shell-wall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pen);
+  clip-path: polygon(0 calc(var(--a) - 2px), 100% calc(var(--b) - 2px), 100% 100%, 0 100%);
+}
+.shell-wall i {
+  position: absolute;
+  top: 34%;
+  height: 32%;
+  border: 2px solid var(--pen);
+  background: #262336;
+  box-shadow: 0 2px var(--shine), inset 0 3px #141324;
+  border-radius: 6px;
+}
+.side-panel {
+  position: absolute;
+  transform-origin: 0 0;
+  transform-style: preserve-3d;
+}
+.side-panel svg {
+  position: absolute;
+  overflow: visible;
+  backface-visibility: hidden;
+  fill: #23212d;
+  stroke: #17151e;
+  stroke-width: 2px;
+}
+.side-panel .rim { fill: var(--shade); stroke: var(--edge); }
+.side-panel text {
+  font: 700 10px var(--font-mono);
+  fill: color-mix(in srgb, var(--case), #151428 70%);
+  text-shadow: 0 .6px var(--shine);
+  stroke: none;
+  text-anchor: middle;
+}
+.power-slider {
+  position: absolute;
+  width: 14px;
+  height: 42px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(#33303e 0 3px,#6a6577 3px 4px);
+  box-shadow: 1px 2px #15121c;
+  backface-visibility: hidden;
+}
+.wide .power-slider { height: 26px; }
+.power-slider { transform-style: preserve-3d; }
+.power-slider::before, .power-slider::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  transform-origin: 0 0;
+  transform: rotateY(90deg);
+  background: #383342;
+}
+.power-slider::after { left: 100%; }
+.shell-wheel {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+.shell-wheel::before, .shell-wheel::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--radius) * 2);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  clip-path: var(--cut);
+  background: #34313f;
+  box-shadow: inset 0 0 0 1px #15141b;
+  transform: translate3d(-50%, -50%, 8px);
+}
+.shell-wheel::after { transform: translate3d(-50%, -50%, -8px); }
+.shell-wheel i {
+  position: absolute;
+  height: 16px;
+  translate: -50% -50%;
+  background:
+    linear-gradient(90deg, #bab6be 4px, transparent 4px) 0 100% / 30px 4px repeat-x,
+    repeating-linear-gradient(90deg,#171523 0 2px,#464557 2px 5px,#797685 5px 6px) 0 0 / 30px 100%;
+  background-position-x: calc(var(--start) + var(--roll, 0px));
+  border-block: 1px solid #15141b;
+  backface-visibility: hidden;
+}
+.shell-wall .infrared { top: 67%; height: 27%; background: #4f2238; }
+.shell-wall .slot { top: 0; height: 30%; }
+.shell-wall .jack { height: 22px; border-radius: 50%; }
+.shell-wall .switch { top: 60%; height: 25%; }
+.shell-wall .switch::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: repeating-linear-gradient(90deg,#36354a 0 4px,#858093 4px 6px);
+  border-radius: 3px;
+}
+.shell-wall .switch::before { right: 48%; }
 /* The new case catches the light once as it lands, in pixel steps. */
 .shell-glint {
   position: absolute;
@@ -1390,6 +1534,7 @@
   transform-origin: 50% 100%;
 }
 .device-rig[data-turning] .handheld {
+  backface-visibility: hidden;
   transition: none;
 }
 .console-wrap:has(.device-rig[data-turning]) {

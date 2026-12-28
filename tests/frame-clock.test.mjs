@@ -39,7 +39,10 @@ test("auto mode still presents under load after 50 ms", () => {
   clock.reset(0);
   assert.equal(clock.shouldPresent(clock.advance(core, 34, 4), "auto"), false);
   assert.equal(clock.shouldPresent(clock.advance(core, 68, 4), "auto"), true);
-  clock.lastPresent = 68;
+  assert.equal(clock.unpresented, 4);
+  clock.markPresented();
+  assert.equal(clock.unpresented, 0);
+  assert.equal(clock.lastPresent, 68);
   assert.equal(clock.shouldPresent(clock.advance(core, 85, 4), "auto"), true);
 });
 

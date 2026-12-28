@@ -13,7 +13,8 @@ export const ShellPaint = memo(function ShellPaint({ design, width, height }) {
     let turn = 0;
     let frame = 0;
     let last = 0;
-    light(now.x, now.y);
+    const illuminate = () => light(now.x, now.y, turn, window.performance.now());
+    illuminate();
     const follow = (time) => {
       frame = 0;
       const [dx, dy] = [target.x - now.x, target.y - now.y];
@@ -23,7 +24,7 @@ export const ShellPaint = memo(function ShellPaint({ design, width, height }) {
         last = time;
         now.x += dx * 0.24;
         now.y += dy * 0.24;
-        light(now.x, now.y, turn);
+        illuminate();
       }
       if (!settled) frame = window.requestAnimationFrame(follow);
     };
@@ -37,13 +38,19 @@ export const ShellPaint = memo(function ShellPaint({ design, width, height }) {
     };
     const tilt = (event) => {
       turn = event.detail;
-      light(now.x, now.y, turn);
+      illuminate();
     };
     const handheld = canvas.closest(".handheld");
     window.addEventListener("pointermove", aim, { passive: true });
     window.addEventListener("pointerdown", aim, { passive: true });
     handheld?.addEventListener("shellturn", tilt);
+    // Only the beaker needs idle motion. Touch controls share its paint,
+    // but can be hidden behind the desk for the whole session.
+    const idle = window.setInterval(() => {
+      if (!frame && !turn && !document.hidden && canvas.checkVisibility?.({ visibilityProperty: true })) illuminate();
+    }, 125);
     return () => {
+      window.clearInterval(idle);
       window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", aim);
       window.removeEventListener("pointerdown", aim);

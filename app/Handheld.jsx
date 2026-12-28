@@ -42,9 +42,9 @@ const Moulding = memo(function Moulding({ className, markup, style }) {
 });
 
 export const Handheld = memo(function Handheld({
-  hints, viewMode, form, canvasRef, transitionCanvasRef, sourceCanvasRef, screenFrameRef, model, shellColour, shellLayout, running,
+  hints, viewMode, form, canvasRef, sourceCanvasRef, screenFrameRef, model, shellColour, shellLayout, running,
   paused, pauseReason, screenGeometry, pressedButtons, cartridgePresent, cartridgeSwitching,
-  cartridgeScreenCovered, cartridgeBusy, openLibraryDrawer, pressButton, resumeOffer,
+  cartridgeBusy, openLibraryDrawer, pressButton, resumeOffer,
   highlightStart, chooseStart,
 }) {
   const wide = form === "wide";
@@ -108,18 +108,7 @@ export const Handheld = memo(function Handheld({
               height={GAMEBOY_HEIGHT}
               aria-label={`${modelLabel(model)} emulation display`}
             />
-            <canvas
-              ref={transitionCanvasRef}
-              className="frame-transition"
-              width={GAMEBOY_WIDTH}
-              height={GAMEBOY_HEIGHT}
-              aria-hidden="true"
-            />
             <span className="screen-glass" aria-hidden="true" />
-            <span
-              className={`cartridge-power-cover ${cartridgeSwitching || cartridgeScreenCovered ? "visible" : ""}`}
-              aria-hidden="true"
-            />
             {!cartridgePresent && !cartridgeBusy && (
               <button className="idle-open" type="button" aria-label="Insert cartridge from library" onClick={openLibraryDrawer} />
             )}

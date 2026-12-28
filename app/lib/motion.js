@@ -1,6 +1,30 @@
 import { playSound } from "./deskSounds";
 import { clamp, mix, smooth } from "./numbers";
 
+// The seated cart rises behind the shell and arcs into the library tab.
+// Move the real element. Changing the cartridge key retires it at handoff.
+export async function returnCartridge(rig) {
+  const seat = rig?.querySelector(".cartridge-visual-rig");
+  const cart = seat?.querySelector(".game-cartridge");
+  if (!cart || !seat.animate) return;
+  const rect = cart.getBoundingClientRect();
+  if (!rect.width) return;
+  const scale = rect.width / cart.clientWidth;
+  const tab = document.querySelector(".tray-handle")?.getBoundingClientRect();
+  const x = ((tab?.width || 0) / 2 - rect.left - rect.width / 2) / scale;
+  const y = ((tab ? tab.top + tab.height / 2 : window.innerHeight / 2) - rect.top - rect.height / 2) / scale;
+  const rise = Math.min(cart.clientHeight * 0.78, Math.max(30, (rect.top - 10) / scale));
+  const turn = seat.animate([
+    { transform: "none", easing: "cubic-bezier(.2,.8,.4,1)" },
+    { transform: `translate(-16px, ${-rise}px) rotate(-7deg)`, offset: .36, easing: "ease-in" },
+    { transform: `translate(${x * .65}px, ${-rise * .65}px) rotate(-21deg) scale(.67)`, offset: .74 },
+    { transform: `translate(${x}px, ${y}px) rotate(-36deg) scale(0)` },
+  ], { duration: 510, fill: "forwards" });
+  // The tray may still be sliding, so aim at its closed position.
+  turn.effect.target.style.transformOrigin = `50% ${cart.offsetTop + cart.clientHeight / 2}px`;
+  await turn.finished.catch(() => {});
+}
+
 export function waitForMotion(ms) {
   return new Promise((resolve) => { window.setTimeout(resolve, ms); });
 }

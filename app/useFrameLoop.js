@@ -10,7 +10,7 @@ export function useFrameLoop({
   pollGamepads,
 }) {
   const { frameSkip, catchUpBudget } = preferences;
-  const { presentFrame, uploadSoftwareScreen, releaseDisplayTransition, sourceCanvasRef } = display;
+  const { presentFrame, uploadSoftwareScreen, sourceCanvasRef } = display;
   const { enqueueAudio, audioRef } = audio;
   const previousSkip = useRef(frameSkip);
 
@@ -40,19 +40,12 @@ export function useFrameLoop({
     pollGamepads();
     const emulator = emulatorRef.current;
     const hostTime = window.performance.now();
-    // Every picture shown takes the covers off. A menu or a loaded state can
-    // end the start-up early, and a cover left behind would hide the game.
-    const uncover = () => {
-      releaseDisplayTransition();
-      revealCartridgeScreen();
-    };
-
     if (boot.active) {
       const progress = (Date.now() - boot.start) / 1850;
       drawBootScreen(context, emulator.model, Math.min(1, progress), title);
       if (!boot.pending || progress >= 0.02) {
         uploadSoftwareScreen(boot.pending);
-        uncover();
+        revealCartridgeScreen();
         if (boot.pending) finishCartridgeStartup();
         boot.waitForPicture(false);
       }
@@ -79,14 +72,13 @@ export function useFrameLoop({
       if (pauseAfterStartupFrame) {
         boot.waitForPicture(false);
         presentFrame({ resetHistory: true });
-        releaseDisplayTransition();
       }
       if (cartridgeStartingRef.current) {
         finishCartridgeStartup();
       }
       if (pauseAfterStartupFrame) {
         emulator.drainAudio();
-        clock.lastPresent = hostTime;
+        clock.markPresented();
         return;
       }
       const skipPreset = FRAME_SKIP_PRESETS[frameSkip] ?? FRAME_SKIP_PRESETS.off;
@@ -100,16 +92,16 @@ export function useFrameLoop({
         if (shouldPresent && presentationReady) {
           boot.waitForPicture(false);
           presentFrame({ resetHistory: true });
-          uncover();
+          revealCartridgeScreen();
         } else {
           shouldPresent = false;
         }
       } else if (shouldPresent) {
-        presentFrame();
-        uncover();
+        presentFrame({ frames: clock.unpresented });
+        revealCartridgeScreen();
       }
       if (shouldPresent) {
-        clock.lastPresent = hostTime;
+        clock.markPresented();
       }
       fps.presented += shouldPresent ? 1 : 0;
       fps.skipped += Math.max(0, frames - (shouldPresent ? 1 : 0));

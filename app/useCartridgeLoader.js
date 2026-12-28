@@ -2,10 +2,9 @@ import { useCallback } from "react";
 import { powerOnCartridge } from "./lib/bootSequence";
 import { resolveRomArtwork } from "./lib/artwork";
 import { readBuiltInRom } from "./lib/builtInRoms";
-import { CARTRIDGE_FOLLOW_DELAY } from "./lib/consoleSwap";
 import { readRomTitle, unsupportedChip } from "./lib/gameboy";
 import { safeFileStem } from "./lib/download";
-import { afterNextPaint, liftCartridge, waitForMotion, waitForVisualStability } from "./lib/motion";
+import { afterNextPaint, liftCartridge, returnCartridge, waitForMotion, waitForVisualStability } from "./lib/motion";
 import { openResumePoint, timeAway } from "./lib/resumePoint";
 import { createLibraryRecord, getLibraryRom, hashBytes, putLibraryRom, romSystem } from "./lib/romLibrary";
 import { saveStore } from "./lib/saveStore";
@@ -37,7 +36,7 @@ export function useCartridgeLoader({
   const { runChange, navigationLocked, isChanging } = motion;
   const { updateShelf, setLibraryStatus, setActiveLibraryId } = library;
   const { startAudio, flushAudio } = audio;
-  const { clearLcd, presentFrame, clearDisplayTransition } = display;
+  const { clearLcd, presentFrame } = display;
 
   const insertCartridge = useCallback(async (entry, source, drop) => {
     const switchRun = cartridgeSwitchRunRef.current + 1;
@@ -53,6 +52,8 @@ export function useCartridgeLoader({
     const previousPauseReason = pausedRef.current ? pauseReasonRef.current : null;
     const hadRunningCartridge = Boolean(runningRef.current && romRef.current);
     const powerDownStarted = window.performance.now();
+    const rig = deviceRigRef.current;
+    if (rig && cartridgePresent) rig.dataset.returning = "true";
     const flight = liftCartridge(entry.id, deviceRigRef.current, drop);
 
     // One state now owns the complete physical exchange. It freezes the old
@@ -71,7 +72,6 @@ export function useCartridgeLoader({
     const keepingPlace = keepPlace();
     flushAudio();
     closeDrawers();
-    clearDisplayTransition();
     cancelInsertion();
     hideSaveTooltip();
 
@@ -120,10 +120,14 @@ export function useCartridgeLoader({
           // The old cartridge leaves with its console. The new one hovers
           // until the GBC has landed.
           setCartridgePresent(false);
-          await waitForMotion(CARTRIDGE_FOLLOW_DELAY);
+          await swapping;
           if (!switchIsCurrent()) return;
         }
+      } else if (cartridgePresent) {
+        await returnCartridge(rig);
+        if (!switchIsCurrent()) return;
       }
+      if (rig) delete rig.dataset.returning;
 
       setCartridgeName((entry.title || safeFileStem(fileName).replace(/-/g, " ")).toUpperCase());
       setCartridgeKind(system);
@@ -185,7 +189,6 @@ export function useCartridgeLoader({
       // Validate only after this clear so a rejected cartridge can never
       // uncover stale pixels from the previously inserted game.
       clearLcd(nextModel);
-      clearDisplayTransition();
 
       if (!powerOnCartridge(session, emulator, setMessage, { resume: Boolean(resumePoint) })) {
         cartridgeSwitchingRef.current = false;
@@ -273,6 +276,7 @@ export function useCartridgeLoader({
         setStatus("Load error");
       }
     } finally {
+      if (rig && switchIsCurrent()) delete rig.dataset.returning;
       flight?.dispose();
     }
   }, [
@@ -284,7 +288,6 @@ export function useCartridgeLoader({
     cartridgeName,
     cartridgePresent,
     captureConsoleSwap,
-    clearDisplayTransition,
     clearLcd,
     closeDrawers,
     coverCartridgeScreen,
@@ -368,7 +371,6 @@ export function useCartridgeLoader({
     updateResumeOffer(null);
     resumeGame();
     flushAudio();
-    clearDisplayTransition();
     closeDrawers();
     coverCartridgeScreen();
     await afterNextPaint();

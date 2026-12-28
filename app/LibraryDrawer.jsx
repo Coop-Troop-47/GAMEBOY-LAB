@@ -370,25 +370,19 @@ export const RomLibraryDrawer = memo(function RomLibraryDrawer({
                   >
                     {activeLibraryId === rom.id ? "REPLAY" : "PLAY"}
                   </HoldToLoadButton>
-                  <button
-                    className={
-                      removingLibraryId === rom.id || deletingLibraryId === rom.id
-                        ? "confirming"
-                        : ""
-                    }
-                    type="button"
-                    onClick={() => onRemove(rom.id)}
-                    disabled={rom.builtIn || deletingLibraryId === rom.id || interactionLocked}
+                  <HoldToLoadButton
+                    key={removingLibraryId === rom.id ? "confirm" : "remove"}
+                    holdVerb="REMOVE"
+                    confirmName={rom.title}
+                    requiresHold={!rom.builtIn && removingLibraryId !== rom.id && deletingLibraryId !== rom.id}
+                    className={removingLibraryId === rom.id ? "confirming" : ""}
+                    onConfirm={() => onRemove(rom.id)}
+                    disabled={rom.builtIn || Boolean(deletingLibraryId) || interactionLocked}
                     title={rom.builtIn ? "Included with this private GAMEBOY LAB build" : undefined}
                   >
-                    {rom.builtIn
-                      ? "BUILT IN"
-                      : deletingLibraryId === rom.id
-                        ? "REMOVING…"
-                      : removingLibraryId === rom.id
-                        ? "CONFIRM REMOVE"
-                        : "REMOVE"}
-                  </button>
+                    {rom.builtIn ? "BUILT IN" : deletingLibraryId === rom.id ? "REMOVING…"
+                      : removingLibraryId === rom.id ? "CONFIRM REMOVE" : "REMOVE"}
+                  </HoldToLoadButton>
                 </div>
               </div>
             </article>

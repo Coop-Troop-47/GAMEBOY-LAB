@@ -102,16 +102,19 @@ export function useConsoleLayout({
     if (viewMode === "screen") return false;
     // WebGL discards its picture between tasks, so draw it again for the copy.
     lcdRendererRef.current?.render();
-    previousConsoleRef.current = captureConsole(deviceRigRef.current, options);
-    return previousConsoleRef.current !== null;
+    const previous = captureConsole(deviceRigRef.current, options);
+    if (!previous) return null;
+    previousConsoleRef.current = previous;
+    return new Promise(resolve => { previous.finish = resolve; });
   }, [viewMode]);
 
   useLayoutEffect(() => {
     const previous = previousConsoleRef.current;
     previousConsoleRef.current = null;
     const rig = deviceRigRef.current;
-    if (!previous || !rig) return;
-    rig.dataset.swapping = "true";
+    if (!previous) return;
+    if (!rig) return void previous.finish();
+    rig.dataset.swapping = "staging";
     rig.before(previous.copy);
     let disposed = false;
     let animations = [];
@@ -119,11 +122,13 @@ export function useConsoleLayout({
     // The new scale and position are committed after this effect. Measure them
     // in the same frame, before anything is painted.
     const frame = window.requestAnimationFrame(() => {
+      rig.dataset.swapping = "moving";
       animations = swapConsoles(rig, previous, model === "cgb" ? 1 : -1);
       if (previous.cartridge) followTimer = window.setTimeout(replayCartridgeInsertion, CARTRIDGE_FOLLOW_DELAY);
       lockUntil("model", animations).then(() => {
         if (disposed) return;
         previous.copy.remove();
+        previous.finish();
         delete rig.dataset.swapping;
         // The LCD raster followed a tilted shell. Fit it to the resting one.
         lcdRendererRef.current?.resizeAndRender();
@@ -136,6 +141,7 @@ export function useConsoleLayout({
       animations.forEach((animation) => animation.cancel());
       previous.copy.remove();
       delete rig.dataset.swapping;
+      previous.finish();
     };
   }, [model, lockUntil]);
 

@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { SHELL_PRINTS } from "../app/lib/shellPrints.js";
 import { SHELLS } from "../app/lib/shells.js";
-import { DEFAULT_BINDINGS, DEFAULT_PREFERENCES, normalizePreferences } from "../app/usePreferences.js";
+import { alternateKey, DEFAULT_BINDINGS, DEFAULT_PREFERENCES, normalizePreferences } from "../app/usePreferences.js";
 
 test("legacy settings migrate independently of versioned theme and scaling defaults", () => {
   const saved = {
@@ -61,14 +61,9 @@ test("every print is on an edition, fits a sideways phone and names nobody's bra
   }
 });
 
-test("every edition with a private name has a joke one for public builds", async (t) => {
-  // The public source has no real names to check.
-  const { EDITION_NAMES } = await import("../app/lib/editionNames.js").catch(() => ({}));
-  if (!EDITION_NAMES) return t.skip("Private names unavailable");
-  const labels = [...SHELLS.dmg, ...SHELLS.cgb];
-  for (const [id, name] of Object.entries(EDITION_NAMES)) {
-    const shell = labels.find((entry) => entry.id === id);
-    assert.ok(shell?.label, id);
-    assert.ok(!labels.some(({ label }) => label === name), name);
-  }
+test("default shortcuts yield to custom bindings", () => {
+  assert.equal(alternateKey(DEFAULT_BINDINGS, "select"), "ShiftRight");
+  assert.equal(alternateKey({ ...DEFAULT_BINDINGS, select: "KeyU" }, "select"), null);
+  assert.equal(alternateKey({ ...DEFAULT_BINDINGS, b: "KeyW" }, "up"), null);
+  assert.equal(alternateKey({ ...DEFAULT_BINDINGS, a: "KeyS" }, "down"), null);
 });

@@ -9,9 +9,12 @@ test("touch preferences survive reload and a small screen keeps both bezels in p
   const hints = page.getByLabel("Show hints");
   assert.equal(await hints.getAttribute("aria-pressed"), "false");
   await hints.tap();
+  const ink = () => page.locator(".wordmark").evaluate(mark => window.getComputedStyle(mark).color);
+  const originalInk = await ink();
   await page.locator(".surface-picker button:last-child").tap();
   await page.reload();
   await page.locator('main[data-hints="true"][data-surface="wood"]').waitFor();
+  assert.equal(await ink(), originalInk);
   await page.getByLabel("Options", { exact: true }).tap();
   await page.locator(".model-switch button:last-child").tap();
   await page.locator("#options-drawer .drawer-heading button").tap();
