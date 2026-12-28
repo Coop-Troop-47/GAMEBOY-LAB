@@ -13,6 +13,7 @@ function buttonSound(button, move) {
 }
 
 export function useGameInput({
+  frameLoopActive,
   emulatorRef, startAudio, keyBindings, setKeyBindings, menuInputRef, buttonSounds,
 }) {
   const keyBindingsRef = useRef(keyBindings);
@@ -92,15 +93,16 @@ export function useGameInput({
   // The frame loop calls this just before it runs the game, so a press reaches
   // the frame about to be emulated. The loop below covers an idle console.
   const pollGamepads = useCallback(() => {
+    const pads = document.hasFocus() ? connectedGamepads() : [];
+    if (!pads.length && !padHeldRef.current.size && !padSticksRef.current.size) return;
     const held = new Set();
     const sticks = new Map();
     // Like the keyboard, a pad only plays while this window has focus.
-    if (document.hasFocus()) {
-      for (const pad of connectedGamepads()) {
-        const stick = readStick(pad, padSticksRef.current.get(pad.index));
-        sticks.set(pad.index, stick);
-        for (const button of [...stick, ...readButtons(pad)]) held.add(button);
-      }
+    for (const pad of pads) {
+      const stick = readStick(pad, padSticksRef.current.get(pad.index));
+      sticks.set(pad.index, stick);
+      for (const button of stick) held.add(button);
+      for (const button of readButtons(pad)) held.add(button);
     }
     const previous = padHeldRef.current;
     padHeldRef.current = held;
@@ -136,6 +138,7 @@ export function useGameInput({
       pollGamepads();
       return;
     }
+    if (frameLoopActive) return;
     let request;
     const poll = () => {
       request = requestAnimationFrame(poll);
@@ -143,7 +146,7 @@ export function useGameInput({
     };
     request = requestAnimationFrame(poll);
     return () => cancelAnimationFrame(request);
-  }, [connectedPad, pollGamepads]);
+  }, [connectedPad, frameLoopActive, pollGamepads]);
 
   useEffect(() => {
     const isInteractiveControl = (target) => target?.matches?.(

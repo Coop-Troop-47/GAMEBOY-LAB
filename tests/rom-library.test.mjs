@@ -6,6 +6,7 @@ import { readLibrarySaveMeta } from "../app/lib/saveSlots.js";
 import { SaveStore } from "../app/lib/saveStore.js";
 import {
   getLibraryRom,
+  librarySummary,
   hashBytes,
   identifyRom,
   identifyRomTitle,
@@ -174,4 +175,19 @@ test("a blocked ROM library database rejects instead of hanging", async (t) => {
     },
   };
   await assert.rejects(getLibraryRom("test"), /blocked/i);
+});
+
+test("shelf summaries preserve save capabilities without retaining a cartridge buffer", () => {
+  const rom = new Uint8Array(32768);
+  rom[0x147] = 3;
+  rom[0x149] = 2;
+  for (const source of [rom, rom.buffer]) {
+    const summary = librarySummary({ id: "battery", rom: source, artwork: "label" });
+    assert.equal("rom" in summary, false);
+    assert.equal(summary.romSize, rom.length);
+    assert.equal(summary.battery, true);
+    assert.equal(summary.ramSize, 8192);
+    assert.equal(summary.artwork, "label");
+    assert.equal(summary.unsupported, null);
+  }
 });

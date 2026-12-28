@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { powerOnCartridge } from "./lib/bootSequence";
 import { resolveRomArtwork } from "./lib/artwork";
 import { readBuiltInRom } from "./lib/builtInRoms";
@@ -7,9 +7,8 @@ import { readRomTitle, unsupportedChip } from "./lib/gameboy";
 import { safeFileStem } from "./lib/download";
 import { afterNextPaint, liftCartridge, waitForMotion, waitForVisualStability } from "./lib/motion";
 import { openResumePoint, timeAway } from "./lib/resumePoint";
-import { createLibraryRecord, hashBytes, putLibraryRom, romSystem } from "./lib/romLibrary";
+import { createLibraryRecord, getLibraryRom, hashBytes, putLibraryRom, romSystem } from "./lib/romLibrary";
 import { saveStore } from "./lib/saveStore";
-import { playSeatImpact } from "./lib/seatImpact";
 import { EMPTY_DIAGNOSTICS, EMPTY_INFO } from "./lib/session";
 
 const CARTRIDGE_POWER_FADE_DURATION = 180;
@@ -26,21 +25,21 @@ export function useCartridgeLoader({
     model, setModelState, setInfo, status, setStatus, setRunning, setDiagnostics, updateResumeOffer,
   } = session;
   const {
-    cartridgeAnimationTimerRef, cartridgeAnimationRunRef, cartridgeSwitchRunRef, cartridgeSwitchingRef,
+    startInsertion, cancelInsertion, cartridgeSwitchRunRef, cartridgeSwitchingRef,
     cartridgeStartingRef, pauseOnStartupRef, suppressSaveTooltipRef, hintsRef,
-    cartridgePresent, setCartridgePresent, cartridgeInserting, setCartridgeInserting, setCartridgeSwitching,
+    cartridgePresent, setCartridgePresent, setCartridgeSwitching,
     setCartridgeStarting, setCartridgePreflight, coverCartridgeScreen, revealCartridgeScreen,
     cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgeArtwork, setCartridgeArtwork,
-    cartridgeAnimationKey, setCartridgeAnimationKey, hideSaveTooltip, offerSaveTooltip,
+    setCartridgeAnimationKey, hideSaveTooltip, offerSaveTooltip,
   } = cartridge;
   const { setSaveStatus, readStoredBattery, refreshSaveSlots, saveBattery, keepPlace } = storage;
   const { pauseGame, resumeGame } = pause;
   const { runChange, navigationLocked, isChanging } = motion;
-  const { setLibraryRoms, setLibraryStatus, setActiveLibraryId, refreshLibrary } = library;
+  const { updateShelf, setLibraryStatus, setActiveLibraryId } = library;
   const { startAudio, flushAudio } = audio;
   const { clearLcd, presentFrame, clearDisplayTransition } = display;
 
-  const insertCartridge = useCallback(async (entry, bytes, drop) => {
+  const insertCartridge = useCallback(async (entry, source, drop) => {
     const switchRun = cartridgeSwitchRunRef.current + 1;
     cartridgeSwitchRunRef.current = switchRun;
     const switchIsCurrent = () => cartridgeSwitchRunRef.current === switchRun;
@@ -73,14 +72,15 @@ export function useCartridgeLoader({
     flushAudio();
     closeDrawers();
     clearDisplayTransition();
-    cartridgeAnimationRunRef.current += 1;
-    window.clearTimeout(cartridgeAnimationTimerRef.current);
+    cancelInsertion();
     hideSaveTooltip();
-    setCartridgePreflight(false);
-    setCartridgeInserting(false);
 
     try {
       const key = entry.id;
+      const rom = source ?? (await getLibraryRom(key))?.rom;
+      if (!switchIsCurrent()) return;
+      if (!rom) throw new Error("This cartridge is no longer in the library.");
+      const bytes = new Uint8Array(rom);
       const hash = hashBytes(bytes);
       const fileName = entry.fileName
         || `${safeFileStem(entry.title || "game")}.${entry.system === "gbc" ? "gbc" : "gb"}`;
@@ -142,11 +142,8 @@ export function useCartridgeLoader({
         flight.dispose();
         if (!switchIsCurrent()) return;
       }
-      setCartridgeInserting(true);
-      await waitForMotion(560);
+      await startInsertion();
       if (!switchIsCurrent()) return;
-      setCartridgePreflight(false);
-      setCartridgeInserting(false);
 
       const shouldShowSaveTooltip = hintsRef.current && !suppressSaveTooltipRef.current;
       suppressSaveTooltipRef.current = false;
@@ -226,19 +223,9 @@ export function useCartridgeLoader({
       try {
         setActiveLibraryId(key);
         if (entry.builtIn) {
-          setLibraryRoms((records) => records
-            .map((record) => (
-              record.id === key
-                ? { ...record, battery: Boolean(header.battery), lastPlayedAt: now }
-                : record
-            ))
-            .sort((left, right) => (
-              (right.lastPlayedAt || right.addedAt || 0)
-              - (left.lastPlayedAt || left.addedAt || 0)
-              || left.title.localeCompare(right.title)
-            )));
+          updateShelf({ ...entry, battery: Boolean(header.battery), lastPlayedAt: now });
         } else {
-          await putLibraryRom(createLibraryRecord({
+          const stored = await putLibraryRom(createLibraryRecord({
             id: key,
             fileName,
             title: entry.title || header.title || romTitle,
@@ -249,7 +236,7 @@ export function useCartridgeLoader({
             addedAt: entry.addedAt || now,
             lastPlayedAt: now,
           }));
-          await refreshLibrary();
+          updateShelf(stored);
         }
       } catch (error) {
         setLibraryStatus(error instanceof Error
@@ -264,8 +251,7 @@ export function useCartridgeLoader({
       cartridgeStartingRef.current = false;
       setCartridgeSwitching(false);
       setCartridgeStarting(false);
-      setCartridgePreflight(false);
-      setCartridgeInserting(false);
+      cancelInsertion();
       setCartridgeArtwork(previousVisual.artwork);
       setCartridgeKind(previousVisual.kind);
       setCartridgeName(previousVisual.name);
@@ -291,6 +277,8 @@ export function useCartridgeLoader({
     }
   }, [
     autoSwitchToGbc,
+    cancelInsertion,
+    startInsertion,
     cartridgeArtwork,
     cartridgeKind,
     cartridgeName,
@@ -311,7 +299,7 @@ export function useCartridgeLoader({
     presentFrame,
     resumeGame,
     readStoredBattery,
-    refreshLibrary,
+    updateShelf,
     refreshSaveSlots,
     revealCartridgeScreen,
     saveBattery,
@@ -325,10 +313,10 @@ export function useCartridgeLoader({
       || isChanging()
       || cartridgeSwitchingRef.current
       || cartridgeStartingRef.current
-      || (!entry?.rom && !entry?.romElement)
+      || !entry?.id
     ) return;
-    const bytes = new Uint8Array(entry.builtIn ? readBuiltInRom(entry) : entry.rom);
-    const chip = unsupportedChip(bytes);
+    const source = entry.builtIn ? readBuiltInRom(entry) : entry.rom;
+    const chip = source ? unsupportedChip(new Uint8Array(source)) : entry.unsupported;
     if (chip) {
       setUnsupportedCart({
         chip,
@@ -337,7 +325,7 @@ export function useCartridgeLoader({
       });
       return false;
     }
-    insertCartridge(entry, bytes, drop);
+    insertCartridge(entry, source, drop);
   }, [insertCartridge, isChanging, navigationLocked]);
 
   const dropCartridge = useCallback((entry, drop) => {
@@ -345,10 +333,6 @@ export function useCartridgeLoader({
     // An unsupported cartridge goes back to the shelf.
     return loadLibraryRom(entry, drop) !== false;
   }, [cartridgePresent, loadLibraryRom, navigationLocked]);
-
-  useEffect(() => {
-    if (cartridgeInserting) playSeatImpact(deviceRigRef.current);
-  }, [cartridgeAnimationKey, cartridgeInserting]);
 
   const ejectCartridge = () => runChange("eject", async () => {
     if (!saveDrawerOpen || !romRef.current || cartridgeSwitchingRef.current || cartridgeStartingRef.current) return;
@@ -364,8 +348,7 @@ export function useCartridgeLoader({
     if (emulatorRef.current !== current || !romRef.current || cartridgeSwitchingRef.current || cartridgeStartingRef.current) return;
     cartridgeSwitchingRef.current = true;
     cartridgeSwitchRunRef.current += 1;
-    cartridgeAnimationRunRef.current += 1;
-    window.clearTimeout(cartridgeAnimationTimerRef.current);
+    cancelInsertion();
     setCartridgeSwitching(true);
     try {
       await removeCartridge(placeKept);
@@ -379,8 +362,6 @@ export function useCartridgeLoader({
 
   const removeCartridge = async (placeKept) => {
     setCartridgeHovered(false);
-    setCartridgePreflight(false);
-    setCartridgeInserting(false);
     runningRef.current = false;
     setRunning(false);
     pauseOnStartupRef.current = false;

@@ -1627,6 +1627,7 @@ test("state import validates the CPU, clock and memory before changing the machi
   state.memory.vram[0] = 0x75;
   const before = gb.exportState();
   for (const invalid of [
+    { ppuBusData: -1 }, { ppuTileLow: 256 }, { ppuTileHigh: "255" },
     { pc: 0x10000 }, { pc: -1 }, { sp: 1.5 }, { sp: "0" }, { f: 0x0f },
     ...["a", "f", "b", "c", "d", "e", "h", "l"].map(key => ({ [key]: 256 })),
   ]) {
@@ -1638,4 +1639,154 @@ test("state import validates the CPU, clock and memory before changing the machi
   Object.assign(state.scalars, { pc: 0xffff, sp: 0xffff, f: 0xf0, a: 0xff });
   assert.ok(gb.importState(state));
   assert.equal(gb.vram[0], 0x75);
+});
+
+test("CGB tile-data switching sees the same previous fetch after a fast line, replay and save", () => {
+  const machine = () => {
+    const gb = new GameBoy("cgb");
+    gb.loadROM(makeRom([], { cgb: 0x80 }));
+    return gb;
+  };
+  const firstRow = (replay, restore) => {
+    let gb = machine();
+    gb.io[0x40] = 0x81;
+    gb.bgPalette.set([255, 127, 31, 0, 224, 3, 0, 0]);
+    gb.refreshPackedCgbPalettes();
+    gb.vram.fill(255, 0x100e, 0x1010);
+    gb.rebuildDecodedTiles();
+    while (gb.ly !== 143 || gb.ppuDot !== 112) gb.advancePPU(1);
+    // In native colour mode BGP is ignored but the write forces a replay.
+    if (replay) gb.writeIO(0x47, gb.io[0x47] ^ 1);
+    gb.advancePPU(456 - 112);
+    if (restore) {
+      const state = decodeStateValue(JSON.parse(JSON.stringify(encodeStateValue(gb.exportState()))));
+      gb = machine();
+      assert.ok(gb.importState(state));
+    }
+    gb.advancePPU(4560 + 92);
+    gb.writeIO(0x40, 0x91);
+    gb.advancePPU(208);
+    return gb.framebuffer32.slice(0, 160);
+  };
+  const expected = firstRow(true, false);
+  assert.notEqual(expected[0], expected[8]);
+  assert.deepEqual(firstRow(false, false), expected);
+  assert.deepEqual(firstRow(true, true), expected);
+  assert.deepEqual(firstRow(false, true), expected);
+});
+
+test("the CGB fast fetch matches the FIFO at every scroll and window alignment", () => {
+  const gb = new GameBoy("cgb");
+  gb.loadROM(makeRom([], { cgb: 0x80 }));
+  for (let i = 0; i < gb.vram.length; i += 1) gb.vram[i] = (i * 37) ^ (i >> 5) ^ (i >> 9);
+  gb.io[0x40] = 0xe1;
+  gb.io[0x42] = 251;
+  gb.windowTriggered = true;
+  gb.ly = 0;
+  const data = () => [gb.ppuTileLow, gb.ppuTileHigh, gb.ppuBusData];
+  for (const wx of [7, 8, 9, 10, 11, 12, 13, 14, 164, 165, 200]) {
+    for (let scx = 248; scx <= 255; scx += 1) {
+      gb.io[0x43] = scx;
+      gb.io[0x4b] = wx;
+      gb.windowLine = 20;
+      gb.beginPixelTransfer(0);
+      gb.finishPixelTransfer();
+      const fast = data();
+      gb.replayScanline(true);
+      assert.deepEqual(fast, data(), `WX=${wx} SCX=${scx}`);
+    }
+  }
+});
+
+test("later SCX writes still draw but share the settled timing prediction", () => {
+  for (const model of ["dmg", "cgb"]) {
+    const gb = new GameBoy(model);
+    gb.loadROM(makeRom([], { cgb: 0x80 }));
+    gb.ly = 0;
+    gb.ppuMode = 3;
+    gb.oam.set([16, 18, 0, 0]);
+    gb.beginPixelTransfer(0);
+    const replay = gb.replayScanline.bind(gb);
+    let predictions = 0;
+    gb.replayScanline = (draw) => {
+      if (!draw) predictions += 1;
+      return replay(draw);
+    };
+    for (let dot = 112; dot < 240; dot += 8) {
+      gb.ppuDot = dot;
+      gb.writeIO(0x43, gb.io[0x43] ^ 7);
+      const settled = gb.scrollSettledDot;
+      assert.equal(gb.ppuMode3End, replay(false));
+      gb.scrollSettledDot = settled;
+    }
+    assert.equal(gb.scanlineWrites.length, 16 * 3);
+    assert.equal(predictions, 1);
+  }
+});
+
+test("signed CGB background fetches preserve the last object or unsigned byte across lines and saves", () => {
+  for (const replay of [true, false]) {
+    const gb = new GameBoy("cgb");
+    gb.loadROM(makeRom([], { cgb: 0x80 }));
+    gb.vram[1] = 0x77;
+    gb.vram[0x1001] = 0x22;
+    gb.vram[0x31] = 0x55;
+    const draw = (lcdc) => {
+      gb.ly = 0;
+      gb.io[0x40] = lcdc;
+      gb.beginPixelTransfer(0);
+      if (replay) gb.replayScanline(true);
+      else gb.finishPixelTransfer();
+    };
+    draw(0x91);
+    draw(0x81);
+    assert.equal(gb.ppuBusData, 0x77);
+    assert.equal(gb.ppuTileHigh, 0x22);
+    gb.oam.set([16, 36, 3, 0, 16, 18, 0, 0]);
+    draw(0x83);
+    assert.equal(gb.ppuBusData, 0x55);
+    const state = gb.exportState();
+    gb.ppuBusData = 0;
+    assert.ok(gb.importState(state));
+    assert.equal(gb.ppuBusData, 0x55);
+    for (const key of ["ppuBusData", "ppuTileHigh", "ppuTileLow"]) delete state.scalars[key];
+    assert.ok(gb.importState(state));
+    assert.equal(gb.ppuBusData, null);
+    assert.equal(gb.ppuTileHigh, 0);
+    assert.equal(gb.ppuTileLow, 0);
+  }
+});
+
+test("uncontended lines keep exact mode 3 timing through scroll, tile, map and window changes", () => {
+  for (const model of ["dmg", "cgb"]) {
+    const gb = new GameBoy(model);
+    gb.loadROM(makeRom([], { cgb: 0x80 }));
+    for (let fine = 0; fine < 8; fine += 1) {
+      gb.ly = 0;
+      gb.io[0x40] = 0x91;
+      gb.io[0x43] = fine;
+      gb.io[0x4b] = 104;
+      gb.windowTriggered = true;
+      gb.ppuMode = 3;
+      gb.ppuMode3End = gb.calculateMode3End(0);
+      gb.beginPixelTransfer(0);
+      const replay = GameBoy.prototype.replayScanline.bind(gb);
+      const predictions = [];
+      gb.replayScanline = (draw) => {
+        if (!draw) predictions.push(gb.ppuDot);
+        return replay(draw);
+      };
+      for (const [dot, register, value] of [
+        [112, 0x43, fine ^ 7], [120, 0x40, 0x81], [128, 0x40, 0x99],
+        [136, 0x40, 0xb9], [144, 0x43, fine], [152, 0x4b, 120],
+      ]) {
+        gb.ppuDot = dot;
+        gb.writeIO(register, value);
+        const settled = gb.scrollSettledDot;
+        assert.equal(gb.ppuMode3End, replay(false));
+        gb.scrollSettledDot = settled;
+      }
+      assert.deepEqual(predictions, [136, 152]);
+    }
+  }
 });

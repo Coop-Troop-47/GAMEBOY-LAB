@@ -2225,11 +2225,11 @@ html[data-theme="dark"] body {
 }
 
 .cartridge-inserting .game-cartridge {
-  animation: cartridge-slide-in 560ms var(--ease-insert) both;
+  animation: cartridge-slide-in var(--insert-duration) var(--ease-insert) both;
 }
 
 .cartridge-inserting .handheld {
-  animation: cartridge-shell-knockback 560ms var(--ease-glide) both;
+  animation: cartridge-shell-knockback var(--insert-duration) var(--ease-glide) both;
 }
 
 @keyframes cartridge-slide-in {

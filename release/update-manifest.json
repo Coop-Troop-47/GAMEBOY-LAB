@@ -1,13 +1,12 @@
 {
-  "version": "4.0.2",
-  "downloadUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/download/v4.0.2/gbc-lab.html",
-  "notesUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/tag/v4.0.2",
+  "version": "4.1.0",
+  "downloadUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/download/v4.1.0/gbc-lab.html",
+  "notesUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/tag/v4.1.0",
   "changes": [
-    "Full screen works after ejecting a game and stays aligned during resizing.",
-    "Adding a game no longer gets stuck on a second file or a slow cover.",
-    "Cartridge and console swaps stop if the current game can’t save.",
-    "Restoring a backup skips and names any damaged save, and brings back the rest.",
-    "Loading a slot no longer leaves old button presses held down.",
-    "The LCD recovers after a graphics reset, even during startup."
+    "Game Boy Color saves preserve the last tile data across frames.",
+    "Games that change horizontal scroll mid-line spend less time recalculating display timing.",
+    "Full screen resizes the LCD buffer in fewer steps and settles at full resolution.",
+    "Cartridge insertion follows the motion of the cartridge in both directions of a console change.",
+    "The library keeps cover art and game details in memory and reads each game when you play it."
   ]
 }

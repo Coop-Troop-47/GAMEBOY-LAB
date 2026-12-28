@@ -4,6 +4,17 @@ These are GAMEBOY LAB's results on public hardware test suites, and how they wer
 measured. For other emulators, see the
 [web emulator comparison](web-emulator-comparison.md).
 
+## Version 4.1.0
+
+The open firmware build matched **20/20** CPU CGB D images and **22/24**
+DMG-blob images in Mealybug revision `70e88fb`. It also passed **76/76** corrected
+SameSuite cases using one open Color startup image across revisions. The two
+new Color matches exercise the tile select change with and without a window.
+They helped guide the fix. Four Color tests have no reference image.
+
+See the [4.1.0 measurements](../release/v4.1.0.md#measurements) for the comparison
+with 4.0.2. The older comparison below used different firmware.
+
 ## Results, 26 December 2026
 
 SameSuite's published source no longer builds correctly. It was written for

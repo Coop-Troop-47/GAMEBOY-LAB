@@ -315,7 +315,8 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
     request = window.requestAnimationFrame(frame);
     owed = Math.min(0.05, owed + (now - clock) / 1000);
     clock = now;
-    lastHome = home();
+    // Only the flying cartridge needs the live slot coordinates.
+    if (!open || flight.at < 1) lastHome = home();
     for (; owed >= STEP; owed -= STEP) {
       time += STEP;
       advance(STEP);

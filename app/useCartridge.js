@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { INSERTION_MS, playSeatImpact } from "./lib/seatImpact";
 
 const SAVE_TOOLTIP_DURATION = 1500;
 const SAVE_TOOLTIP_FADE_DURATION = 300;
 
 // The cartridge as an object: which one is out, whether it is moving, and the
 // save tooltip that follows it into the slot.
-export function useCartridge({ hints, romRef }) {
+export function useCartridge({ hints, romRef, deviceRigRef }) {
   const saveTooltipTimerRef = useRef(0);
   const saveTooltipFadeTimerRef = useRef(0);
   const suppressSaveTooltipRef = useRef(false);
-  const cartridgeAnimationTimerRef = useRef(0);
-  const cartridgeAnimationRunRef = useRef(0);
+  const insertionRef = useRef(null);
   const cartridgeSwitchRunRef = useRef(0);
   const cartridgeSwitchingRef = useRef(false);
   const cartridgeStartingRef = useRef(false);
@@ -76,7 +76,8 @@ export function useCartridge({ hints, romRef }) {
   }, []);
 
   useEffect(() => () => {
-    cartridgeAnimationRunRef.current += 1;
+    insertionRef.current?.resolve();
+    insertionRef.current = null;
     cartridgeSwitchRunRef.current += 1;
     cartridgeSwitchingRef.current = false;
     cartridgeStartingRef.current = false;
@@ -85,35 +86,56 @@ export function useCartridge({ hints, romRef }) {
 
     window.clearTimeout(saveTooltipTimerRef.current);
     window.clearTimeout(saveTooltipFadeTimerRef.current);
-    window.clearTimeout(cartridgeAnimationTimerRef.current);
   }, []);
+
+  const cancelInsertion = useCallback(() => {
+    insertionRef.current?.resolve();
+    insertionRef.current = null;
+    setCartridgeInserting(false);
+    setCartridgePreflight(false);
+  }, []);
+
+  // Both a new cartridge and a returning console wait for the same slide.
+  // A superseded slide releases its waiter without ending its replacement.
+  const startInsertion = useCallback((holdGame = false) => {
+    insertionRef.current?.resolve();
+    return new Promise((resolve) => {
+      insertionRef.current = { resolve };
+      setInsertionHoldsGame(holdGame);
+      setCartridgeInserting(true);
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    const pending = insertionRef.current;
+    if (!cartridgeInserting || !pending) return;
+    const rig = deviceRigRef.current;
+    const slide = rig?.querySelector(".game-cartridge")?.getAnimations?.()
+      .find((animation) => animation.animationName === "cartridge-slide-in");
+    playSeatImpact(rig);
+    const finish = () => {
+      if (insertionRef.current === pending) cancelInsertion();
+    };
+    // A hidden tab or a detached element may never report completion.
+    const timer = window.setTimeout(finish, slide ? INSERTION_MS * 2 : INSERTION_MS);
+    slide?.finished.then(finish, finish);
+    return () => window.clearTimeout(timer);
+  }, [cancelInsertion, cartridgeAnimationKey, cartridgeInserting, deviceRigRef]);
 
   const replayCartridgeInsertion = useCallback(({ holdGame = false } = {}) => {
     if (!romRef.current) {
-      setCartridgePreflight(false);
+      cancelInsertion();
       return;
     }
-    const run = cartridgeAnimationRunRef.current + 1;
-    cartridgeAnimationRunRef.current = run;
-    window.clearTimeout(cartridgeAnimationTimerRef.current);
     hideSaveTooltip();
     setCartridgeAnimationKey((value) => value + 1);
-    setCartridgeInserting(true);
-    setInsertionHoldsGame(holdGame);
-    cartridgeAnimationTimerRef.current = window.setTimeout(
-      () => {
-        if (cartridgeAnimationRunRef.current !== run) return;
-        setCartridgePreflight(false);
-        setCartridgeInserting(false);
-      },
-      560,
-    );
-  }, [hideSaveTooltip]);
+    return startInsertion(holdGame);
+  }, [cancelInsertion, hideSaveTooltip, romRef, startInsertion]);
 
   return {
-    cartridgeAnimationTimerRef, cartridgeAnimationRunRef, cartridgeSwitchRunRef, cartridgeSwitchingRef,
+    startInsertion, cancelInsertion, cartridgeSwitchRunRef, cartridgeSwitchingRef,
     cartridgeStartingRef, pauseOnStartupRef, suppressSaveTooltipRef, hintsRef,
-    cartridgePresent, setCartridgePresent, cartridgeInserting, setCartridgeInserting, insertionHoldsGame,
+    cartridgePresent, setCartridgePresent, cartridgeInserting, insertionHoldsGame,
     cartridgeSwitching, setCartridgeSwitching, cartridgeStarting, setCartridgeStarting, cartridgeBusy,
     cartridgePreflight, setCartridgePreflight, cartridgeScreenCovered, coverCartridgeScreen, revealCartridgeScreen,
     cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgeArtwork, setCartridgeArtwork,

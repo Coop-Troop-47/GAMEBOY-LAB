@@ -115,6 +115,24 @@ function packRGBA(red, green, blue) {
     : (((red << 24) | (green << 16) | (blue << 8) | 0xff) >>> 0);
 }
 
+function objectAddress(sprite, line, lcdc, native) {
+  const tall = lcdc & 4;
+  const mask = tall ? 15 : 7;
+  let y = (line - sprite.y) & mask;
+  if (sprite.attr & 0x40) y ^= mask;
+  return (tall ? sprite.tile & 0xfe : sprite.tile) * 16 + y * 2
+    + (native && (sprite.attr & 0x08) ? 0x2000 : 0);
+}
+
+function tileAddress(tile, attr, y, unsigned) {
+  const base = unsigned ? tile * 16 : 0x1000 + signed8(tile) * 16;
+  return (attr & 8 ? 0x2000 : 0) + base + ((y & 7) ^ (attr & 0x40 ? 7 : 0)) * 2;
+}
+
+function atFetchEdge(sprite) {
+  return sprite.rawX >= SCREEN_WIDTH - 8 && sprite.rawX < SCREEN_WIDTH + 8;
+}
+
 // A blank DMG screen is a little lighter than its lightest shade.
 const DMG_LCD_OFF = packRGBA(214, 228, 180);
 
@@ -187,6 +205,7 @@ const STATE_SCALARS = [
   "dmaIndex", "dmaSubcycle", "dmaStartDelay", "dmaPendingSource",
   "hdmaSource", "hdmaDestination", "hdmaBlocks",
   "hdmaActive", "hdmaStallCycles", "bgPaletteIndex", "objPaletteIndex", "opri", "ppuDot", "ly",
+  "ppuBusData", "ppuTileLow", "ppuTileHigh",
   "ppuMode", "ppuMode3End", "ppuBusMode", "ppuBusDot", "ppuBusLine",
   "ppuWindowPenaltyBudgeted",
   "ppuLineLcdc", "ppuLineScy", "ppuLineScx", "ppuLineBgp", "ppuLineObp0",
@@ -640,7 +659,7 @@ export class GameBoy {
     this.ppuLineWindowLine = 0;
     this.ppuLineCgbRendering = false;
     this.ppuReplayWindowLine = 0;
-    this.ppuBusData = 0;
+    this.ppuBusData = null;
     this.ppuTileLow = 0;
     this.ppuTileHigh = 0;
     this.scanlineWrites.length = 0;
@@ -2139,6 +2158,12 @@ export class GameBoy {
     this.ppuLineCgbRendering = this.cgbMode
       || (this.model === "cgb" && this.bootEnabled);
     this.prepareLineObjects(line);
+    // Without a window or objects there are no fetch stalls. Fine scroll
+    // finishes eleven dots after the first fetch, plus the discarded pixels.
+    const fine = this.ppuLineScx & 7;
+    this.scrollSettledDot = !windowStarts && !this.lineSprites.length && this.ppuMode3End === 252 + fine
+      ? MODE3_FETCH_DOT + 11 + fine
+      : Infinity;
     this.ppuLineReplayed = this.windowNeedsReplay();
     if (this.ppuLineReplayed) this.ppuMode3End = this.replayScanline(false);
   }
@@ -2153,7 +2178,10 @@ export class GameBoy {
   }
 
   finishPixelTransfer() {
-    if (this.ppuLineReplayed || this.scanlineWrites.length) {
+    // A sprite fetch in the final two tile spans can leave object data on
+    // the CGB bus. Let the fetcher resolve the interleaved reads in that case.
+    if (this.ppuLineReplayed || this.scanlineWrites.length
+      || (this.model === "cgb" && this.lineSprites.some(atFetchEdge))) {
       this.replayScanline(true);
       this.windowLine = this.ppuReplayWindowLine;
       return;
@@ -2162,7 +2190,40 @@ export class GameBoy {
       && this.ppuLineWindowTriggered
       && this.ppuLineWx <= 166;
     this.renderStaticTransferRange(this.ly, 0, SCREEN_WIDTH);
+    if (this.model === "cgb") this.latchStaticFetch(windowDrawn);
     if (windowDrawn) this.windowLine = (this.windowLine + 1) & 0xff;
+  }
+
+  // The FIFO fetches beyond the right edge. Plane reads finish four and
+  // six dots into each tile, so the last two bytes may be from different tiles.
+  latchStaticFetch(windowDrawn) {
+    const lcdc = this.ppuLineLcdc;
+    const x = SCREEN_WIDTH + (windowDrawn ? 7 - this.ppuLineWx : this.ppuLineScx);
+    const y = windowDrawn ? this.ppuLineWindowLine : (this.ly + this.ppuLineScy) & 255;
+    const map = (lcdc & (windowDrawn ? 0x40 : 0x08) ? 0x1c00 : 0x1800) + (y >> 3) * 32;
+    const low = this.staticTileAddress(map + (((x + 4) >> 3) & 31), y);
+    const high = (x & 7) === 4 || (x & 7) === 5
+      ? this.staticTileAddress(map + (((x + 2) >> 3) & 31), y)
+      : low;
+    this.ppuTileLow = this.vram[low];
+    this.ppuTileHigh = this.vram[high + 1];
+    // LCDC.4 selects the same data region as objects. While it is clear,
+    // only object fetches replace the byte retained from that region.
+    if (lcdc & 0x10) this.ppuBusData = this.ppuTileHigh;
+    else {
+      let last;
+      for (const sprite of this.lineSprites) {
+        if (sprite.rawX >= SCREEN_WIDTH + 8) continue;
+        if (!last || sprite.rawX >= last.rawX) last = sprite;
+      }
+      if (last) this.ppuBusData = this.vram[objectAddress(last, this.ly, lcdc, this.ppuLineCgbRendering) + 1];
+    }
+  }
+
+  staticTileAddress(offset, y) {
+    const tile = this.vram[offset];
+    const attr = this.ppuLineCgbRendering ? this.vram[offset + 0x2000] : 0;
+    return tileAddress(tile, attr, y, this.ppuLineLcdc & 0x10);
   }
 
   // The window can only start on a frame in which LY has met WY while the
@@ -2179,8 +2240,20 @@ export class GameBoy {
     if (this.ppuMode !== 3 && !tail) return;
     if (this.io[register] === value && register !== 0x4b) return;
     this.scanlineWrites.push(this.ppuDot, register, value);
-    if (tail) this.replayScanline(true);
-    else if (register === 0x40 || register === 0x43 || register >= 0x4a) {
+    if (tail) {
+      this.replayScanline(true);
+      return;
+    }
+    // Keep every write for drawing. Once timing is known, selecting a tile
+    // map or data region cannot change fetch stalls. Window and object
+    // enables still need a timing run, as does a possible new WY match.
+    if (register === 0x40 && this.scrollSettledDot !== Infinity
+      && !((this.io[0x40] ^ value) & ~0x58)
+      && (!(value & 0x20) || this.io[0x4a] !== this.ly)) return;
+    // SCX can affect timing only until the initial discard. Allow two dots
+    // for the earliest DMG register offset.
+    if (register === 0x40 || register >= 0x4a
+      || (register === 0x43 && this.ppuDot <= this.scrollSettledDot + 2)) {
       this.ppuMode3End = Math.max(this.ppuDot + 1, this.replayScanline(false));
     }
   }
@@ -2306,6 +2379,7 @@ export class GameBoy {
     let high = this.ppuTileHigh;
     let tileUnsigned = 0;
     let glitchData = this.ppuBusData;
+    let scrollSettledDot = Infinity;
 
     const updateWxGlitch = () => {
       if (dmg) return;
@@ -2372,16 +2446,15 @@ export class GameBoy {
     const latchDataAddress = () => {
       tileUnsigned = lcdc & 0x10;
       const y = cachesRow ? row : currentRow();
-      dataAddress = (tileUnsigned ? tile * 16 : 0x1000 + signed8(tile) * 16)
-        + (attributes & 0x08 ? 0x2000 : 0)
-        + ((y & 7) ^ (attributes & 0x40 ? 7 : 0)) * 2;
+      dataAddress = tileAddress(tile, attributes, y, tileUnsigned);
     };
     // Clearing tile select during a CGB bitplane read corrupts that read. C
     // and older put the tile number on the bus. D rereads the low plane.
-    // Setting it repeats the last byte an object or a clean read left there.
+    // Setting it repeats the last object or unsigned tile read. Before the
+    // first such read, the previous line's interrupted fetch supplies it.
     const readPlane = (address) => {
       if (!tileSelectGlitch) return vram[address];
-      if (!tileUnsigned) return glitchData;
+      if (!tileUnsigned) return glitchData ?? this.ppuTileHigh;
       glitchData = vram[address];
       if (cachesRow) return vram[(tile & 0x80 ? address : address + 0x1000) & ~1];
       return tile & 0x80 ? glitchData : tile;
@@ -2430,7 +2503,7 @@ export class GameBoy {
             return;
           }
           high = readPlane(dataAddress + 1);
-          if (!tileSelectGlitch) glitchData = high;
+          if (!tileSelectGlitch && tileUnsigned) glitchData = high;
       }
       if (bgSize > 0) return;
       if (dmg && triggered && !(lcdc & 0x20) && !keepWindowPixel) {
@@ -2454,14 +2527,6 @@ export class GameBoy {
       bgHead = 0;
       bgSize = 8;
       step = 0;
-    };
-    const objectAddress = (sprite) => {
-      const tall = lcdc & 4;
-      const mask = tall ? 15 : 7;
-      let y = (line - sprite.y) & mask;
-      if (sprite.attr & 0x40) y ^= mask;
-      return (tall ? sprite.tile & 0xfe : sprite.tile) * 16 + y * 2
-        + (native && (sprite.attr & 0x08) ? 0x2000 : 0);
     };
     const pushObject = (sprite, objectLow, objectHigh) => {
       const flip = sprite.attr & 0x20;
@@ -2504,6 +2569,7 @@ export class GameBoy {
       windowFetching = false;
       if (position >= SCREEN_WIDTH) {
         position = (position + 1) & 0xff;
+        if (position === 0) scrollSettledDot = dot;
         return;
       }
       if (draw && lcdX < SCREEN_WIDTH) {
@@ -2568,10 +2634,10 @@ export class GameBoy {
         if (wait(1)) break;
         advanceFetcher();
         if (wait(2)) break;
-        const objectLow = vram[objectAddress(sprite)];
+        const objectLow = vram[objectAddress(sprite, line, lcdc, native)];
         if (wait(2)) break;
         fetchingObject = false;
-        const objectHigh = vram[objectAddress(sprite) + 1];
+        const objectHigh = vram[objectAddress(sprite, line, lcdc, native) + 1];
         glitchData = objectHigh;
         wait(1);
         pushObject(sprite, objectLow, objectHigh);
@@ -2597,6 +2663,7 @@ export class GameBoy {
       this.ppuTileLow = low;
       this.ppuTileHigh = high;
     }
+    if (!draw) this.scrollSettledDot = scrollSettledDot;
     this.ppuReplayWindowLine = (windowRow + 1) & 0xff;
     return dot - REPLAY_LAG;
   }
@@ -2643,13 +2710,7 @@ export class GameBoy {
       if (bgEnabled) {
         const tileNumber = vram[mapOffset];
         attr = cgbRendering ? vram[0x2000 + mapOffset] : 0;
-        let tileY = rawTileY;
-        if (attr & 0x40) tileY = 7 - tileY;
-        const tileAddress = lcdc & 0x10
-          ? tileNumber * 16
-          : 0x1000 + signed8(tileNumber) * 16;
-        const bank = cgbRendering && (attr & 0x08) ? 0x2000 : 0;
-        tileRow = decodedTileRows[(bank + tileAddress + tileY * 2) >> 1];
+        tileRow = decodedTileRows[tileAddress(tileNumber, attr, rawTileY, lcdc & 0x10) >> 1];
       }
       const run = Math.min(
         limit - x,
@@ -2675,7 +2736,6 @@ export class GameBoy {
     }
 
     if (!(lcdc & 0x02) || !this.lineSprites.length) return;
-    const spriteHeight = lcdc & 0x04 ? 16 : 8;
     const sprites = this.lineSprites;
     const claimed = this.lineSpriteClaimed;
     claimed.fill(0, start, limit);
@@ -2686,11 +2746,7 @@ export class GameBoy {
       if (spriteEnd <= spriteStart) continue;
       // Bank, vertical flip and 8x16 tile selection are constant for
       // the entire sprite row. Transparent rows cannot claim priority.
-      let tileY = line - sprite.y;
-      if (sprite.attr & 0x40) tileY = spriteHeight - 1 - tileY;
-      const tile = spriteHeight === 16 ? sprite.tile & 0xfe : sprite.tile;
-      const bank = cgbRendering && (sprite.attr & 0x08) ? 0x1000 : 0;
-      const row = decodedTileRows[bank + tile * 8 + tileY];
+      const row = decodedTileRows[objectAddress(sprite, line, lcdc, cgbRendering) >> 1];
       if (!row) continue;
       const flipMask = sprite.attr & 0x20 ? 7 : 0;
       for (let x = spriteStart; x < spriteEnd; x += 1) {
@@ -4570,6 +4626,10 @@ export class GameBoy {
         && snapshot.hardwareRevision !== this.hardwareRevision)
       || snapshot.title !== this.title
       || !validRegisters(snapshot.scalars)
+      || (snapshot.scalars.ppuBusData != null && !fits(snapshot.scalars.ppuBusData, 255))
+      || ["ppuTileLow", "ppuTileHigh"].some(
+        (key) => Object.hasOwn(snapshot.scalars, key) && !fits(snapshot.scalars[key], 255),
+      )
       || (snapshot.rtc != null && !validCartridgeClock(snapshot.rtc))
       || (snapshot.latchedRTC != null && !validCartridgeClock(snapshot.latchedRTC))
     ) return false;
@@ -4583,6 +4643,11 @@ export class GameBoy {
       if (Object.hasOwn(snapshot.scalars ?? {}, key)) this[key] = snapshot.scalars[key];
     }
     this.quietCycles = 0;
+    this.scrollSettledDot = Infinity;
+    // A legacy state must never inherit fetch data from the outgoing game.
+    this.ppuBusData = snapshot.scalars.ppuBusData ?? null;
+    this.ppuTileLow = snapshot.scalars.ppuTileLow ?? 0;
+    this.ppuTileHigh = snapshot.scalars.ppuTileHigh ?? 0;
     // Older states carry the length phase after a skipped event in one flag.
     this.apuFrameEventHeld = !!snapshot.scalars?.apuFrameEventHeld;
     this.apuEnvelopePending = !!snapshot.scalars?.apuEnvelopePending;

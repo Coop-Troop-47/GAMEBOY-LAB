@@ -1,7 +1,8 @@
 import { playSound } from "./deskSounds";
 
-// The cartridge meets the slot 48% of the way through its 560 ms slide.
-const IMPACT_DELAY = 262;
+export const INSERTION_MS = 560;
+// Lead the 48% contact keyframe slightly so sound and impact arrive together.
+const IMPACT_DELAY = Math.round(INSERTION_MS * 0.48) - 7;
 // Angle above the shell's top edge, length and thickness, in shell units.
 const CLICK_LINES = [
   [14, 46, 4],

@@ -1,4 +1,4 @@
-import { readRomTitle } from "./gameboy.js";
+import { cartridgeHasBattery, cartridgeRamSize, readRomTitle, unsupportedChip } from "./gameboy.js";
 import { editsBetween, fileStem, readTitle, titleMatch } from "./gameTitles.js";
 
 const DATABASE_NAME = "gbc-lab-library";
@@ -47,7 +47,8 @@ function openLibraryDatabase(timeout = LIBRARY_TIMEOUT_MS) {
   });
 }
 
-async function runStore(mode, operation, { timeout = LIBRARY_TIMEOUT_MS } = {}) {
+async function runStore(mode, operation, onResult) {
+  const timeout = LIBRARY_TIMEOUT_MS;
   const database = await openLibraryDatabase(timeout);
   try {
     return await new Promise((resolve, reject) => {
@@ -78,7 +79,10 @@ async function runStore(mode, operation, { timeout = LIBRARY_TIMEOUT_MS } = {}) 
       }
       request.onerror = () => finish(reject, request.error || new Error("ROM library operation failed."));
       request.onsuccess = () => {
+        // Reading request.result after cursor.continue() throws. Consume it
+        // once here, before the callback can advance the cursor.
         result = request.result;
+        if (onResult) onResult(result, store);
       };
       transaction.oncomplete = () => finish(resolve, result);
       transaction.onerror = () => finish(reject, transaction.error || new Error("ROM library transaction failed."));
@@ -100,15 +104,40 @@ function normalizeStoredRom(record) {
   return { ...record, rom };
 }
 
+// Only the selected game needs its bytes in memory. Keep header information
+// for save validation, chip warnings and sorting, even for older records.
+export function librarySummary(record) {
+  const { rom, ...metadata } = normalizeStoredRom(record);
+  if (!rom) return null;
+  const bytes = new Uint8Array(rom);
+  return {
+    ...metadata,
+    battery: metadata.battery ?? cartridgeHasBattery(bytes[0x147]),
+    ramSize: bytes.length >= 0x150 ? cartridgeRamSize(bytes[0x147], bytes[0x149]) : metadata.ramSize,
+    romSize: metadata.romSize || bytes.length,
+    unsupported: unsupportedChip(bytes),
+  };
+}
+
 export async function listLibraryRoms() {
-  const records = await runStore("readonly", (store) => store.getAll());
-  return records
-    .map(normalizeStoredRom)
-    .filter((record) => record?.rom)
-    .sort((left, right) => (
-      (right.lastPlayedAt || right.addedAt || 0)
-      - (left.lastPlayedAt || left.addedAt || 0)
-    ));
+  const records = [];
+  // A cursor releases each buffer before reading the next. The v1 store
+  // stays readable by older standalone builds without a migration.
+  await runStore("readonly", (store) => store.openCursor(), (cursor) => {
+    if (!cursor) return;
+    const summary = librarySummary(cursor.value);
+    if (summary) records.push(summary);
+    cursor.continue();
+  });
+  return records;
+}
+
+// Refresh an old generated label in one transaction, preserving the ROM
+// and any other fields changed since this tab opened.
+export async function updateLibraryLabel(id, artwork) {
+  await runStore("readwrite", (store) => store.get(id), (record, store) => {
+    if (record?.artworkSource === "generated") store.put({ ...record, artwork });
+  });
 }
 
 export async function getLibraryRom(id) {

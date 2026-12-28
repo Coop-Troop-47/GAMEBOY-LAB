@@ -494,12 +494,26 @@ export class LCDShaderRenderer {
     if (this.disposed) return;
     const bounds = this.displayedSize();
     const density = window.devicePixelRatio || 1;
-    const width = Math.max(1, Math.round(bounds.width * density));
-    const height = Math.max(1, Math.round(bounds.height * density));
-    const changed = this.canvas.width !== width || this.canvas.height !== height;
+    const targetWidth = bounds.width * density;
+    const targetHeight = bounds.height * density;
+    let width = Math.max(1, Math.round(targetWidth));
+    let height = Math.max(1, Math.round(targetHeight));
+    if (this.canvas.width === width && this.canvas.height === height) return false;
+
+    // The lens moves every frame. During the zoom alone, size the buffer a
+    // little ahead in the direction of travel. Stay within the 2% resolution
+    // budget on both axes, then settle on the exact pixel dimensions.
+    if (this.canvas.closest(".view-zoom-in, .view-zoom-out")) {
+      const drift = 0.015;
+      if (Math.abs(targetWidth - this.canvas.width) <= targetWidth * drift
+        && Math.abs(targetHeight - this.canvas.height) <= targetHeight * drift) return false;
+      const ahead = 1 + Math.sign(targetWidth - this.canvas.width) * drift;
+      width = Math.max(1, Math.round(targetWidth * ahead));
+      height = Math.max(1, Math.round(targetHeight * ahead));
+    }
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
-    return changed;
+    return true;
   }
 
   resizeAndRender(syncDuration = 300) {
