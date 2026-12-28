@@ -57,21 +57,21 @@ export function speakerCorner(body, handheld, depth) {
     trim(wall, a, b) {
       if (distancePastFold(a) <= 0 && distancePastFold(b) <= 0) return;
       const edge = p => depth - FALL * Math.max(0, distancePastFold(p)) + .4;
+      wall.classList.add("trimmed");
       wall.style.setProperty("--front-a", edge(a) + "px");
       wall.style.setProperty("--front-b", edge(b) + "px");
     },
-    draw(flat, strength) {
+    draw(solid, strength) {
       // The original face already draws the whole corner when square-on.
-      const folded = flat < .998;
+      const folded = solid > .002;
       if (folded !== visible) {
         visible = folded;
         handheld.style.clipPath = folded ? face : "";
         corner.style.visibility = folded ? "visible" : "hidden";
       }
       if (!folded) return;
-      corner.style.setProperty("--rest-depth", flat);
       corner.style.setProperty("--rim-strength", strength);
-      corner.style.setProperty("--join", (100 - 65 * flat) + "%");
+      corner.style.setProperty("--join", (35 + 65 * solid) + "%");
       if (paint && source) {
         // The LAB paint changes every turn. Copy only the part below the fold.
         const x = Math.floor(source.width * SLOPE_X / 397);

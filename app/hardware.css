@@ -437,7 +437,7 @@
   height: 100%;
   padding: 0;
   border: 0;
-  outline: 2px solid var(--pen);
+  outline: calc(2px * var(--rest-depth, 1)) solid var(--pen);
   background: var(--finish, none), var(--case);
   box-shadow:
     inset 6px 6px color-mix(in srgb, var(--shine) var(--rim-strength, 100%), transparent),
@@ -1199,7 +1199,7 @@
 .case-line {
   fill: var(--pen);
   stroke: var(--pen);
-  stroke-width: 4px;
+  stroke-width: calc(4px * var(--rest-depth, 1));
 }
 .case-lip {
   fill: color-mix(in srgb, var(--back, var(--case)) 73%, var(--plastic-shadow));
@@ -1294,11 +1294,13 @@
   stroke: var(--pen);
   stroke-width: 2;
 }
-.shell-reverse .back-plastic {
+/* Each band draws the back through <use>. A copy like that is styled as a tree of its
+   own, so its rules start at .back-art and never look further up the page. */
+.back-art .back-plastic {
   fill: var(--back, var(--case));
   stroke: none;
 }
-.shell-reverse .reverse-recess {
+.back-art .reverse-recess {
   fill: var(--back-edge, var(--shade));
   stroke: var(--edge);
   stroke-width: 1.5;
@@ -1311,57 +1313,65 @@
     color-mix(in srgb, var(--plastic-shadow) var(--tone-start), var(--back, var(--case))),
     color-mix(in srgb, var(--plastic-shadow) var(--tone-end), var(--back, var(--case))));
 }
-.shell-reverse :is(.reverse-slot, .reverse-bay, .reverse-latch) {
+.shell-round.cut {
+  background: none;
+}
+.shell-round svg {
+  fill: color-mix(in srgb, var(--plastic-shadow) var(--tone-start), var(--back, var(--case)));
+  stroke: none;
+}
+.back-art :is(.reverse-slot, .reverse-bay, .reverse-latch) {
   fill: var(--back-edge, var(--shade));
 }
-.shell-reverse .reverse-door {
-  fill: color-mix(in srgb, var(--back, var(--case)) 92%, #ffffff);
+.back-art .reverse-door {
+  fill: var(--door, color-mix(in srgb, var(--back, var(--case)) 92%, #ffffff));
 }
-[data-shell="sunny"] .reverse-door {
-  fill: var(--case);
+[data-shell="sunny"].shell-reverse {
+  --door: var(--case);
 }
-.shell-reverse .reverse-seam {
+.back-art .reverse-seam {
   stroke: var(--back-edge, var(--edge));
   stroke-width: 3;
 }
-.shell-reverse .reverse-label {
+.back-art .reverse-label {
   fill: #33313d;
 }
-.shell-reverse .reverse-print {
+.back-art .reverse-print {
   stroke: #a9a6b8;
 }
-.shell-reverse .reverse-emboss {
+.back-art .reverse-emboss {
   stroke: var(--back-edge, var(--edge));
 }
-.shell-reverse text {
+.back-art text {
   fill: var(--lettering);
   stroke: none;
   text-anchor: middle;
   font: italic 900 19px/1 Arial, sans-serif;
 }
-.shell-reverse .reverse-well { fill: #282631; }
-.shell-reverse .reverse-serial { fill: #f3efe1; stroke: var(--edge); }
-.shell-reverse .serial {
+.back-art .reverse-well { fill: #282631; }
+.back-art .reverse-serial { fill: #f3efe1; stroke: var(--edge); }
+.back-art .serial {
   font: 600 16px var(--font-mono);
   letter-spacing: 2px;
   fill: #393642;
 }
-.shell-reverse .reverse-ridge {
+.back-art .reverse-ridge {
   stroke: color-mix(in srgb, var(--case), white 46%);
   stroke-width: 4;
 }
-.shell-reverse .moulded-rating { stroke: var(--edge); }
-.shell-reverse :is(.moulded-rating, .printed-rating) text {
+.back-art .moulded-rating { stroke: var(--edge); }
+.back-art :is(.moulded-rating, .printed-rating) text {
   text-anchor: start;
   font: 600 9px var(--font-mono);
 }
-.shell-reverse .moulded-rating text, .shell-reverse .reverse-stamp {
+.back-art .moulded-rating text, .back-art .reverse-stamp {
   fill: var(--back-edge, var(--edge));
   text-shadow: 0 1px #fff6;
 }
-.shell-reverse .printed-rating .plate-title { font: 400 16px "Lab Color"; }
-.shell-reverse .reverse-stamp { font: 400 24px "Lab Color"; }
-.shell-reverse .printed-rating .reverse-print { stroke-width: 1; }
+.back-art .printed-rating .plate-title { font: 400 16px "Lab Color"; }
+.back-art .plate-title tspan { font-family: "Lab Playful"; }
+.back-art .reverse-stamp { font: 400 24px "Lab Color"; }
+.back-art .printed-rating .reverse-print { stroke-width: 1; }
 /* All faces turn in the same space. The wall's local Y axis is case depth. */
 .device-rig[data-turning], .shell-body {
   transform-style: preserve-3d;
@@ -1397,9 +1407,6 @@
   transform-origin: 0 0;
   backface-visibility: hidden;
   height: var(--depth);
-  --a: var(--front-a, 100%);
-  --b: var(--front-b, 100%);
-  clip-path: polygon(0 0, 100% 0, 100% var(--b), 0 var(--a));
   background:
     linear-gradient(90deg,
       color-mix(in srgb, var(--plastic-shadow) var(--tone-start), transparent),
@@ -1414,8 +1421,14 @@
   content: "";
   position: absolute;
   inset: 0;
+  background: linear-gradient(var(--pen) 0 0) bottom / 100% 2px no-repeat;
+}
+.shell-wall.trimmed {
+  clip-path: polygon(0 0, 100% 0, 100% var(--front-b), 0 var(--front-a));
+}
+.shell-wall.trimmed::after {
   background: var(--pen);
-  clip-path: polygon(0 calc(var(--a) - 2px), 100% calc(var(--b) - 2px), 100% 100%, 0 100%);
+  clip-path: polygon(0 calc(var(--front-a) - 2px), 100% calc(var(--front-b) - 2px), 100% 100%, 0 100%);
 }
 .shell-wall i {
   position: absolute;
@@ -1470,6 +1483,7 @@
 .power-slider::after { left: 100%; }
 .shell-wheel {
   position: absolute;
+  translate: calc(var(--tuck) * (1 - var(--proud, 1))) 0 var(--at);
   transform-style: preserve-3d;
 }
 .shell-wheel::before, .shell-wheel::after {
@@ -1481,12 +1495,12 @@
   clip-path: var(--cut);
   background: #34313f;
   box-shadow: inset 0 0 0 1px #15141b;
-  transform: translate3d(-50%, -50%, 8px);
+  transform: translate3d(-50%, -50%, 11px);
 }
-.shell-wheel::after { transform: translate3d(-50%, -50%, -8px); }
+.shell-wheel::after { transform: translate3d(-50%, -50%, -11px); }
 .shell-wheel i {
   position: absolute;
-  height: 16px;
+  height: 22px;
   translate: -50% -50%;
   background:
     linear-gradient(90deg, #bab6be 4px, transparent 4px) 0 100% / 30px 4px repeat-x,
@@ -1537,7 +1551,11 @@
   backface-visibility: hidden;
   transition: none;
 }
+/* A solid console has no drawn outline of its own. The same ink goes round whatever
+   shape its faces, sides and cartridge make together, so it never breaks at a join. */
 .console-wrap:has(.device-rig[data-turning]) {
+  filter: drop-shadow(var(--ink) 0 var(--pen)) drop-shadow(calc(-1 * var(--ink)) 0 var(--pen))
+    drop-shadow(0 var(--ink) var(--pen)) drop-shadow(0 calc(-1 * var(--ink)) var(--pen));
   overflow: visible;
   z-index: 6;
 }

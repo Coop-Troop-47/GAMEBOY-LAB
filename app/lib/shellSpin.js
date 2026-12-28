@@ -1,4 +1,5 @@
 import { mountShell } from "./consoleShell";
+import { smooth } from "./numbers";
 import { playAlong, playSound } from "./deskSounds";
 
 // Changing colour: the console is flicked into the air like a coin and comes down
@@ -15,13 +16,13 @@ const turnedBy = (t) => TWIST + (TURNS - TWIST) * (1 - (1 - t) ** 1.45);
 function poseAt(time, hop) {
   if (time < WIND_UP) {
     const t = 1 - (1 - time / WIND_UP) ** 2;
-    return { angle: TWIST * t, y: 0, sx: 1 + 0.018 * t, sy: 1 - 0.04 * t, lift: 1 - 0.7 * t };
+    return { angle: TWIST * t, y: 0, sx: 1 + 0.018 * t, sy: 1 - 0.04 * t, lift: 1 - 0.7 * t, solid: t };
   }
   if (time < IMPACT) {
     const t = (time - WIND_UP) / (IMPACT - WIND_UP);
     const angle = turnedBy(t);
     const height = 4 * t * (1 - t);
-    return { angle, y: -hop * height, sx: 1 + .018 * (1 - t) ** 6, sy: 1 + .02 * height - .04 * (1 - t) ** 6, lift: 1 + 2.4 * height };
+    return { angle, y: -hop * height, sx: 1 + .018 * (1 - t) ** 6, sy: 1 + .02 * height - .04 * (1 - t) ** 6, lift: 1 + 2.4 * height, solid: 1 };
   }
   // It lands flat, gives, and rocks to a stop.
   const t = (time - IMPACT) / (SPIN_DURATION - IMPACT);
@@ -29,7 +30,7 @@ function poseAt(time, hop) {
   const give = Math.sin(t * Math.PI * 4) * fade;
   return {
     angle: TURNS + Math.sin(t * Math.PI * 3) * 13 * fade, y: -7 * Math.sin(Math.min(1, t * 1.6) * Math.PI) * fade,
-    sx: 1 + 0.03 * give, sy: 1 - 0.045 * give, lift: 1 - 0.8 * give,
+    sx: 1 + 0.03 * give, sy: 1 - 0.045 * give, lift: 1 - 0.8 * give, solid: 1 - smooth(t),
   };
 }
 
@@ -60,7 +61,8 @@ export function spinShell(rig, { model, wide, level, from, to, wear }) {
   let face = -1;
   let landed = false;
   function draw(time) {
-    const { angle, y, sx, sy, lift } = poseAt(time, hop);
+    const pose = poseAt(time, hop);
+    const { angle } = pose;
     const next = Math.min(4, Math.max(0, Math.floor((angle + 90) / 180)));
     if (next !== face) {
       face = next;
@@ -68,7 +70,7 @@ export function spinShell(rig, { model, wide, level, from, to, wear }) {
       wear(shown);
       shell.setColour(shown);
     }
-    shell.pose(angle, y, sx, sy, lift);
+    shell.pose(pose);
     if (!landed && time >= IMPACT) {
       landed = true;
       // Over the case, its paint and its print, under the screen and buttons.

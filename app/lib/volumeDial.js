@@ -3,9 +3,11 @@ import { playSound } from "./deskSounds";
 import { animateArms, restGrip } from "./robotArms";
 import { valuesAt } from "./timeline";
 
-const GRIP = 255;
-const STOP = 460;
-const DURATION = 740;
+const GRIP = 340;
+const STOP = 570;
+const DURATION = 960;
+// Just far enough round to show the wheel and the hand on it.
+const TILT = 30;
 
 // Measure once in the contact pose. The browser projects the contact point
 // through the same perspective, drawer translation and scale as the shell.
@@ -14,10 +16,10 @@ function contact(shell, angle) {
   const marker = document.createElement("span");
   marker.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translateZ(${z}px)`;
   shell.body.append(marker);
-  shell.pose(angle, 0);
+  shell.pose({ angle });
   const point = marker.getBoundingClientRect();
   marker.remove();
-  shell.pose(0, 0);
+  shell.pose({ angle: 0, solid: 0 });
   return point;
 }
 
@@ -25,7 +27,7 @@ export function turnDial(rig, model, wide, from, to) {
   const shell = mountShell(rig, model, wide, from);
   const { box, volume } = shell;
   const { hand } = volume;
-  const angle = -hand * 58;
+  const angle = -hand * TILT;
   const { x, y } = contact(shell, angle);
   const centre = box.left + box.width / 2;
   const scale = box.width / shell.width;
@@ -40,15 +42,17 @@ export function turnDial(rig, model, wide, from, to) {
     x: x + hand * (away + 13) * size, y: y + offset, angle: tilt, open,
   });
   const path = [
-    [0, rest, "brake"], [145, hold(-66 * size, 44, 32, 61), "inOut"],
-    [210, hold(-stroke, 12, 23, 6), "land"], [GRIP, hold(-stroke, 9, 1), "swing"],
+    [0, rest, "brake"], [220, hold(-60 * size, 40, 32, 50), "inOut"],
+    [290, hold(-stroke, 14, 23, 6), "land"], [GRIP, hold(-stroke, 9, 1), "swing"],
     [STOP, hold(stroke, 9 + direction * 13, 1), "land"],
-    [515, hold(stroke, 24, 30, 55), "in"], [DURATION, rest],
+    [640, hold(stroke, 22, 30, 50), "in"], [DURATION, rest],
   ];
+  // The case leans round to meet the hand, gives a little under the stroke, and
+  // settles back in one movement.
   const poses = [
-    [0, { angle: 0, y: 0 }, "swing"], [205, { angle, y: 0 }],
-    [STOP, { angle, y: 0 }, "out"], [505, { angle: angle * 1.09, y: direction * 7 }, "swing"],
-    [675, { angle: -angle * .055, y: 0 }, "out"], [DURATION, { angle: 0, y: 0 }],
+    [0, { angle: 0, y: 0, solid: 0 }, "inOut"], [GRIP - 30, { angle, y: 0, solid: 1 }],
+    [GRIP, { angle, y: 0, solid: 1 }, "inOut"], [STOP, { angle: angle * 1.06, y: direction * 2, solid: 1 }, "inOut"],
+    [DURATION, { angle: 0, y: 0, solid: 0 }],
   ];
   const turn = [[GRIP, { level: from }, "swing"], [STOP, { level: to }]];
   const layer = document.createElement("div");
@@ -62,17 +66,11 @@ export function turnDial(rig, model, wide, from, to) {
   sounds.push(playSound("stop", { at: { x }, delay: STOP, loudness: .6 }));
   const ticks = Math.ceil(Math.abs(from - to) / 14);
   for (let i = 0; i < ticks; i++) {
-    sounds.push(playSound("notch", { at: { x }, delay: GRIP + 30 + i * 125 / ticks,
+    sounds.push(playSound("notch", { at: { x }, delay: GRIP + 45 + i * 140 / ticks,
       note: -direction * (i - ticks / 2), loudness: .65 }));
   }
-  let parked = false;
   function draw(time) {
-    const holding = time >= poses[1][0] && time <= STOP;
-    if (!holding || !parked) {
-      const pose = valuesAt(poses, time);
-      shell.pose(pose.angle, pose.y);
-    }
-    parked = holding;
+    shell.pose(valuesAt(poses, time));
     if (time >= GRIP) {
       const { level } = valuesAt(turn, Math.min(time, STOP));
       volume.wheel.style.setProperty("--roll", dialTravel(volume, level));
