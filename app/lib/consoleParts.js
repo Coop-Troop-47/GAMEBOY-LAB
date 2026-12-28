@@ -57,6 +57,13 @@ export function captureCartridge(rig) {
   return copy;
 }
 
+// How wide the LCD's surround is, as a share of its picture. Element sizes like
+// offsetWidth are whole numbers, which is too coarse for something this thin.
+export function rimOf(frame) {
+  const picture = frame.querySelector(".lcd-output").getBoundingClientRect().width;
+  return (frame.getBoundingClientRect().width - picture) / 2 / picture;
+}
+
 const ARM_COLOURS = ["--pen", "--magenta", "--acid", "--cyan"];
 
 // How deep each part sits, as a z-index on the page. The gaps leave room for the
@@ -81,7 +88,6 @@ export function buildConsoleParts(handheld, frame) {
   const form = ["wide", "upright"].find((name) => handheld.classList.contains(name)) ?? "real";
   const wide = form === "wide";
   const lcd = frame.getBoundingClientRect();
-  const picture = frame.querySelector(".lcd-output").offsetWidth;
   const screen = {
     x: (lcd.left - bounds.left) / scale, y: (lcd.top - bounds.top) / scale,
     width: lcd.width / scale, height: lcd.height / scale,
@@ -105,12 +111,17 @@ export function buildConsoleParts(handheld, frame) {
     drawnBoards.before(film);
   }
   const lens = element("part-lens", clone());
-  // One pixel of overlap hides the seam between the lens and the live LCD.
+  // The hole follows the LCD's outline exactly. Any overlap would cover part of the
+  // thin surround, which would then change width as the parts come and go. The LCD has
+  // a lip that tucks under the lens, so nothing shows through the seam.
   const { x, y } = screen;
   const right = x + screen.width;
   const bottom = y + screen.height;
+  const corner = parseFloat(window.getComputedStyle(frame).borderTopLeftRadius) || 0;
+  const round = (across, down) => `a${corner} ${corner} 0 0 1 ${across * corner} ${down * corner}`;
   const opening = `path(evenodd, "M-60 -60H${width + 60}V${height + 60}H-60Z`
-    + `M${x + 1} ${y + 1}H${right - 1}V${bottom - 1}H${x + 1}Z")`;
+    + `M${x + corner} ${y}H${right - corner}${round(1, 1)}V${bottom - corner}${round(-1, 1)}`
+    + `H${x + corner}${round(-1, -1)}V${y + corner}${round(1, -1)}Z")`;
   face.style.clipPath = opening;
   lens.style.clipPath = opening;
   const controls = element("part-controls", clone());
@@ -224,7 +235,7 @@ export function buildConsoleParts(handheld, frame) {
     },
     face, lens, shell, ribbon, latch, mats, screws, cartridge, drawnBoards,
     pull: model === "cgb" ? 1 : -1, scale, width, height, bounds,
-    lcd: { left: lcd.left, top: lcd.top, width: lcd.width, height: lcd.height, rim: (frame.offsetWidth - picture) / 2 / picture },
+    lcd: { left: lcd.left, top: lcd.top, width: lcd.width, height: lcd.height, rim: rimOf(frame) },
     boards: { front, main, jack },
     buttons: [".dpad", ".button-b", ".button-a", "[aria-label=Select]", "[aria-label=Start]"]
       .map((selector) => controls.querySelector(selector)),
