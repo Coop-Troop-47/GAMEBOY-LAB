@@ -1,12 +1,13 @@
 {
-  "version": "4.1.0",
-  "downloadUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/download/v4.1.0/gbc-lab.html",
-  "notesUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/tag/v4.1.0",
+  "version": "4.1.1",
+  "downloadUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/download/v4.1.1/gbc-lab.html",
+  "notesUrl": "https://github.com/Coop-Troop-47/GAMEBOY-LAB/releases/tag/v4.1.1",
   "changes": [
-    "Game Boy Color saves preserve the last tile data across frames.",
-    "Games that change horizontal scroll mid-line spend less time recalculating display timing.",
-    "Full screen resizes the LCD buffer in fewer steps and settles at full resolution.",
-    "Cartridge insertion follows the motion of the cartridge in both directions of a console change.",
-    "The library keeps cover art and game details in memory and reads each game when you play it."
+    "Coming from version 3? Version 4 has no built-in games. To keep playing those, keep a copy of this file somewhere safe.",
+    "Press Download all saves before you update. If your saves are missing afterwards, use Restore backup and add your games again.",
+    "New in version 4: pick up cartridges, swap consoles and watch robotic arms take the whole thing apart.",
+    "Up to ten save states per game, and Resume picks up where you left off.",
+    "Gamepads, sideways phone controls, new shell colours, desk sounds, screenshots and clips.",
+    "New in 4.1.1: the screen rattles inside the console as the arms shake it, and its border keeps one width."
   ]
 }
