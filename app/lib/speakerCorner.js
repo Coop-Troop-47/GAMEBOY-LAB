@@ -33,7 +33,7 @@ export function speakerCorner(body, handheld, depth) {
   corner.style.clipPath = `polygon(180px ${cut(180) - 1}px,450px ${cut(450) - 1}px,450px 710px,180px 710px)`;
   const face = `polygon(-100px -100px,450px -100px,450px ${cut(450)}px,100px ${cut(100)}px,-100px 740px)`;
   body.append(corner);
-  let paint;
+  let paint, source;
   function copySurface() {
     corner.replaceChildren();
     // No second display, controls or input targets. Only the plastic, ink
@@ -47,6 +47,7 @@ export function speakerCorner(body, handheld, depth) {
     corner.append(grille);
     const canvas = corner.querySelector(".shell-paint canvas");
     paint = canvas?.getContext("2d");
+    source = canvas && handheld.querySelector(".shell-paint canvas");
   }
   copySurface();
   let visible;
@@ -71,8 +72,13 @@ export function speakerCorner(body, handheld, depth) {
       corner.style.setProperty("--rest-depth", flat);
       corner.style.setProperty("--rim-strength", strength);
       corner.style.setProperty("--join", (100 - 65 * flat) + "%");
-      const canvas = paint && handheld.querySelector(".shell-paint canvas");
-      if (canvas) paint.drawImage(canvas, 0, 0);
+      if (paint && source) {
+        // The LAB paint changes every turn. Copy only the part below the fold.
+        const x = Math.floor(source.width * SLOPE_X / 397);
+        const y = Math.floor(source.height * 562 / 652);
+        const w = source.width - x, h = source.height - y;
+        paint.drawImage(source, x, y, w, h, x, y, w, h);
+      }
     },
   };
 }

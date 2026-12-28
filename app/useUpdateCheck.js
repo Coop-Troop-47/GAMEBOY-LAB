@@ -10,19 +10,18 @@ export function useUpdateCheck() {
   useEffect(() => {
     if (BUILT_IN_COUNT) return;
     let stopped = false;
-    let requested = false;
+    let controller;
     let offered = "";
     let due = Date.now() + 1200;
     let timer;
     const schedule = () => {
       window.clearTimeout(timer);
-      if (stopped || requested || document.hidden || !window.navigator.onLine) return;
+      if (stopped || controller || document.hidden || !window.navigator.onLine) return;
       timer = window.setTimeout(check, Math.max(0, due - Date.now()));
     };
     async function check() {
       if (document.hidden || !window.navigator.onLine) return;
-      requested = true;
-      const controller = new window.AbortController();
+      controller = new window.AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 12000);
       try {
         const update = await findAvailableUpdate(window.fetch, controller.signal);
@@ -34,7 +33,7 @@ export function useUpdateCheck() {
         // Offline play is unaffected.
       } finally {
         window.clearTimeout(timeout);
-        requested = false;
+        controller = null;
         due = Date.now() + CHECK_INTERVAL;
         schedule();
       }
@@ -44,6 +43,7 @@ export function useUpdateCheck() {
     schedule();
     return () => {
       stopped = true;
+      controller?.abort();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", schedule);
       window.removeEventListener("online", schedule);
