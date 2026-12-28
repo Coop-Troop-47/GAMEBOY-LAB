@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { BUILT_IN_COUNT, listBuiltInRoms } from "./lib/builtInRoms";
 import { createLabel, isCurrentLabel } from "./lib/labels/label";
-import { listLibraryRoms, putLibraryRom, removeLibraryRom, sortLibraryRecords } from "./lib/romLibrary";
+import { librarySummary, listLibraryRoms, updateLibraryLabel, removeLibraryRom, sortLibraryRecords } from "./lib/romLibrary";
 import { waitForMotion } from "./lib/motion";
 import { REMOVE_TIME } from "./lib/removeCartridge";
-import { libraryRecordHasBattery } from "./lib/saveSlots";
 
 function createBuiltInLibraryRecord(entry, existing = null) {
   return {
@@ -33,20 +32,23 @@ export function useLibrary() {
   const [removingLibraryId, setRemovingLibraryId] = useState(null);
   const [deletingLibraryId, setDeletingLibraryId] = useState(null);
   const [activeLibraryId, setActiveLibraryId] = useState("");
+  const updateShelf = useCallback((record) => {
+    const summary = record.builtIn ? record : librarySummary(record);
+    setLibraryRoms((records) => sortLibraryRecords([
+      ...records.filter((item) => item.id !== summary.id), summary,
+    ], "recent"));
+  }, []);
+
   const refreshLibrary = useCallback(async () => {
     try {
       const storedRecords = await listLibraryRoms();
       const refreshedStoredRecords = await Promise.all(storedRecords.map(async (record) => {
-        const withCapabilities = {
-          ...record,
-          battery: libraryRecordHasBattery(record),
-        };
-        if (record.artworkSource !== "generated" || isCurrentLabel(record.artwork)) return withCapabilities;
+        if (record.artworkSource !== "generated" || isCurrentLabel(record.artwork)) return record;
         const seed = String(record.id || "").split(":").at(-1).split("-")[0] || record.title;
         const artwork = createLabel(record.title, record.system, seed);
-        const refreshed = { ...withCapabilities, artwork };
+        const refreshed = { ...record, artwork };
         try {
-          await putLibraryRom(refreshed);
+          await updateLibraryLabel(record.id, artwork);
         } catch {
           // The refreshed label can still be used for this session.
         }
@@ -112,7 +114,7 @@ export function useLibrary() {
   ]);
 
   return {
-    libraryRoms, setLibraryRoms, libraryReady, libraryStatus, setLibraryStatus, libraryQuery,
+    libraryRoms, updateShelf, libraryReady, libraryStatus, setLibraryStatus, libraryQuery,
     libraryCount: libraryReady ? libraryRoms.length : BUILT_IN_COUNT,
     setLibraryQuery, libraryFilter, setLibraryFilter, removingLibraryId, setRemovingLibraryId,
     deletingLibraryId, activeLibraryId, setActiveLibraryId, refreshLibrary, removeFromLibrary,

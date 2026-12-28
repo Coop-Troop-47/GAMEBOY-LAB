@@ -30,6 +30,7 @@ async function recordTeardown(page, name) {
         face: box(".part-face"),
         lens: box(".part-lens"),
         counts: ["circuit", "mat", "screw", "shell", "ribbon"].map((part) => document.querySelectorAll(`.part-${part}`).length),
+        bufferWidth: lcd.width,
         lcdWidth: window.lcdPose(lcd).width,
         lcdUpright: window.lcdPose(lcd).cos,
         lcdVisible: window.getComputedStyle(lcd).visibility === "visible",
@@ -65,6 +66,15 @@ test("robotic arms take the console apart for screen-only mode and rebuild it", 
     }
     for (const name of ["Screen only", "Show console"]) {
       const frames = await recordTeardown(page, name);
+      const reused = frames.some((frame, i) => i > 0
+        && frame.bufferWidth === frames[i - 1].bufferWidth
+        && Math.abs(frame.lcdWidth - frames[i - 1].lcdWidth) >= 1);
+      assert.ok(reused, "the drawing buffer is reused during small scale changes");
+      await page.waitForFunction(() => {
+        const lcd = document.querySelector(".device-rig .lcd-output");
+        return lcd.dataset.lcdRenderer === "2d-fallback"
+          || Math.abs(lcd.width - Math.round(lcd.getBoundingClientRect().width * window.devicePixelRatio)) <= 1;
+      }, null, { timeout: 1500 });
       const moving = frames.filter((frame) => frame.layers);
       assert.ok(moving.length > 10, "the parts are visible");
       assert.ok(moving.every((frame) => frame.arms === 2 && !frame.shellVisible));
@@ -452,4 +462,24 @@ test("a queued zoom survives a replaced slide and a paused effect without a seco
   await page.locator('.topbar [aria-label="Show console"]:enabled').waitFor({ timeout: 7000 });
   await page.evaluate(() => window.slide.cancel());
   assert.equal(await page.locator(".console-parts, #options-drawer.open").count(), 0);
+});
+
+test("the cartridge slide owns startup even when the browser delays its finish", async (t) => {
+  const page = await openDesk(t);
+  const cart = await addCart(page, { title: "WAITFORCART", program: PROGRAMS.flicker });
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName !== "cartridge-slide-in") return;
+      window.slide = event.target.getAnimations().find((animation) => animation.animationName === event.animationName);
+      window.slide.pause();
+    });
+  });
+  await cart.click();
+  await page.waitForFunction(() => window.slide?.playState === "paused");
+  const duration = await page.evaluate(() => window.slide.effect.getTiming().duration);
+  await page.waitForTimeout(duration + 50);
+  assert.equal(await page.locator(".cartridge-inserting").count(), 1);
+  await page.evaluate(() => window.slide.finish());
+  await page.waitForFunction(() => !document.querySelector(".cartridge-inserting"));
+  await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
 });

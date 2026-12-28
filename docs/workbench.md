@@ -311,6 +311,13 @@ the emulator framebuffer, save previews or LCD persistence history.
   or is cancelled. The model swap and the shell turn use the same completion
   for cleanup. The save ring reports its return directly. Each component still
   owns its own poses and timing.
+- `useCartridge.js` owns the slide into the console for new and returning
+  games. Await `startInsertion()` for a newly loaded cartridge. The slide
+  reports completion through its CSS animation. The duration and the
+  contact cue live together in `lib/seatImpact.js`.
+- The shelf holds summaries for imported games. Read the bytes with
+  `getLibraryRom(id)` when needed. Use `updateShelf` after storing a game
+  so the shelf refreshes that entry without scanning the entire library.
 - `usePreferences.js` reads and validates stored settings before first paint.
   Add defaults and validation there. `useGameAudio.js` owns playback and
   uses the same rate-adjusted presets for the worklet and fallback.

@@ -1,5 +1,14 @@
 # GAMEBOY LAB Emulation Audit
 
+## Color tile selection in 4.1.0
+
+Both Color misses in the 26 December table now match. During a tile select
+change, signed background reads were replacing a byte left by an unsigned tile
+or sprite. Preserving it through the following line fixes the eight pixels at
+x=16 on line 128 and x=8 on line 64 in the window test. The fast and detailed
+paths now keep that byte and both tile planes in save states. The two DMG-blob
+differences remain. See the [4.1.0 results](release/v4.1.0.md#measurements).
+
 ## Blank LCD — 2026-12-26
 
 The screen now goes blank while a game has the LCD switched off, and for the

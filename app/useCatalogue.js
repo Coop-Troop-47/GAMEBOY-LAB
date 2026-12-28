@@ -24,7 +24,7 @@ export function useCatalogue({
   const { cartridgeSwitchingRef, cartridgeStartingRef } = cartridge;
   const { pauseGame, resumeGame } = pause;
   const {
-    libraryRoms, setLibraryStatus, refreshLibrary, libraryFilter, setLibraryFilter, libraryQuery, setLibraryQuery,
+    libraryRoms, setLibraryStatus, updateShelf, libraryFilter, setLibraryFilter, libraryQuery, setLibraryQuery,
   } = library;
   // A second file can arrive before the first read has even shown the overlay.
   // Only the accepted file may pause the game or change the scene.
@@ -169,10 +169,10 @@ export function useCatalogue({
       await waitForMotion(PAINT_TIME);
       if (activeFileRef.current !== file) return;
 
-      await putLibraryRom(createLibraryRecord({
+      const stored = await putLibraryRom(createLibraryRecord({
         id: key, fileName: file.name, title, header, rom: bytes, artwork, artworkSource, addedAt, lastPlayedAt: 0,
       }));
-      await refreshLibrary();
+      updateShelf(stored);
       if (activeFileRef.current !== file) return;
       const shelved = shelve(labelled, "shelving");
       setLibraryStatus(`${title.toUpperCase()} · ADDED TO LIBRARY`);
@@ -203,7 +203,7 @@ export function useCatalogue({
     newEmulator,
     openShelfAt,
     pauseGame,
-    refreshLibrary,
+    updateShelf,
     resumeGame,
   ]);
 

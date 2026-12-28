@@ -3,6 +3,7 @@ import { CGB_COMPATIBILITY_PALETTES, GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib
 import { modelLabel } from "./lib/format";
 import { describeSkipped } from "./lib/saveArchive";
 import { saveStore } from "./lib/saveStore";
+import { INSERTION_MS } from "./lib/seatImpact";
 import { createEmulator } from "./lib/session";
 import { CartridgeDock } from "./CartridgeControls";
 import { CataloguingOverlay } from "./CataloguingOverlay";
@@ -69,7 +70,8 @@ export default function Emulator() {
     emulatorRef, romRef, runningRef, pausedRef, modelRef, boot, clock,
     model, info, status, setStatus, running, paused, pauseReason, diagnostics, setDiagnostics, resumeOffer,
   } = session;
-  const cartridge = useCartridge({ hints, romRef });
+  const deviceRigRef = useRef(null);
+  const cartridge = useCartridge({ hints, romRef, deviceRigRef });
   const {
     cartridgeSwitchingRef, cartridgeStartingRef, pauseOnStartupRef, hintsRef,
     cartridgePresent, cartridgeInserting, cartridgeSwitching, cartridgeStarting, cartridgeBusy,
@@ -78,7 +80,6 @@ export default function Emulator() {
   } = cartridge;
 
   const fileRef = useRef(null);
-  const deviceRigRef = useRef(null);
   const menuInputRef = useRef(null);
 
   const touch = useMediaQuery(TOUCH_MEDIA);
@@ -152,9 +153,11 @@ export default function Emulator() {
     (nextModel) => createEmulator(nextModel, compatibilityPalette, audioRef.current.context?.sampleRate),
     [audioRef, compatibilityPalette],
   );
+  const frameLoopActive = running && !paused && !gameHeld && !cartridgeSwitching;
   const {
     bindingTarget, setBindingTarget, pressedButtons, pressButton, connectedPad, pollGamepads,
   } = useGameInput({
+    frameLoopActive,
     emulatorRef, startAudio, keyBindings, setKeyBindings: setPreference.keyBindings, menuInputRef,
     // Full screen has no buttons to hear, unless they are on a touch screen.
     buttonSounds: preferences.buttonSounds && (viewMode === "console" || touch),
@@ -242,7 +245,7 @@ export default function Emulator() {
 
   const resolvedTheme = useDeskTheme(theme);
   useFrameLoop({
-    active: running && !paused && !gameHeld && !cartridgeSwitching, held: gameHeld,
+    active: frameLoopActive, held: gameHeld,
     emulatorRef, runningRef, pausedRef, cartridgeSwitchingRef, cartridgeStartingRef, pauseOnStartupRef,
     clock, boot, audio, display, title: info.title, preferences, showTechnicalReadout,
     finishCartridgeStartup, revealCartridgeScreen, setDiagnostics, setStatus, pollGamepads,
@@ -347,6 +350,7 @@ export default function Emulator() {
           className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeScreenCovered ? "cartridge-screen-covered" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
           onWheel={resizeWithWheel}
           style={{
+            "--insert-duration": `${INSERTION_MS}ms`,
             "--console-scale": consoleScale,
             "--screen-only-scale": integerScaling ? 1 : manualScale / 100,
             "--console-offset-y": `${consoleOffsetY}px`,
