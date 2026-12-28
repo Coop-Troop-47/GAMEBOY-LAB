@@ -1,4 +1,4 @@
-export const APP_VERSION = "4.1.0";
+export const APP_VERSION = "4.1.1";
 export const UPDATE_MANIFEST_URL = (
   "https://gist.githubusercontent.com/Coop-Troop-47/"
   + "64fa2980b0470b40effecf6ae77787fb/raw/update-manifest.json"
