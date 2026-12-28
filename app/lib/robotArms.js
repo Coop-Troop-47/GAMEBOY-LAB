@@ -100,7 +100,7 @@ export function restGrip(side, centre, spread, size) {
 // Read the sounds off the movement: a motor is as loud as its hand is fast and
 // winds up with it, straining a little more as the hand rises, and a jaw sounds
 // whenever it closes on something or lets it go.
-function armSounds(poses, frames, duration, at) {
+function armSounds(poses, frames, duration, at, sounds) {
   const steps = [];
   for (let i = 0; i < poses.length; i += NOTE_FRAMES) {
     const { x, y } = poses[i];
@@ -109,10 +109,12 @@ function armSounds(poses, frames, duration, at) {
     const height = clamp(1 - y / window.innerHeight, 0, 1);
     steps.push([Math.sqrt(Math.min(1, speed)), Math.min(1, speed) * 12 + height * 3]);
   }
-  playAlong("motor", steps, duration, { at });
+  sounds.push(playAlong("motor", steps, duration, { at }));
   for (let i = 1; i < poses.length; i += 1) {
     const holding = poses[i].open < GRIPPING;
-    if (holding !== poses[i - 1].open < GRIPPING) playSound(holding ? "grab" : "letGo", { at, delay: frames[i] });
+    if (holding !== (poses[i - 1].open < GRIPPING)) {
+      sounds.push(playSound(holding ? "grab" : "letGo", { at, delay: frames[i] }));
+    }
   }
 }
 
@@ -124,9 +126,10 @@ const nearest = (angle, last) => angle - 2 * Math.PI * Math.round((angle - last)
 // right arm share the left arm's artwork and elbow direction. The rear jaws go in
 // a layer of their own, behind whatever the hands hold. `front` and `back` hold a
 // layer for each hand.
-export function animateArms([frontLeft, frontRight], [backLeft, backRight], hands, { centre, spread, bend, size, duration }) {
+export function animateArms([frontLeft, frontRight], [backLeft, backRight], hands, { centre, spread, bend, size, duration, sounds = [] }) {
   const animations = [];
   for (const [side, steps, front, back] of [[-1, hands.left, frontLeft, backLeft], [1, hands.right, frontRight, backRight]]) {
+    if (!steps) continue;
     const shoulderX = -spread;
     const frames = [];
     for (let time = 0; time < duration; time += FRAME) frames.push(time);
@@ -143,7 +146,7 @@ export function animateArms([frontLeft, frontRight], [backLeft, backRight], hand
       const shoulder = { x: shoulderX, y: Math.min(-90 * size, wrist.y - 200 * size) };
       return { ...hand, angle, wrist, shoulder, reach: Math.hypot(wrist.x - shoulder.x, wrist.y - shoulder.y) };
     });
-    armSounds(poses, frames, duration, { x: centre + side * spread });
+    armSounds(poses, frames, duration, { x: centre + side * spread }, sounds);
     const reach = Math.max(...poses.map((pose) => pose.reach));
     const length = Math.hypot(reach / 2, bend);
     const { arm, behind, parts } = buildArm(side, length, size);

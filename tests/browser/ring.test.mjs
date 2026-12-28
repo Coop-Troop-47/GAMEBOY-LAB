@@ -22,6 +22,7 @@ async function saveMany(page, count) {
 const watch = (page) => page.evaluate(() => {
   window.cancelAnimationFrame(window.ringWatch);
   window.ringFrames = [];
+  window.worstStretch = 0;
   // This runs before anything moves, so it finds what the last frame left on the screen.
   let last = window.performance.now();
   const sample = (time) => {
@@ -29,7 +30,11 @@ const watch = (page) => page.evaluate(() => {
     const parts = {};
     for (const cart of document.querySelectorAll(".ring-cart")) {
       if (cart.style.visibility === "hidden") continue;
-      const { m41, m42, m43 } = new window.DOMMatrix(cart.style.transform);
+      const matrix = new window.DOMMatrix(cart.style.transform);
+      const { m41, m42, m43 } = matrix;
+      const width = Math.hypot(matrix.m11, matrix.m12, matrix.m13);
+      const depth = Math.hypot(matrix.m31, matrix.m32, matrix.m33);
+      window.worstStretch = Math.max(window.worstStretch, Math.abs(width - depth));
       parts[cart.dataset.id] = [m41, m42, m43];
     }
     parts.console = [document.querySelector(".handheld").getBoundingClientRect().top];
@@ -171,6 +176,7 @@ test("nothing jumps when the ring is interrupted at any moment", async (t) => {
   await page.waitForTimeout(80);
   await press(".ring-close");
   await page.locator(".save-ring").waitFor({ state: "detached" });
+  assert.ok(await page.evaluate(() => window.worstStretch < 1e-5), "depth follows the cartridge through every turn");
   const [snap, ...where] = await worstSnap(page);
   assert.ok(snap < 3, `snapped by ${snap.toFixed(1)}: ${JSON.stringify(where)}`);
   assert.equal(await page.locator(".device-rig[data-inspecting]").count(), 0);

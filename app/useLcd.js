@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
-import { LCDShaderRenderer } from "./lib/lcdShader";
-import { drawBlankScreen, drawDropScreen, drawPausedFrame, drawResumeMenu, drawWaitingScreen, PAUSE_STEP_MS, PAUSE_STEPS } from "./lib/screenScenes";
+import { blankPixels, LCDShaderRenderer } from "./lib/lcdShader";
+import { drawDropScreen, drawPausedFrame, drawResumeMenu, drawWaitingScreen, PAUSE_STEP_MS, PAUSE_STEPS } from "./lib/screenScenes";
 
 const DMG_LCD_CONTRAST_BASE = 150;
 const DMG_SHARP_CONTRAST_BASE = 112;
@@ -17,12 +17,10 @@ export function useLcd({
     hints, lcdMode, ghostingEnabled, ghostStrength, dmgContrastAdjustment, cgbColorCorrection,
   } = preferences;
   const canvasRef = useRef(null);
-  const transitionCanvasRef = useRef(null);
   const sourceCanvasRef = useRef(null);
   const screenFrameRef = useRef(null);
   const lcdRendererRef = useRef(null);
   const correctedFrameRef = useRef(null);
-  const transitionFrameTimerRef = useRef(0);
   const pauseStepRef = useRef(PAUSE_STEPS);
   const dmgContrastBase = lcdMode === "response"
     ? DMG_LCD_CONTRAST_BASE
@@ -30,7 +28,7 @@ export function useLcd({
   const menuRevealRef = useRef(0);
   const effectiveDmgContrast = dmgContrastBase + dmgContrastAdjustment;
 
-  const presentFrame = useCallback(({ resetHistory = false } = {}) => {
+  const presentFrame = useCallback(({ resetHistory = false, frames = 1 } = {}) => {
     const renderer = lcdRendererRef.current;
     if (!renderer) return;
     const emulator = emulatorRef.current;
@@ -51,53 +49,10 @@ export function useLcd({
       }
       current = corrected;
     }
-    renderer.uploadFrame(current, { resetHistory });
+    renderer.uploadFrame(current, { resetHistory, frames });
   }, [cgbColorCorrection]);
 
   const resetPersistence = useCallback(() => lcdRendererRef.current?.resetPersistence(), []);
-  useEffect(() => () => window.clearTimeout(transitionFrameTimerRef.current), []);
-
-  const captureDisplayTransition = useCallback(() => {
-    const source = canvasRef.current;
-    const transition = transitionCanvasRef.current;
-    if (!source || !transition) return;
-    window.clearTimeout(transitionFrameTimerRef.current);
-    try {
-      lcdRendererRef.current?.render();
-      transition.width = source.width;
-      transition.height = source.height;
-      const context = transition.getContext("2d", { alpha: false });
-      context.drawImage(source, 0, 0, transition.width, transition.height);
-      transition.classList.remove("is-fading");
-      transition.classList.add("is-active");
-    } catch {
-      transition.classList.remove("is-active", "is-fading");
-    }
-  }, []);
-
-  const releaseDisplayTransition = useCallback(() => {
-    const transition = transitionCanvasRef.current;
-    if (!transition?.classList.contains("is-active") || transition.classList.contains("is-fading")) return;
-    window.requestAnimationFrame(() => {
-      transition.classList.add("is-fading");
-      window.clearTimeout(transitionFrameTimerRef.current);
-      transitionFrameTimerRef.current = window.setTimeout(() => {
-        transition.classList.remove("is-active", "is-fading");
-        const context = transition.getContext("2d");
-        context?.clearRect(0, 0, transition.width, transition.height);
-      }, 190);
-    });
-  }, []);
-
-  const clearDisplayTransition = useCallback(() => {
-    window.clearTimeout(transitionFrameTimerRef.current);
-    transitionFrameTimerRef.current = 0;
-    const transition = transitionCanvasRef.current;
-    if (!transition) return;
-    transition.classList.remove("is-active", "is-fading");
-    const context = transition.getContext("2d");
-    context?.clearRect(0, 0, transition.width, transition.height);
-  }, []);
 
   const uploadSoftwareScreen = useCallback((resetHistory = false) => {
     const source = sourceCanvasRef.current;
@@ -112,13 +67,10 @@ export function useLcd({
 
   // A stopped or paused core may not supply a fresh frame for some time.
   const clearLcd = useCallback((nextModel) => {
-    const context = sourceCanvasRef.current?.getContext("2d", { alpha: false });
-    if (!context) return;
-    drawBlankScreen(context, nextModel);
-    uploadSoftwareScreen(true);
-  }, [uploadSoftwareScreen]);
+    lcdRendererRef.current?.uploadFrame(blankPixels(nextModel), { resetHistory: true });
+  }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const source = sourceCanvasRef.current;
     if (!canvas || !source) return undefined;
@@ -149,14 +101,15 @@ export function useLcd({
     return () => window.cancelAnimationFrame(frame);
   }, [pauseShown]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     lcdRendererRef.current?.setOptions({
       model,
       lcdEnabled: lcdMode === "response",
       ghostEnabled: ghostingEnabled,
       ghostStrength: ghostStrength / 100,
       dmgContrast: effectiveDmgContrast / 100,
-      pausePainter: paused && running && !cartridgeSwitching
+      covered: (cartridgeSwitching || cartridgeScreenCovered) && !pauseShown,
+      pausePainter: pauseShown
         ? (frame) => resumeOffer
           ? drawResumeMenu(frame, model, resumeOffer, menuRevealRef.current)
           : drawPausedFrame(
@@ -165,6 +118,7 @@ export function useLcd({
         : null,
     });
   }, [
+    pauseShown,
     cartridgeScreenCovered,
     cartridgeSwitching,
     hints,
@@ -276,8 +230,8 @@ export function useLcd({
 
   return {
     sharpDmgContrast: (DMG_SHARP_CONTRAST_BASE + dmgContrastAdjustment) / 100,
-    canvasRef, transitionCanvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
-    resetPersistence, captureDisplayTransition, releaseDisplayTransition, clearDisplayTransition,
+    canvasRef, sourceCanvasRef, screenFrameRef, lcdRendererRef, presentFrame,
+    resetPersistence,
     clearLcd, uploadSoftwareScreen,
   };
 }

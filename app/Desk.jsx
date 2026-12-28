@@ -4,28 +4,29 @@ import "./hardware.css";
 import "./teardown.css";
 import "./drawers.css";
 
-// Ten-unit capitals with the same cut corners as the handheld shell.
+import { LAB_BADGE } from "./lib/labPaint";
+
+// Thirteen rows, like the print on the beaker. Coalesce each run into one path.
 const glyphs = {
-  G: "M2 0h6v2.5H3v5h2.5V6.3H4V4h4v6H0V2Z",
-  A: "M0 2l2-2h4l2 2v8H5.3V7.5H2.7V10H0Zm2.7.5V5h2.6V2.5Z",
-  M: "M0 10V0h3l2 3 2-3h3v10H7.3V4L5 7.2 2.7 4v6Z",
-  E: "M0 0h7.5v2.5H2.8v1.3h4V6h-4v1.5h4.7V10H0Z",
-  B: "M0 0h6.5L8 1.5v2.2L6.7 5 8 6.3v2.2L6.5 10H0Zm2.8 2.3v1.6h2.5V2.3Zm0 3.8v1.6h2.5V6.1Z",
-  O: "M2 0h6v8l-2 2H0V2Zm.8 2.5v5h2.4v-5Z",
-  Y: "M0 0h2.8v3l1.4 1.5L5.6 3V0h2.8v4L5.6 7v3H2.8V7L0 4Z",
-  L: "M0 0h2.8v7.4H7V10H0Z",
+  G: ["..#######", ".########", "###......", "###......", "###......", "###.#####", "###.#####", "###...###", "###...###", "###...###", "###...###", ".########", "..#######"],
+  A: LAB_BADGE.map(row => row.slice(25, 34)),
+  M: ["###.....###", "####...####", "#####.#####", "###########", "###.###.###", "###..#..###", ...Array(7).fill("###.....###")],
+  E: ["########", "########", "###.....", "###.....", "###.....", "#######.", "#######.", "###.....", "###.....", "###.....", "########", "########", "########"],
+  B: LAB_BADGE.map(row => row.slice(35)),
+  O: ["..#####..", ".#######.", ...Array(9).fill("###...###"), ".#######.", "..#####.."],
+  Y: [...Array(4).fill("###...###"), ".###.###.", ".#######.", "..#####..", ...Array(6).fill("...###...")],
 };
+const ink = rows => rows.map((row, y) => Array.from(row.matchAll(/#+/g),
+  run => `M${run.index} ${y}h${run[0].length}v1h-${run[0].length}Z`).join("")).join("");
+const game = ink(LAB_BADGE.map((_, y) => Array.from("GAMEBOY", c => glyphs[c][y]).join("..")));
+const lab = ink(LAB_BADGE.map(row => row.slice(15)));
 
 export function Wordmark() {
-  const letters = (text, positions) =>
-    Array.from(text, (letter, i) => (
-      <path key={letter} d={glyphs[letter]} transform={`translate(${positions[i]} 2)`} />
-    ));
   return (
-    <svg className="wordmark" viewBox="0 0 97 14" role="img" aria-label="GAMEBOY LAB" fillRule="evenodd">
-      <g fill="currentColor">{letters("GAMEBOY", [0, 9, 18, 29, 37.5, 46.5, 55.5])}</g>
-      <path fill="var(--pen)" d="M67 0h30v11l-3 3H67Z" />
-      <g fill="var(--acid)">{letters("LAB", [70, 78, 87])}</g>
+    <svg className="wordmark" viewBox="0 0 116 19" role="img" aria-label="GAMEBOY LAB" shapeRendering="crispEdges">
+      <path fill="currentColor" d={game} transform="translate(0 3)" />
+      <path fill="var(--pen)" d="M80 0H116V16H113V19H80Z" />
+      <path fill="var(--acid)" d={lab} transform="translate(83 3)" />
     </svg>
   );
 }

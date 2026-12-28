@@ -7,20 +7,17 @@ const INK = "#1d1a26";
 const place = (art, x, y, scale = 1, turn = 0) =>
   `<g transform="translate(${x} ${y})${turn ? ` rotate(${turn})` : ""} scale(${scale})">${art}</g>`;
 
-// Our own ball: a wavy band and a yellow stripe. Its origin is its middle, and it is 236 units across.
-const BALL = `<g transform="rotate(-6)" stroke="#17131c" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">
-  <circle r="118" fill="#f7f5ee"/>
-  <path fill="#e8302c" stroke="none" d="M-118 7c9 6 22 14 35 14c16 1 27-7 42-12c15-4 25-14 41-14c16 0 26 10 41 14c15 5 26 13 42 12c13 0 26-8 35-14c0-4 1-10 0-15c-9-25-12-47-28-68c-13-17-30-26-50-35c-13-6-25-7-40-7c-15 0-27 1-40 7c-20 9-37 18-50 35c-16 21-19 43-28 68c-1 5 0 11 0 15z" />
-  <path fill="#ffc52e" stroke="none" d="M-20 -116c16 0 30 0 40 0c3 17 7 44 10 69c1 19 2 39 2 53c-8-4-20-11-32-11c-12 0-24 7-32 11c0-14 1-34 2-53c3-25 7-52 10-69z"/>
-  <path fill="none" stroke-width="16.25" d="M-118 7c9 6 22 14 35 14c16 1 27-7 42-12c15-4 25-14 41-14c16 0 26 10 41 14c15 5 26 13 42 12c13 0 26-8 35-14" />
-  <circle r="118" fill="none"/></g>`;
-// The same ball in full flight, with its wake behind it.
-const FLYING_BALL = `<path fill="#1b1a1f" d="M846 760C862.5 759.2 887.2 757.9 905 770C932.8 788.9 921.2 827.5 930 860C951 937.4 971.4 1020.6 985 1076C939.8 1005.6 899.1 942.2 872 900C920 1017.6 963.2 1123.4 992 1194C896 1143.6 809.6 1098.2 752 1068C804.8 1108.8 852.3 1145.5 884 1170C794.4 1142 713.8 1116.8 660 1100C678.4 1114.4 695 1127.4 706 1136C668.1 1130.9 611.3 1123.3 560 1108C507.7 1092.4 466.6 1078.3 420 1050C384.9 1028.7 352 999.5 330 980C536.4 892 722.2 812.8 846 760z"/>
-  <ellipse cx="560" cy="770" rx="306" ry="306" fill="#1b1a1f"/>
-  <ellipse cx="562" cy="768" rx="290" ry="288" fill="#fffdf8"/>
-  <path fill="#f0412a" d="M338 952C323.6 932 302.1 902 290 870C278.3 839.1 273.8 813 272 780C270.3 747.5 272.1 721.5 280 690C288.6 655.6 300.3 629.5 320 600C342.6 566.1 377 538.5 400 520C520 520 628 520 700 520C688.2 553 670.5 602.5 640 640C605.9 681.9 560.6 694.4 520 730C485.6 760.2 458.2 783.9 430 820C411.5 843.8 401.3 865.3 384 890C368.1 912.8 350 936.3 338 952z"/>
-  <path fill="#f7a823" d="M300 884C293.9 867.9 284.7 843.7 280 820C275.8 798.7 274.7 775.5 274 760C291.1 755.6 316.8 748.9 340 740C370 728.4 394 718.9 420 700C444.7 682 459.9 663 480 640C503.7 612.9 525.5 581.2 540 560C572 560 600.8 560 620 560C607.9 592.8 589.8 642 560 680C533.3 714.1 504.4 733.6 470 760C439.1 783.7 411.4 797 380 820C350.3 841.8 320.1 867.1 300 884z"/>
-  <path fill="#1b1a1f" d="M326 936C335.6 912.9 349.9 878.4 370 850C393.6 816.8 419.2 796.7 450 770C487 737.9 523.9 723.1 560 690C591.9 660.7 614.4 635 640 600C660.1 572.6 678 541 690 520C718 520 743.2 520 760 520C755 551.6 747.5 599 730 640C709.6 687.8 684.9 721.6 650 760C615.6 797.9 582.1 820.9 540 850C505.5 873.9 472.1 882.9 440 910C410 935.3 384.8 969.3 368 992C362.1 986.1 353.2 977.3 346 968C337.7 957.2 330.7 944.5 326 936z"/>`;
+// On the lens the real lamp replaces the printed button.
+const waveEmblem = (button) => `<g transform="rotate(-12)" stroke="#302937" stroke-width="13" stroke-linejoin="round">
+  <circle r="112" fill="#f4eed9"/>
+  <path fill="#df4746" d="M-112 0A112 112 0 0 1 112 0Q66 30 0 0Q-62 -26 -112 0Z"/>
+  <path stroke="none" fill="#eaaf47" d="M-83 -24Q-51 -91 22 -91Q-34 -76 -52 -27Z"/>
+  <path stroke="none" fill="#c9c5b8" d="M-65 60Q16 113 90 28Q40 146 -65 60Z"/>
+  ${button}
+</g>`;
+const BALL = waveEmblem('<circle r="35" fill="#fff8df"/><circle r="15" fill="#d6c7a6" stroke-width="7"/>');
+const FLYING_BALL = `<path fill="#f8e8bd" stroke="#352d42" stroke-width="16" d="M394 920Q584 1176 962 1070L805 766Z"/>
+  <path fill="#d68837" d="M695 988L877 1037L787 911Z"/>${place(BALL, 560, 770, 2.6, -27)}`;
 
 // Printed lettering with a border: the border goes down first.
 const bordered = (d, fill, edge, width) =>
@@ -64,7 +61,28 @@ const hillFlag = (w, h) => {
     <path d="M${w * 0.79} ${h * 0.27}L${w * 0.7} ${h * 0.52}" stroke="#fff" stroke-width="${h * 0.055}"/><path d="M${w * 0.655} ${h * 0.48}L${w * 0.745} ${h * 0.56}L${w * 0.7} ${h * 0.72}Q${w * 0.64} ${h * 0.76} ${w * 0.62} ${h * 0.64}Z" fill="#fff"/>`;
 };
 
-const centreBadge = `${place(BALL, -75.5, -4.4, 0.079)}<path d="${LETTERING.pokeyCentre}" fill="#403d38"/>`;
+// Rounded single-stroke capitals on the lower case.
+const stampLetters = {
+  P: "M0 8V0H3Q6 0 6 2.4T3 5H0",
+  O: "M3 0Q0 0 0 4T3 8T6 4T3 0Z",
+  K: "M0 0V8M5.7 0L0 4.6M2.6 3L6 8",
+  E: "M5.5 0H0V8H5.5M0 4H4.4",
+  Y: "M0 0L3 4.3L6 0M3 4.3V8",
+  M: "M0 8V0L3 4.5L6 0V8",
+  N: "M0 8V0L6 8V0",
+  C: "M6 1Q5 0 3 0Q0 0 0 4T3 8Q5 8 6 7",
+  T: "M0 0H6M3 0V8",
+  R: "M0 8V0H3Q6 0 6 2T3 4H0M2.6 4L6 8",
+};
+const stamp = Array.from("POKEYMON CENTRE", (letter, index) => {
+  if (letter === " ") return "";
+  const x = index * 9.7 - 62 - (index > 8 ? 4 : 0);
+  return `<path transform="translate(${x} -9)" d="${stampLetters[letter]}"/>`;
+}).join("");
+const centreBadge = `<g opacity=".88">
+  ${place(BALL, -78, -7, .076)}
+  <g fill="none" stroke="#332e40" stroke-width="3" stroke-linejoin="round" stroke-linecap="square">${stamp}</g>
+</g>`;
 // Letters and their outlines.
 const PASTEL = [["#fdeaf0", "#d8607e"], ["#dbe8fb", "#7b9bd2"], ["#fcf4bd", "#d3b347"], ["#fde2ae", "#e0994a"], ["#fdeaf0", "#d8607e"], ["#e6f3c4", "#a3b356"]];
 const power = (x, y, fill = "#a7a6b2") => `<path d="${LETTERING.power}" transform="translate(${x} ${y})" fill="${fill}"/>`;
@@ -74,8 +92,8 @@ const power = (x, y, fill = "#a7a6b2") => `<path d="${LETTERING.power}" transfor
 const REAL_LAYOUT = { cgb: "matrix(1.0295 0 0 1.0015 -4.1 1.2)", dmg: "matrix(1.008 0 0 1.021 1.2 -9.3)" };
 export const onRealLayout = (model, art) => `<g transform="${REAL_LAYOUT[model]}">${art}</g>`;
 
-// The ball beside the screen, with POWER under it.
-const ball = `${place(BALL, 25, 86, 0.145)}${power(25, 119)}`;
+// The left sweep of the band passes through the fixed lamp at (14.5, 89).
+const ball = `${place(waveEmblem(""), 25, 89, .165)}${power(25, 122)}`;
 
 // The GBC case is 358 by 612 and the DMG case 397 by 652. `lens` prints sit
 // under the glass, measured from the lens's own corner. They keep to
@@ -100,8 +118,8 @@ export const SHELL_PRINTS = {
     case: `<g transform="translate(175.6 483) scale(.93 1.4)">${LETTERING.pokey.map((d) =>
       `<path d="${d}" fill="#ffdb3d" stroke="#2d3b78" stroke-width="4.2" stroke-linejoin="round" paint-order="stroke"/>`).join("")}</g>`,
   },
-  pearl: { badge: "90 570 162 25", case: place(centreBadge, 184.7, 587.5, 1.09) },
-  birthday: { badge: "96 570 156 24", case: place(centreBadge, 187, 587, 1.04) },
+  pearl: { badge: "90 570 162 25", case: place(centreBadge, 179.5, 583, .92) },
+  birthday: { badge: "96 570 156 24", case: place(centreBadge, 179.5, 583, .92) },
   emerald: {
     badge: "98 420 124 90",
     case: `${place(FLYING_BALL, 109.9, 378.7, 0.1008)}

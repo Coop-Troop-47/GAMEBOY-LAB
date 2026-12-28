@@ -19,6 +19,12 @@ export class FrameClock {
   resetPresentation() {
     this.phase = 0;
     this.lastPresent = 0;
+    this.unpresented = 0;
+  }
+
+  markPresented() {
+    this.lastPresent = this.lastTime;
+    this.unpresented = 0;
   }
 
   advance(emulator, time, budget) {
@@ -34,6 +40,7 @@ export class FrameClock {
       frames++;
     }
     this.backlog = Math.min(this.backlog, MAX_BACKLOG * FRAME_DURATION);
+    this.unpresented += frames;
     return frames;
   }
 

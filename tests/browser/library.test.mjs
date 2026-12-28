@@ -355,8 +355,8 @@ test("a game can be removed during a search, and the rest close up", async (t) =
   const rows = page.locator(".library-card");
   const remove = async () => {
     const button = rows.first().locator(".library-card-actions button").last();
-    await button.click();
-    await button.click();
+    await button.click({ delay: 1100 });
+    await rows.first().getByRole("button", { name: "CONFIRM REMOVE" }).click();
     await page.locator(".removal").waitFor({ state: "attached" });
   };
   await search.fill("plum");
@@ -911,7 +911,10 @@ test("a new game is added once, then found, sorted, listed and removed", async (
   // The hint about it leaves first, clear of the button that confirms.
   const hint = page.locator(".desk-message:not([data-leaving])");
   await hint.waitFor();
-  await card.getByRole("button", { name: "REMOVE", exact: true }).click();
+  const remove = card.getByRole("button", { name: /Hold for 1 second to remove/ });
+  await remove.click();
+  assert.equal(await card.getByText("CONFIRM REMOVE").count(), 0);
+  await remove.click({ delay: 1100 });
   await card.getByRole("button", { name: "CONFIRM REMOVE" }).waitFor();
   assert.equal(await hint.count(), 0);
   await card.getByRole("button", { name: "CONFIRM REMOVE" }).click();

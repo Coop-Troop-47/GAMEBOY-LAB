@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { connectedGamepads, gamepadName, readButtons, readStick } from "./lib/gamepad";
 import { playSound } from "./lib/deskSounds";
-import { BINDING_ORDER } from "./usePreferences";
+import { alternateKey, BINDING_ORDER } from "./usePreferences";
 
 const MINIMUM_BUTTON_PRESS_MS = 50;
 
@@ -173,7 +173,9 @@ export function useGameInput({
       }
       if (isInteractiveControl(event.target)
         && (!event.target.closest(".desk-tools") || event.code === "Enter" || event.code === "Space")) return;
-      const button = BINDING_ORDER.find((name) => keyBindingsRef.current[name] === event.code);
+      const keys = keyBindingsRef.current;
+      const button = BINDING_ORDER.find((name) => keys[name] === event.code)
+        ?? (!(event.metaKey || event.ctrlKey || event.altKey) && BINDING_ORDER.find((name) => alternateKey(keys, name) === event.code));
       if (!button) return;
       event.preventDefault();
       event.stopPropagation();

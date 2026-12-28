@@ -1,13 +1,11 @@
 import { holdSound, playSound } from "./deskSounds";
+import { CART_DEPTH, PERSPECTIVE as CAMERA } from "./solidCartridge";
 import { clamp, mix, smooth } from "./numbers";
 import {
   STEP, TOP_SPEED, advanceSpring, advanceWheel, landing, reseat, ringRadius, wheelAtRest, wrap,
 } from "./ringPhysics";
 
-// The camera is this far from the front cartridge, in pixels. showcase.css has it too.
-const CAMERA = 1200;
 const TALL = 66 / 57;
-const DEPTH = 0.13;
 // How long the inserted cartridge takes from the slot to the front of the ring and back.
 const RISE_MS = 1000;
 const RETURN_MS = 640;
@@ -151,7 +149,6 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
     let { x, y, z, yaw, scale } = pose;
     let roll = 0;
     let pitch = 0;
-    let thick = 1;
     let shadow = clamp(cart.here.at * 1.4 - 0.4, 0, 1);
     const isHero = cart.id === hero;
     if (isHero && flight.at < 1) {
@@ -170,8 +167,9 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
       const swing = Math.sin(Math.PI * travel);
       pitch = -10 * swing;
       roll = 6 * swing * Math.sign(slot.x || 1) + lift.roll * lift.at;
-      // The one in the slot is a flat drawing. Grow the sides as it comes out.
-      thick = smooth(u * 5);
+      // Put the front at the glass plane on handoff. Scale all three axes
+      // together, even while the cartridge is still in the slot.
+      z -= size * CART_DEPTH * scale * .5 * (1 - travel);
       shadow = smooth((u - 0.5) * 2);
     }
     const settled = isHero ? smooth(flight.at) : 1;
@@ -197,7 +195,7 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
     if (cart.slip) {
       const { was, left } = cart.slip;
       if (was) {
-        cart.slip.by = { x: was.x - x, y: was.y - y, z: was.z - z, yaw: wrap(was.yaw - yaw, 360), pitch: was.pitch - pitch, roll: was.roll - roll, scale: was.scale - scale, thick: was.thick - thick };
+        cart.slip.by = { x: was.x - x, y: was.y - y, z: was.z - z, yaw: wrap(was.yaw - yaw, 360), pitch: was.pitch - pitch, roll: was.roll - roll, scale: was.scale - scale };
         cart.slip.was = null;
       }
       const { by } = cart.slip;
@@ -208,26 +206,14 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
       pitch += by.pitch * left;
       roll += by.roll * left;
       scale += by.scale * left;
-      thick += by.thick * left;
     }
-    cart.pose = { x, y, z, yaw, pitch, roll, scale, thick };
-
-    // The near face is closer than the middle of the cartridge. Line up the face.
-    const face = CAMERA / (CAMERA + size * DEPTH * scale * thick / 2);
-    if (isHero && flight.at < 1) scale *= mix(face, 1, smooth(flight.at));
+    cart.pose = { x, y, z, yaw, pitch, roll, scale };
 
     const { node, shade } = cart;
     const hidden = cart.here.at < 0.02;
-    const transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,${z.toFixed(2)}px) rotateZ(${roll.toFixed(2)}deg) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) scale3d(${scale.toFixed(4)},${scale.toFixed(4)},${(scale * thick).toFixed(4)})`;
+    const transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,${z.toFixed(2)}px) rotateZ(${roll.toFixed(2)}deg) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) scale3d(${scale.toFixed(4)},${scale.toFixed(4)},${scale.toFixed(4)})`;
     if (cart.transform !== transform) node.style.transform = cart.transform = transform;
     if (cart.hidden !== hidden) node.style.visibility = (cart.hidden = hidden) ? "hidden" : "visible";
-    // A face that is turned away costs as much to keep as one in view.
-    // Far from the middle, one is seen partly from the side or from below.
-    const cover = Boolean(cart.fall) || (isHero && thrown !== null) || Math.cos(yaw * Math.PI / 180) > -0.45;
-    if (cart.cover !== cover) node.toggleAttribute("data-cover", cart.cover = cover);
-    // In the slot it throws the same shadow as the drawing it replaces.
-    const cast = isHero ? (1 - smooth(flight.at * 5)).toFixed(2) : "0.00";
-    if (cart.cast !== cast) node.style.setProperty("--slot-shadow", cart.cast = cast);
     const haze = pose.haze.toFixed(2);
     if (cart.haze !== haze) node.style.setProperty("--haze", cart.haze = haze);
     const ground = `translate3d(${x.toFixed(1)}px,${(tall * 0.6 - pose.raise).toFixed(1)}px,${pose.z.toFixed(1)}px) scale(${(Math.max(0.01, shadow) * (0.85 + 0.15 * pose.facing)).toFixed(3)})`;

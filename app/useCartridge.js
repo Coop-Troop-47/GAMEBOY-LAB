@@ -110,7 +110,16 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
     const pending = insertionRef.current;
     if (!cartridgeInserting || !pending) return;
     const rig = deviceRigRef.current;
-    const slide = rig?.querySelector(".game-cartridge")?.getAnimations?.()
+    const cart = rig?.querySelector(".game-cartridge");
+    if (cart && insertionHoldsGame) {
+      // Returning from zoom has no preflight duck. Limit the replay to the
+      // space above the slot, including the high corner of the tilted cart.
+      const bounds = rig.getBoundingClientRect();
+      const scale = bounds.width / rig.offsetWidth || 1;
+      const room = (bounds.top - 10) / scale + cart.offsetTop - cart.clientWidth * 0.027;
+      cart.style.setProperty("--cart-return-limit", `${-Math.max(0, room)}px`);
+    }
+    const slide = cart?.getAnimations?.()
       .find((animation) => animation.animationName === "cartridge-slide-in");
     playSeatImpact(rig);
     const finish = () => {
@@ -120,7 +129,7 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
     const timer = window.setTimeout(finish, slide ? INSERTION_MS * 2 : INSERTION_MS);
     slide?.finished.then(finish, finish);
     return () => window.clearTimeout(timer);
-  }, [cancelInsertion, cartridgeAnimationKey, cartridgeInserting, deviceRigRef]);
+  }, [cancelInsertion, cartridgeAnimationKey, cartridgeInserting, deviceRigRef, insertionHoldsGame]);
 
   const replayCartridgeInsertion = useCallback(({ holdGame = false } = {}) => {
     if (!romRef.current) {

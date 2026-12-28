@@ -16,7 +16,7 @@ export function useConsoleChange({
   const { cartridgeStartingRef, setCartridgeStarting, setCartridgePreflight } = cartridge;
   const { readStoredBattery, saveBattery } = storage;
   const { pauseGame, resumeGame } = pause;
-  const { clearLcd, captureDisplayTransition, releaseDisplayTransition } = display;
+  const { clearLcd } = display;
   const [pendingModel, setPendingModel] = useState(null);
 
   const performModelSwitch = useCallback(async (nextModel, drawerClosed) => {
@@ -60,8 +60,7 @@ export function useConsoleChange({
     modelRef.current = nextModel;
     setStatus(hasCartridge ? "Restarting core" : "Awaiting cartridge");
     const emulator = newEmulator(nextModel);
-    if (hasCartridge) captureDisplayTransition();
-    else releaseDisplayTransition();
+    if (hasCartridge) clearLcd(nextModel);
     if (!hasCartridge) boot.reset();
 
     emulatorRef.current = emulator;
@@ -73,14 +72,8 @@ export function useConsoleChange({
       if (!powerOnCartridge(session, emulator, setMessage)) {
         cartridgeStartingRef.current = false;
         setCartridgeStarting(false);
-        clearLcd(nextModel);
-        releaseDisplayTransition();
         if (resumeAfterSwitch) resumeGame("safety");
         return;
-      }
-      if (preservePause) {
-        clearLcd(nextModel);
-        releaseDisplayTransition();
       }
       if (resumeAfterSwitch) {
         // The confirmation prompt paused an otherwise running game solely to
@@ -95,14 +88,12 @@ export function useConsoleChange({
   }, [
     anyDrawerOpen,
     captureConsoleSwap,
-    captureDisplayTransition,
     clearLcd,
     newEmulator,
     model,
     pauseGame,
     pauseOnMenu,
     readStoredBattery,
-    releaseDisplayTransition,
     resumeGame,
     saveBattery,
     setMessage,

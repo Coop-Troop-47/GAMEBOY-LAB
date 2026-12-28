@@ -227,15 +227,12 @@ export function UpdatePrompt({ update, onDismiss }) {
   return (
     <section className="update-prompt" role="dialog" aria-labelledby="update-prompt-title">
       <div className="update-prompt-copy">
-        <span>NEW STANDALONE BUILD</span>
-        <h2 id="update-prompt-title">GAMEBOY LAB v{update.version}</h2>
-        <p>
-          A newer one-file build is ready. Your games and browser saves stay
-          where they are; replace this HTML only when you are ready.
-        </p>
+        <span>GAMEBOY LAB <b>UPDATE</b></span>
+        <h2 id="update-prompt-title">Version {update.version}</h2>
+        <p>Back up your saves before replacing the HTML file.</p>
         {changes.length > 0 && (
           <div className="update-changelog">
-            <span>WHAT CHANGED</span>
+            <a href={update.notesUrl} target="_blank" rel="noreferrer">Release notes ↗</a>
             <ul>
               {changes.map((change) => <li key={change}>{change}</li>)}
             </ul>

@@ -2,6 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fingers, openDesk, PHONE, screenOnly, waitForControls, waitForPressed } from "./helpers.mjs";
 
+test("default keyboard alternatives keep simultaneous sources independent", async (t) => {
+  const page = await openDesk(t);
+  for (const [key, name] of [["w", "Up"], ["s", "Down"], ["a", "Left"], ["d", "Right"], ["j", "B"], ["k", "A"]]) {
+    await page.keyboard.down(key);
+    await waitForPressed(page, name);
+    await page.keyboard.up(key);
+    await waitForPressed(page, "");
+  }
+  await page.keyboard.down("ShiftRight");
+  await waitForPressed(page, "Select");
+  await page.keyboard.down("ShiftLeft");
+  await page.keyboard.up("ShiftRight");
+  await waitForPressed(page, "Select");
+  await page.keyboard.up("ShiftLeft");
+  await waitForPressed(page, "");
+});
+
 test("the D-pad follows a sliding thumb and lets go cleanly", async (t) => {
   const page = await openDesk(t, { ...PHONE, viewport: { width: 390, height: 844 } });
   // Wait for the phone's initial scale transition before measuring touch targets.

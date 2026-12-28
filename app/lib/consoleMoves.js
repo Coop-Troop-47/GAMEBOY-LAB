@@ -618,11 +618,17 @@ export function putTogether(parts, source, looseCartridge) {
   // React replays the usual insertion once the console is whole.
   if (cartridge) cartridge.style.visibility = "hidden";
   if (looseCartridge) {
-    const { bottom } = looseCartridge.getBoundingClientRect();
+    const { bottom, width, height } = looseCartridge.getBoundingClientRect();
+    // Clear the far corner even at the largest screen-only scale.
+    const clearance = Math.hypot(width, height) / 2 - height / 2 + 32;
+    const hidden = Number(looseCartridge.dataset.hiddenBottom);
+    if (hidden > 0) animations.push(animate(looseCartridge, duration, [
+      [210, { cut: hidden }], [380, { cut: 0 }],
+    ], ({ cut }) => ({ clipPath: `inset(-5% -5% ${cut}px)` })));
     animations.push(cartridge
       // It flies out when the hands jerk the LCD down.
       ? run(looseCartridge, [
-        [210, REST, "in"], [270, at({ y: -30 }), "linear"], [560, at({ x: 50, y: -bottom - 160, r: 30 })],
+        [210, REST, "in"], [270, at({ y: -30 }), "linear"], [560, at({ x: 50, y: -bottom - clearance, r: 30 })],
       ])
       // With its animation off, tuck it behind the LCD. The board brings it back.
       : run(looseCartridge, [[0, { x: 0, y: 0, opacity: 1 }, "in"], [120, { x: 0, y: 40, opacity: 1 }], [121, { x: 0, y: 40, opacity: 0 }]],

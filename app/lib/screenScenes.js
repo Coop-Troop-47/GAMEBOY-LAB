@@ -207,15 +207,6 @@ export function drawWaitingScreen(context, model, tick = 0, glance = undefined) 
   context.putImageData(image, 0, 0);
 }
 
-export function drawBlankScreen(context, model) {
-  const image = context.createImageData(GAMEBOY_WIDTH, GAMEBOY_HEIGHT);
-  fillPixelScreen(
-    image,
-    model === "cgb" ? [232, 232, 224] : [202, 220, 159],
-  );
-  context.putImageData(image, 0, 0);
-}
-
 export function drawDropScreen(context, model) {
   const image = context.createImageData(GAMEBOY_WIDTH, GAMEBOY_HEIGHT);
   const isColor = model === "cgb";

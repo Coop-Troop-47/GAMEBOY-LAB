@@ -28,6 +28,7 @@ export function captureConsole(rig, { cartridgeLeaves = false } = {}) {
   shell.classList.add("transition-shell-clone");
   const canvases = shell.querySelectorAll("canvas");
   handheld.querySelectorAll("canvas").forEach((canvas, index) => {
+    if (!canvas.width || !canvas.height) return;
     canvases[index].getContext("2d")?.drawImage(canvas, 0, 0);
   });
   const body = document.createElement("div");
@@ -55,7 +56,7 @@ export function swapConsoles(rig, previous, direction) {
   const handheld = rig.querySelector(".handheld");
   const seated = rig.querySelector(".cartridge-visual-rig");
   const bounds = rig.getBoundingClientRect();
-  const scale = bounds.width / rig.offsetWidth;
+  const scale = bounds.width / rig.offsetWidth || 1;
   // Turned, the top corner of a sideways console stands well above its middle.
   const old = copy.getBoundingClientRect();
   const lean = LEAN * Math.PI / 180;
@@ -88,6 +89,7 @@ export function swapConsoles(rig, previous, direction) {
     // shells have different slot heights and cartridge widths.
     const next = seated.querySelector(".game-cartridge").getBoundingClientRect();
     const origin = seated.getBoundingClientRect();
+    if (!next.width || !cartridge.width) return animations;
     const ratio = cartridge.width / next.width;
     const x = (cartridge.left - origin.left - (next.left - origin.left) * ratio) / scale;
     const y = (cartridge.top - origin.top - (next.top - origin.top) * ratio) / scale;

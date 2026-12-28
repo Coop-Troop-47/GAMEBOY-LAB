@@ -65,8 +65,9 @@ function wake() {
 }
 
 export function setDeskVolume(next) {
-  volume = next;
-  if (output) output.gain.setTargetAtTime(next, context.currentTime, 0.01);
+  // About 4 dB more gain for short effects against sustained game audio.
+  volume = next * 1.6;
+  if (output) output.gain.setTargetAtTime(volume, context.currentTime, 0.01);
 }
 
 function sideOf(at) {

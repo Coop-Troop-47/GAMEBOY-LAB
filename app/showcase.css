@@ -6,14 +6,6 @@
 }
 .inspection-tilt {
   transform-style: preserve-3d;
-}
-/* A real cartridge is 57 mm wide and 7.8 mm thick, and the drawing's shell is a
-   little narrower than its box. */
-.catalogue-mount,
-.ring-cart {
-  --cart-depth: 0.13;
-}
-.inspection-tilt {
   --thickness: calc(var(--cart-width) * var(--cart-depth));
 }
 .inspection-front,
@@ -26,6 +18,27 @@
 .inspection-front > svg {
   width: 100%;
   display: block;
+}
+/* The seated cartridge lies flat until the console itself turns. Keep
+   the same front artwork in the teardown, flight and save-ring handoff. */
+.game-cartridge {
+  --cart-width: var(--cartridge-width);
+}
+.device-rig[data-turning] :is(.game-cartridge, .cartridge-visual-rig) {
+  transform-style: preserve-3d;
+}
+.game-cartridge .inspection-tilt > :not(.inspection-front),
+.game-cartridge .inspection-front::after {
+  display: none;
+}
+.device-rig[data-turning] .game-cartridge .inspection-tilt > :not(.inspection-front) {
+  display: block;
+}
+.game-cartridge .inspection-front {
+  transform: none;
+}
+.device-rig[data-turning] .game-cartridge .inspection-front {
+  transform: translateZ(calc(var(--thickness) * .5));
 }
 .inspection-front .cart-shadow {
   display: none;
@@ -49,7 +62,7 @@
   inset: 0.4% 3.3% 2.6% 1.4%;
   transform: rotateY(180deg) translateZ(calc(var(--thickness) * 0.5));
   border: 2px solid var(--night);
-  border-radius: 1% 1% 8% 8%;
+  clip-path: polygon(0 0, 100% 0, 100% 90.5%, 98.5% 95.5%, 94% 100%, 6% 100%, 1.5% 95.5%, 0 90.5%);
   background: var(--cart-shell);
   color: var(--cart-groove);
   box-shadow:
@@ -160,7 +173,7 @@
 }
 .cart-edge {
   top: 0.4%;
-  bottom: 11%;
+  bottom: 12%;
   width: var(--thickness);
   transform: translateX(-50%) rotateY(90deg);
 }
@@ -170,18 +183,33 @@
 .cart-edge.right {
   left: 96.7%;
 }
+/* Follow the two halves of the front's quadratic corner, in 570 x 660 units. */
 .cart-chamfer {
-  top: 88%;
-  height: 10.6%;
+  top: 87.65%;
+  height: 5.45%;
   width: var(--thickness);
+  --bevel: 14deg;
+}
+.cart-chamfer.heel {
+  top: 92.1%;
+  height: 6.25%;
+  --bevel: 39deg;
 }
 .cart-chamfer.left {
-  left: 4.25%;
-  transform: translateX(-50%) rotate(-31deg) rotateY(90deg);
+  left: 2.12%;
+  transform: translateX(-50%) rotate(calc(-1 * var(--bevel))) rotateY(90deg);
 }
 .cart-chamfer.right {
-  left: 93.9%;
-  transform: translateX(-50%) rotate(31deg) rotateY(90deg);
+  left: 95.94%;
+  transform: translateX(-50%) rotate(var(--bevel)) rotateY(90deg);
+}
+.cart-chamfer.heel.left { left: 5.02%; }
+.cart-chamfer.heel.right { left: 93.05%; }
+.cart-edge::before {
+  content: "";
+  position: absolute;
+  inset: 2% 10% 84%;
+  background: repeating-linear-gradient(transparent 0 15%, var(--cart-groove) 15% 21%, var(--cart-highlight) 21% 24%);
 }
 .cart-end {
   left: 1.4%;
@@ -194,7 +222,7 @@
   background: linear-gradient(var(--back-end, var(--cart-highlight)) calc(50% - 1px), var(--seam), var(--cart-highlight) calc(50% + 1px));
 }
 .cart-end.bottom {
-  top: 97%;
+  top: 97.4%;
   left: 7%;
   right: 9%;
   /* The contacts sit inside a slot, with a shell wall on both sides. */
@@ -251,14 +279,6 @@
   margin: calc(var(--cart-width) * -66 / 114) 0 0 calc(var(--cart-width) / -2);
   transform-style: preserve-3d;
   will-change: transform;
-}
-.ring-cart:not([data-cover]) .inspection-front {
-  visibility: hidden;
-}
-.app-shell .ring-cart .cart-shadow {
-  display: block;
-  fill: #191a23;
-  opacity: var(--slot-shadow, 0);
 }
 /* Flat on the desk, seen from the same height as the ring. */
 .ring-shade {
@@ -537,13 +557,20 @@
   -webkit-touch-callout: none;
 }
 .eject-button:hover {
-  border-color: var(--magenta);
+  border-color: #ff575f;
 }
 .eject-button:not([data-holding="true"], [data-told]) .hold-gauge {
   opacity: 0;
 }
 /* This button is too narrow for the gauge's words on one line. */
+.app-shell .control-deck.save-deck .save-state-slot-actions button[data-requires-hold="true"]:is(:hover, [data-holding="true"], [data-told]) {
+  background: var(--cart-ink);
+  border-color: var(--ink);
+  color: transparent;
+  box-shadow: 0 2px var(--ink);
+}
 .save-state-slot-actions .hold-gauge {
+  border-radius: 0;
   gap: 4px;
   padding: 3px 6px;
 }

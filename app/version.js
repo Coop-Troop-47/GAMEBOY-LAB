@@ -24,11 +24,11 @@ export function compareVersions(left, right) {
   return 0;
 }
 
-export async function findAvailableUpdate(fetchImplementation = globalThis.fetch) {
+export async function findAvailableUpdate(fetchImplementation = globalThis.fetch, signal) {
   const response = await fetchImplementation(
     UPDATE_MANIFEST_URL,
     {
-      cache: "no-store",
+      cache: "no-store", signal,
     },
   );
   if (!response.ok) return null;

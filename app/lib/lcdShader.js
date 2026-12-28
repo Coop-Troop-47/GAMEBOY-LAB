@@ -1,6 +1,18 @@
 const SOURCE_WIDTH = 160;
 const SOURCE_HEIGHT = 144;
 
+// The paused core and the unpowered display use the same neutral panel.
+const blanks = new Map();
+export function blankPixels(model) {
+  if (!blanks.has(model)) {
+    const data = new Uint8ClampedArray(SOURCE_WIDTH * SOURCE_HEIGHT * 4);
+    const pixel = model === "cgb" ? [232, 232, 224, 255] : [202, 220, 159, 255];
+    for (let i = 0; i < data.length; i += 4) data.set(pixel, i);
+    blanks.set(model, data);
+  }
+  return blanks.get(model);
+}
+
 const DISPLAY_VERTEX_SHADER = `#version 300 es
 in vec2 aPosition;
 out vec2 vUv;
@@ -28,9 +40,7 @@ precision highp float;
 
 uniform sampler2D uCurrentFrame;
 uniform sampler2D uPreviousFrame;
-uniform float uGhostStrength;
-uniform bool uGhostEnabled;
-uniform bool uResetHistory;
+uniform vec2 uRetention;
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -38,15 +48,12 @@ out vec4 fragColor;
 void main() {
   vec3 current = texture(uCurrentFrame, vUv).rgb;
   vec3 previous = texture(uPreviousFrame, vUv).rgb;
-  float currentLuma = dot(current, vec3(0.2126, 0.7152, 0.0722));
-  float previousLuma = dot(previous, vec3(0.2126, 0.7152, 0.0722));
-  // Reflective LCD crystals clear a little faster than they darken. Keeping
-  // this pass at native resolution makes persistence independent of zoom.
-  float directionResponse = currentLuma < previousLuma ? 1.0 : 0.72;
-  float persistence = uGhostEnabled && !uResetHistory
-    ? uGhostStrength * directionResponse
-    : 0.0;
-  fragColor = vec4(mix(current, previous, persistence), 1.0);
+  // Approach the target per channel. Rounding an RGBA8 history can leave
+  // a permanent one-code trail, so finish each channel on its final step.
+  vec3 delta = previous - current;
+  vec3 retention = mix(vec3(uRetention.y), vec3(uRetention.x), step(vec3(0.0), delta));
+  vec3 residual = max(abs(delta) * retention - vec3(0.5 / 255.0), vec3(0.0));
+  fragColor = vec4(current + sign(delta) * residual, 1.0);
 }
 `;
 
@@ -153,7 +160,9 @@ vec3 renderCgb(vec3 signal, vec2 nativePosition, vec2 footprint) {
     1.0
   );
   float aperture = columnCoverage * rowCoverage;
-  vec3 subpixelMask = vec3(0.76) + activeStripe * 0.42;
+  // Suppress false colour when fewer than three output pixels span a dot.
+  float resolved = smoothstep(1.5, 3.0, 1.0 / footprint.x);
+  vec3 subpixelMask = vec3(0.76) + mix(vec3(columnCoverage / 3.0), activeStripe, resolved) * 0.42;
   vec3 panelGap = signal * 0.62;
   return mix(panelGap, signal * subpixelMask, aperture);
 }
@@ -196,12 +205,8 @@ void main() {
 
   // Work in approximately linear light so leakage and subpixel masks do not
   // create the dark halos produced by sRGB-space averaging.
-  vec3 linearCenter = pow(center, vec3(2.2));
-  vec3 linearNeighbors = pow(mix(horizontal, vertical, 0.34), vec3(2.2));
-  vec3 signal = pow(
-    mix(linearCenter, linearNeighbors, leakage),
-    vec3(1.0 / 2.2)
-  );
+  vec3 neighbors = mix(horizontal, vertical, 0.34);
+  vec3 signal = sqrt(mix(center * center, neighbors * neighbors, leakage));
 
   vec3 color = uDisplayModel == 0
     ? renderDmg(signal, nativePosition, footprint)
@@ -342,9 +347,7 @@ export class LCDShaderRenderer {
       position: gl.getAttribLocation(this.persistenceProgram, "aPosition"),
       currentFrame: gl.getUniformLocation(this.persistenceProgram, "uCurrentFrame"),
       previousFrame: gl.getUniformLocation(this.persistenceProgram, "uPreviousFrame"),
-      ghostStrength: gl.getUniformLocation(this.persistenceProgram, "uGhostStrength"),
-      ghostEnabled: gl.getUniformLocation(this.persistenceProgram, "uGhostEnabled"),
-      resetHistory: gl.getUniformLocation(this.persistenceProgram, "uResetHistory"),
+      retention: gl.getUniformLocation(this.persistenceProgram, "uRetention"),
     };
     this.displayLocations = {
       position: gl.getAttribLocation(this.displayProgram, "aPosition"),
@@ -379,8 +382,11 @@ export class LCDShaderRenderer {
     ghostStrength,
     dmgContrast = 1.5,
     pausePainter = null,
+    covered = false,
   }) {
-    const persistenceChanged = this.ghostEnabled !== ghostEnabled;
+    const persistenceChanged = this.ghostEnabled !== ghostEnabled || this.model !== model || this.covered !== covered;
+    this.covered = covered;
+    this.canvas.dataset.covered = covered ? "on" : "off";
     this.pausePainter = pausePainter;
     this.model = model;
     this.lcdEnabled = lcdEnabled;
@@ -396,12 +402,12 @@ export class LCDShaderRenderer {
   // for the frozen LCD only. Neither history texture nor game RAM is edited.
   present() {
     if (!this.lastFrame || this.disposed) return;
-    const pixels = this.pausePainter ? this.pausePainter(this.lastFrame) : this.lastFrame;
+    const pixels = this.covered ? blankPixels(this.model) : this.pausePainter ? this.pausePainter(this.lastFrame) : this.lastFrame;
     if (!this.gl) {
       this.presentFallback(pixels);
       return;
     }
-    if (this.pausePainter) this.uploadSource(pixels);
+    if (this.pausePainter || this.covered) this.uploadSource(pixels);
     this.render();
   }
 
@@ -409,13 +415,13 @@ export class LCDShaderRenderer {
     this.resetHistory = true;
   }
 
-  uploadFrame(frame, { resetHistory = false } = {}) {
+  uploadFrame(frame, { resetHistory = false, frames = 1 } = {}) {
     if (this.disposed || !frame) return;
     this.lastFrame = frame;
     if (this.gl && !this.gl.isContextLost() && this.displayProgram) {
       this.uploadSource(frame);
       if (resetHistory) this.resetHistory = true;
-      this.updatePersistence();
+      this.updatePersistence(frames);
     }
     this.present();
     this.onFrame?.(frame);
@@ -439,7 +445,7 @@ export class LCDShaderRenderer {
     );
   }
 
-  updatePersistence() {
+  updatePersistence(frames = 1) {
     const gl = this.gl;
     if (!gl || !this.lastFrame || gl.isContextLost() || !this.persistenceProgram) return;
     const nextIndex = 1 - this.historyIndex;
@@ -461,18 +467,10 @@ export class LCDShaderRenderer {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.historyTextures[this.historyIndex]);
     gl.uniform1i(this.persistenceLocations.previousFrame, 1);
-    gl.uniform1f(
-      this.persistenceLocations.ghostStrength,
-      this.ghostStrength,
-    );
-    gl.uniform1i(
-      this.persistenceLocations.ghostEnabled,
-      this.ghostEnabled ? 1 : 0,
-    );
-    gl.uniform1i(
-      this.persistenceLocations.resetHistory,
-      this.resetHistory ? 1 : 0,
-    );
+    // Retention is specified per emulated frame, including skipped frames.
+    const retention = this.ghostEnabled && !this.resetHistory
+      ? this.ghostStrength * (this.model === "cgb" ? 0.78 : 1) : 0;
+    gl.uniform2f(this.persistenceLocations.retention, retention ** frames, (retention * 0.72) ** frames);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     this.historyIndex = nextIndex;
     this.resetHistory = false;
@@ -554,7 +552,7 @@ export class LCDShaderRenderer {
     gl.useProgram(this.displayProgram);
     bindQuad(gl, this.quad, this.displayLocations.position);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.pausePainter ? this.currentTexture : this.historyTextures[this.historyIndex]);
+    gl.bindTexture(gl.TEXTURE_2D, this.pausePainter || this.covered ? this.currentTexture : this.historyTextures[this.historyIndex]);
     gl.uniform1i(this.displayLocations.frame, 0);
     gl.uniform2f(
       this.displayLocations.sourceSize,

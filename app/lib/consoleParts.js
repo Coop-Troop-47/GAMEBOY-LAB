@@ -1,4 +1,4 @@
-import { caseMarkup, casePath, caseStyle } from "./caseShape";
+import { caseMarkup, casePath, caseStyle, screwHead } from "./caseShape";
 import { buttonMats, consoleInsides } from "./consoleBoards";
 
 function element(className, ...children) {
@@ -26,9 +26,6 @@ function drawing(className, width, height, markup) {
   return svg;
 }
 
-// Nintendo's three-winged screws.
-const SCREW = '<circle cx="9" cy="9" r="7.5"/><path d="M9 9V4.2M9 9L4.9 11.4M9 9L13.1 11.4"/>';
-
 function seatedCartridge(rig) {
   const cartridge = rig.querySelector(".game-cartridge")?.cloneNode(true);
   if (!cartridge) return null;
@@ -48,6 +45,8 @@ export function captureCartridge(rig) {
   const bounds = source.getBoundingClientRect();
   if (!bounds.width) return null;
   const copy = pageLayer("", null, [], source.cloneNode(true));
+  const slot = source.parentElement.getBoundingClientRect();
+  copy.dataset.hiddenBottom = Math.max(0, bounds.bottom - slot.bottom);
   Object.assign(copy.style, {
     left: `${bounds.left}px`, top: `${bounds.top}px`, width: `${bounds.width}px`, height: `${bounds.height}px`,
   });
@@ -165,7 +164,7 @@ export function buildConsoleParts(handheld, frame) {
   });
   const cartridge = seatedCartridge(rig);
   const screws = insides.posts.map(([left, top]) => {
-    const screw = drawing("part-screw", 18, 18, SCREW);
+    const screw = drawing("part-screw", 18, 18, screwHead);
     screw.style.left = `${left - 9}px`;
     screw.style.top = `${top - 9}px`;
     return screw;

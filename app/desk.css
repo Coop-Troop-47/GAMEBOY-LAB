@@ -48,16 +48,32 @@
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) center / 34px 34px,
     var(--surface);
 }
+/* Keep the stored "wood" choice for existing desks. */
 .app-shell[data-surface="wood"] {
-  background:
-    url("./wood.svg") center,
-    #e8ae74;
+  --mat: #c6dccc;
+  --mat-ink: #25493e;
+  background: url("./mat.svg") center / 160px 160px, var(--mat);
 }
 .app-shell.theme-dark[data-surface="wood"] {
+  --mat: #183737;
+  --mat-ink: #acf7cf;
+  background-blend-mode: screen;
+}
+.app-shell[data-surface="wood"]::before {
+  content: "";
+  position: absolute;
+  inset: 15px;
+  pointer-events: none;
+  color: var(--mat-ink);
+  opacity: .35;
+  border: 1px solid;
+  border-radius: 6px;
   background:
-    linear-gradient(#21182d80, #21182d80),
-    url("./wood.svg") center,
-    #954b32;
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 40px) bottom / 100% 11px,
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 8px) bottom / 100% 5px,
+    repeating-linear-gradient(currentColor 0 1px, transparent 1px 40px) right / 11px 100%,
+    repeating-linear-gradient(currentColor 0 1px, transparent 1px 8px) right / 5px 100%;
+  background-repeat: no-repeat;
 }
 .app-shell .topbar {
   min-height: 75px;
@@ -96,6 +112,9 @@
   transform: scaleY(0.4);
 }
 .app-shell:has(.control-deck.open:not(.library-deck)) .desk-tools {
+  visibility: hidden;
+}
+.device-rig[data-swapping="staging"] > :is(.handheld, .cartridge-visual-rig) {
   visibility: hidden;
 }
 .device-rig[data-swapping] {
@@ -646,16 +665,15 @@
 .lcd-output[data-lcd-renderer="2d-fallback"] {
   image-rendering: pixelated;
 }
-.device-rig[data-lifting] .game-cartridge {
+.device-rig[data-lifting]:not([data-returning]) .game-cartridge {
   visibility: hidden;
 }
 .device-rig[data-lifting] .cartridge-hover-target {
   pointer-events: none;
 }
-.app-shell .game-cartridge .cart-shadow,
 .cartridge-flight .cart-shadow,
 .cartridge-flight-front .cart-shadow {
-  fill: #191a23;
+  display: none;
 }
 @keyframes power-on {
   from {

@@ -20,6 +20,17 @@ export const DEFAULT_BINDINGS = {
 
 export const BINDING_ORDER = ["up", "down", "left", "right", "a", "b", "select", "start"];
 
+const ALTERNATE_KEYS = {
+  up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", a: "KeyK", b: "KeyJ", select: "ShiftRight",
+};
+
+// A deliberate rebind wins over a secondary key, including the other Shift.
+export function alternateKey(bindings, button) {
+  const code = ALTERNATE_KEYS[button];
+  return code && bindings[button] === DEFAULT_BINDINGS[button] && !Object.values(bindings).includes(code)
+    ? code : null;
+}
+
 export const DEFAULT_PREFERENCES = {
   theme: "system",
   hints: false,

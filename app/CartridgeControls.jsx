@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CartridgeGraphic } from "./Cartridge";
+import { SolidCartridge } from "./Cartridge";
 import { playSound } from "./lib/deskSounds";
 
 const LOAD_HOLD_DURATION = 1000;
@@ -9,6 +9,7 @@ const CELLS = 8;
 const TOLD_FOR = 1300;
 // What the hold costs, in the gauge's few words and in full.
 const costOf = (holdVerb, keepsPlace) => {
+  if (holdVerb === "REMOVE") return ["KEEP HOLDING", "Confirm afterwards. Saves are kept."];
   if (holdVerb === "OVERWRITE") return ["REPLACES SAVE", "The state saved there is replaced."];
   return keepsPlace
     ? ["KEEP HOLDING", "Your place in the current game is kept."]
@@ -92,6 +93,7 @@ export function HoldToLoadButton({
       className={`${className} hold-to-load`}
       type="button"
       aria-label={requiresHold ? safetyLabel : buttonProps["aria-label"]}
+      data-destructive={["REMOVE", "EJECT", "OVERWRITE"].includes(holdVerb) || undefined}
       data-requires-hold={requiresHold ? "true" : "false"}
       data-holding={holding ? "true" : "false"}
       data-told={ended === "short" && requiresHold ? "" : undefined}
@@ -168,11 +170,9 @@ export function CartridgeDock({
   return (
     <>
       <div className="cartridge-visual-rig" key={animationKey}>
-        <CartridgeGraphic
-          artwork={cartridgeArtwork}
-          cartridgeKind={cartridgeKind}
-          className="game-cartridge"
-        />
+        <div className="game-cartridge">
+          <SolidCartridge artwork={cartridgeArtwork} cartridgeKind={cartridgeKind} />
+        </div>
       </div>
       <div className="cartridge-hover-rig">
         <button
