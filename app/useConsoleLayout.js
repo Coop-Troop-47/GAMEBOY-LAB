@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { putTogether, takeApart, REBUILD_DURATION, TAKE_APART_DURATION } from "./lib/consoleMoves";
-import { buildConsoleParts, captureCartridge } from "./lib/consoleParts";
+import { buildConsoleParts, captureCartridge, rimOf } from "./lib/consoleParts";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { CARTRIDGE_FOLLOW_DELAY, captureConsole, swapConsoles } from "./lib/consoleSwap";
 import { keyframes } from "./lib/timeline";
@@ -42,9 +42,8 @@ function clearParts(transition) {
 // The LCD's surround is thicker in relation to its picture when it fills the page,
 // and has rounder corners. Read both, so the change can take as long as the move.
 function readRim(frame) {
-  const picture = frame.querySelector(".lcd-output").offsetWidth;
   return {
-    rim: (frame.offsetWidth - picture) / 2 / picture,
+    rim: rimOf(frame),
     corner: parseFloat(window.getComputedStyle(frame).borderTopLeftRadius) / frame.offsetWidth,
   };
 }
@@ -533,7 +532,8 @@ export function useConsoleLayout({
     // the edges inside it. On the DMG its inner third belongs to the picture.
     const inner = frame.querySelector(".screen-inner");
     const picture = frame.querySelector(".lcd-output");
-    const outerShare = inner.offsetWidth > picture.offsetWidth ? 2 / 3 : 1;
+    const [outside, between, within] = [frame, inner, picture].map((node) => node.getBoundingClientRect().width);
+    const outerShare = (outside - between) / (outside - within);
     const insides = ({ width, height, rim }) => {
       const across = width / (1 + 2 * rim);
       const inset = 2 * rim * across;
@@ -548,15 +548,22 @@ export function useConsoleLayout({
       const within = ([across, down], outer) => [across / outer[0], down / outer[1]];
       return { transform: stretch(within(now.picture, now.inner), within(resting.picture, resting.inner)) };
     };
-    // Corners round off along with the rim.
-    const { sourceBounds } = pending;
-    const cornerAt = ({ rim }) => {
-      const change = end.rim === sourceBounds.rim ? 1 : (rim - sourceBounds.rim) / (end.rim - sourceBounds.rim);
-      return `${(sourceBounds.corner + (end.corner - sourceBounds.corner) * change) * frame.offsetWidth}px`;
-    };
     if (pending.direction === "console") {
       pending.parts = buildConsoleParts(pending.handheld, frame);
     }
+    // Corners round off along with the rim. In the console the LCD also has a lip, one
+    // pixel wide, that tucks under the lens. It is gone by the time it fills the page.
+    const { sourceBounds, parts } = pending;
+    const lip = parts ? parts.scale * frame.offsetWidth / parts.lcd.width : 0;
+    const surround = window.getComputedStyle(frame).borderTopColor;
+    const edgeAt = ({ rim }) => {
+      const change = end.rim === sourceBounds.rim ? 1 : (rim - sourceBounds.rim) / (end.rim - sourceBounds.rim);
+      const seated = pending.direction === "console" ? change : 1 - change;
+      return {
+        borderRadius: `${(sourceBounds.corner + (end.corner - sourceBounds.corner) * change) * frame.offsetWidth}px`,
+        boxShadow: `0 0 0 ${Math.max(0, lip * seated)}px ${surround}`,
+      };
+    };
     // Without parts to move, go straight to the new layout.
     const { animations, duration, path } = !pending.parts
       ? { animations: [], duration: 1, path: [[0, end], [1, end]] }
@@ -566,6 +573,9 @@ export function useConsoleLayout({
     animations.push(
       inner.animate(keyframes(path, duration, innerAt), { duration, fill: "forwards" }),
       picture.animate(keyframes(path, duration, pictureAt), { duration, fill: "forwards" }),
+      // Apart from the LCD's movement, because these can only be redrawn by the page. In
+      // one animation they would hold the movement back, by more on a slower computer.
+      frame.animate(keyframes(path, duration, edgeAt), { duration, fill: "forwards" }),
     );
     pending.partAnimations = animations;
     if (pending.parts) {
@@ -583,7 +593,7 @@ export function useConsoleLayout({
     lcdRendererRef.current?.resizeAndRender(duration + 120);
 
     const animation = frame.animate(
-      keyframes(path, duration, (bounds) => ({ transform: transformTo(bounds), borderRadius: cornerAt(bounds) })),
+      keyframes(path, duration, (bounds) => ({ transform: transformTo(bounds) })),
       { duration, fill: "forwards" },
     );
     viewTransitionAnimationRef.current = animation;

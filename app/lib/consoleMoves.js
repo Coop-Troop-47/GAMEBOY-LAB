@@ -258,11 +258,15 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
   return { face, lens, top, screen, ribbon, reach, rest: (side) => restGrip(side, reach.centre, reach.spread, size) };
 }
 
-// Where the LCD goes while it is still fixed in a moving console.
+// The LCD sits loosely in the console, so it follows each jolt this many
+// milliseconds late and the boards show around it.
+const LCD_SLACK = 65;
+
+// Where the LCD goes while it is still in a moving console.
 function seatedPath({ lcd, bounds, scale }, stageSteps, from, to) {
   const middle = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
   return trace(from, to, Math.round((to - from) / 10), (t) => {
-    const { x, y, r, s } = valuesAt(stageSteps, from + (to - from) * t);
+    const { x, y, r, s } = valuesAt(stageSteps, from + (to - from) * t - LCD_SLACK);
     const [across, down] = rotated([
       (lcd.left + lcd.width / 2 - middle.x) * s, (lcd.top + lcd.height / 2 - middle.y) * s,
     ], r);
@@ -385,7 +389,7 @@ export function takeApart(parts, target) {
   const LET_GO = STRETCHED + 120;
   const toss = thrown(loose, caught, READY, TOSS, CATCH);
   const path = [
-    [0, lcd], ...seatedPath(parts, stageSteps, HOLD + 10, SETTLED), [HELD, lcd, "inOut"], [HELD + 80, shiftRect(lcd, CLEAR_OF_RIBBON), "linear"],
+    [0, lcd], ...seatedPath(parts, stageSteps, HOLD + 10, SETTLED + LCD_SLACK), [HELD, lcd, "inOut"], [HELD + 80, shiftRect(lcd, CLEAR_OF_RIBBON), "linear"],
     [UNPLUGGED + 5, shiftRect(lcd, CLEAR_OF_RIBBON), "inOut"],
     ...toss.path, ...caughtBy(caught, toss.landing, { ...plainRect(target), roll: 360 }, CATCH, LET_GO),
     [duration, { ...plainRect(target), roll: 360 }],
@@ -534,7 +538,7 @@ export function putTogether(parts, source, looseCartridge) {
     [HOME - 65, shiftRect(lcd, { y: clear, roll: -360 }), "slam"],
     [HOME, shiftRect(lcd, { roll: -360 }), "out"], [HOME + 35, shiftRect(lcd, { y: 6 * scale, roll: -360 }), "out"],
     [HOME + 85, shiftRect(lcd, { roll: -360 })], [SHUT_AT, shiftRect(lcd, { roll: -360 })],
-    ...seatedPath(parts, stageSteps, SHUT_AT, TIGHT + 100).slice(1).map(([time, { roll, ...rect }]) => [time, { ...rect, roll: roll - 360 }]),
+    ...seatedPath(parts, stageSteps, SHUT_AT, TIGHT + 100 + LCD_SLACK).slice(1).map(([time, { roll, ...rect }]) => [time, { ...rect, roll: roll - 360 }]),
     [duration, shiftRect(lcd, { roll: -360 })],
   ];
   // The left hand pulls the ribbon out from behind it and plugs it in.

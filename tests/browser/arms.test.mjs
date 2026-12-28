@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PROGRAMS, addCart, ejectGame, geometry, openDesk, waitForControls } from "./helpers.mjs";
+import { PROGRAMS, addCart, ejectGame, geometry, openDesk, resizeWindow, waitForControls } from "./helpers.mjs";
 
 // The LCD's true size and turn. Its bounding box grows as it turns.
 const installLcdPose = (page) => page.evaluate(() => {
@@ -200,6 +200,90 @@ test("the LCD's surround keeps its proportions through the whole move", async (t
     const all = [before, ...rims, await rim()];
     const steps = all.slice(1).map((value, i) => Math.abs(value - all[i]));
     assert.ok(Math.max(...steps) < 0.003, `${name}: the surround changes by ${Math.max(...steps)} in one frame`);
+  }
+});
+
+// How wide the surround looks on the LCD's left side, in device pixels.
+async function surroundWidth(page) {
+  const { x, y, height } = await page.locator(".screen-frame").boundingBox();
+  const picture = await page.locator(".lcd-output").boundingBox();
+  const shot = await page.screenshot();
+  return page.evaluate(async ({ url, left, right, row }) => {
+    const image = await window.createImageBitmap(await (await window.fetch(url)).blob());
+    const canvas = new window.OffscreenCanvas(image.width, 1);
+    const context = canvas.getContext("2d");
+    const density = image.width / window.innerWidth;
+    context.drawImage(image, 0, -Math.round(row * density));
+    const from = Math.round(left * density) - 6;
+    const { data } = context.getImageData(from, 0, Math.round(right * density) + 6 - from, 1);
+    let dark = 0;
+    // Lighter than the surround but darker than the lens counts as part of a pixel.
+    for (let i = 0; i < data.length; i += 4) dark += Math.max(0, Math.min(1, (110 - data[i + 1]) / 60));
+    return dark;
+  }, { url: `data:image/png;base64,${shot.toString("base64")}`, left: x, right: picture.x, row: y + height * 0.3 });
+}
+
+test("the LCD's surround is as wide in the arms' hands as in the resting console", async (t) => {
+  const page = await openDesk(t, { density: 2 });
+  await resizeWindow(page, 1320, 900);
+  // The console grows into the bigger window over a moment.
+  await page.waitForFunction(() => {
+    const now = document.querySelector(".screen-frame").getBoundingClientRect().width;
+    const still = now === window.lastWidth;
+    window.lastWidth = now;
+    return still;
+  }, null, { polling: 300 });
+  const hold = (end) => page.evaluate((last) => {
+    window.held = document.getAnimations().filter(({ effect }) => effect.target.closest(".console-parts, .screen-frame"));
+    for (const animation of window.held) {
+      animation.pause();
+      animation.currentTime = last ? animation.effect.getTiming().duration - 1 : 0;
+    }
+    return new Promise((resolve) => {
+      window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+    });
+  }, end);
+  const resting = await surroundWidth(page);
+  assert.ok(resting > 5, `the surround is ${resting} pixels wide`);
+  for (const [name, end] of [["Screen only", false], ["Show console", true]]) {
+    await page.waitForFunction(() => !document.querySelector(".console-parts, .view-zoom-in, .view-zoom-out"));
+    await page.getByRole("button", { name, exact: true }).first().click();
+    await page.locator(".arm-behind").first().waitFor({ state: "attached" });
+    await hold(end);
+    const moving = await surroundWidth(page);
+    await page.evaluate(() => window.held.forEach((animation) => animation.finish()));
+    // Its edges fall between pixels, which can be worth half a pixel each.
+    assert.ok(Math.abs(moving - resting) < 1.5, `${name}: ${resting} pixels at rest and ${moving} in the scene`);
+  }
+});
+
+test("the LCD rattles inside the console while the arms shake it", async (t) => {
+  const page = await openDesk(t);
+  await installLcdPose(page);
+  // The moments when the console is tilted furthest, or has just swung back.
+  for (const [name, times] of [["Screen only", [385, 600]], ["Show console", [2440, 2610]]]) {
+    await page.waitForFunction(() => !document.querySelector(".console-parts, .view-zoom-in, .view-zoom-out"));
+    await page.getByRole("button", { name, exact: true }).first().click();
+    await page.locator(".arm-behind").first().waitFor({ state: "attached" });
+    const tilts = await page.evaluate((moments) => {
+      const moving = document.getAnimations().filter(({ effect }) => effect.target.closest(".console-parts, .screen-frame"));
+      const found = moments.map((time) => {
+        for (const animation of moving) {
+          animation.pause();
+          animation.currentTime = time;
+        }
+        const lcd = window.lcdPose(document.querySelector(".screen-frame")).angle * 180 / Math.PI;
+        const stage = document.querySelector(".part-face").closest(".parts-stage");
+        return Math.abs(lcd - parseFloat(window.getComputedStyle(stage).rotate));
+      });
+      // Only the compositor moves it, so a slow page can't add to the rattle.
+      const together = moving.some(({ effect }) => effect.target.matches(".screen-frame")
+        && effect.getKeyframes().some((frame) => "transform" in frame && "borderRadius" in frame));
+      for (const animation of moving) animation.finish();
+      return { found, together };
+    }, times);
+    assert.ok(tilts.found.every((tilt) => tilt > 2 && tilt < 14), `${name}: ${tilts.found}`);
+    assert.equal(tilts.together, false);
   }
 });
 
