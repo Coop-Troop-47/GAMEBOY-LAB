@@ -11,9 +11,10 @@ export const DISTANCE = 2400;
 // Everything within this many units of the face is in range.
 const REACH = 1500;
 
+// `angle` turns a console from side to side and `pitch` tips it.
 // 1 for a console square on to the player and down on the desk, 0 for one turned or lifted.
-export const likenessOf = ({ angle = 0, y = 0 }) =>
-  Math.max(0, Math.cos(angle * Math.PI / 180)) ** 2 * Math.max(0, 1 + Math.min(0, y) / 40);
+export const likenessOf = ({ angle = 0, pitch = 0, y = 0 }) =>
+  Math.max(0, Math.cos(angle * Math.PI / 180) * Math.cos(pitch * Math.PI / 180)) ** 2 * Math.max(0, 1 + Math.min(0, y) / 40);
 
 // Undoes perspective for something whose middle is `reach` back, all of it at a likeness of 1.
 export function flattened(likeness, reach) {
@@ -23,9 +24,9 @@ export function flattened(likeness, reach) {
 
 // From a console's own units to the page: x and y from the top left of its case, z
 // from its front face. `foot` is how far its bottom edge is below the middle of the view.
-export function poseOf({ angle = 0, y = 0, sx = 1, sy = 1 }, { width, height, side, foot }) {
+export function poseOf({ angle = 0, pitch = 0, y = 0, sx = 1, sy = 1 }, { width, height, side, foot }) {
   const facing = Math.cos(angle * Math.PI / 180);
-  const likeness = likenessOf({ angle, y });
+  const likeness = likenessOf({ angle, pitch, y });
   const reach = side / 2 + (1 - facing ** 2) * width / 2;
   const slope = likeness * slopeOf(side);
   const eye = height - foot;
@@ -34,7 +35,7 @@ export function poseOf({ angle = 0, y = 0, sx = 1, sy = 1 }, { width, height, si
   const lean = [1, 0, 0, 0, 0, 1, 0, 0, 0, -slope - drop * near, 1, near, 0, slope * side / 2 + drop * (1 - flat), 0, flat];
   return times(
     move(width / 2, eye), recede(DISTANCE), move(0, height / 2 - eye),
-    move(0, y, -reach), size(sx, sy), turnX(y * 0.05), turnY(angle), lean,
+    move(0, y, -reach), size(sx, sy), turnX(y * 0.05 + pitch), turnY(angle), lean,
     move(-width / 2, -height / 2, side / 2),
   );
 }

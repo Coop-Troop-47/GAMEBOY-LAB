@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect } from "react";
 import { powerOnCartridge } from "./lib/bootSequence";
 import { CARTRIDGE_FOLLOW_DELAY } from "./lib/consoleSwap";
+import { whenLevel } from "./lib/consoleTilt";
 import { modelLabel } from "./lib/format";
 import { RESUME_MENU_DURATION } from "./useLcd";
 
@@ -22,10 +23,15 @@ export function useResumeMenu({
     if (offer && !offer.leaving && offer.choice !== choice) updateResumeOffer({ ...offer, choice });
   }, [updateResumeOffer]);
 
-  const chooseStart = useCallback((choice) => {
+  const chooseStart = useCallback(function choose(choice) {
     const offer = resumeOfferRef.current;
     if (!offer || offer.leaving || cartridgeSwitchingRef.current) return;
     startAudio();
+    const settling = whenLevel();
+    if (settling) {
+      settling.then(() => choose(choice));
+      return;
+    }
     let wait = RESUME_MENU_DURATION;
     if (choice === "resume" && offer.model !== modelRef.current) {
       // Bring back the console the game was on, and let its cartridge seat

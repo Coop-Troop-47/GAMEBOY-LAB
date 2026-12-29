@@ -35,7 +35,10 @@
 }
 /* While it turns, the picture is on the solid console's own screen. */
 .device-rig[data-turning] .handheld .screen-frame {
-  visibility: hidden;
+  opacity: 0;
+}
+.device-rig[data-held] {
+  cursor: grabbing;
 }
 .screen-only :is(.solid-console, .solid-shadow) {
   display: none;

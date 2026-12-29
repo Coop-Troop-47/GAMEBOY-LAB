@@ -1,3 +1,4 @@
+import { solidOn } from "./console";
 import { DISTANCE, flattened, landingOf, poseOf } from "./camera";
 
 // A console lifted off the desk to turn: the colour change and the volume dial both
@@ -17,7 +18,7 @@ export function turnSolid(view, rig, level) {
   const room = { width, height, side, foot };
 
   // As wide as the case looks from here. Its far side is smaller.
-  function castShadow({ angle, y = 0, lift = 1 }) {
+  function castShadow({ angle, pitch = 0, y = 0, lift = 1 }) {
     const [cos, sin] = [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)];
     // The shadow lies on the desk, so it goes as the case leaves it.
     const grounded = Math.max(0, 1 + Math.min(0, y) / 40);
@@ -29,7 +30,7 @@ export function turnSolid(view, rig, level) {
     }));
     const [left, right] = [Math.min(...edges), Math.max(...edges)];
     shadow.style.opacity = grounded;
-    shadow.style.transform = `translate(${width / 2 + left + 10 * lift}px,${16 * lift}px) scaleX(${(right - left) / width})`;
+    shadow.style.transform = `translate(${width / 2 + left + 10 * lift}px,${16 * lift}px) scale(${(right - left) / width}, ${Math.cos(pitch * Math.PI / 180)})`;
   }
   function pose(next) {
     castShadow(next);
@@ -41,13 +42,13 @@ export function turnSolid(view, rig, level) {
     delete rig.dataset.turning;
     shadow.removeAttribute("style");
     handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: 0 }));
-    view.turn(false);
+    if (solidOn(handheld) === view) view.turn(false);
   }
   const setDial = (amount) => view.spin("volume", hand * amount * 2.35);
   setDial(level);
 
   return {
-    handheld, width, height, box, pose, setDial, volume: { hand }, glint: view.glint,
+    handheld, width, height, box, pose, remove, setDial, volume: { hand }, glint: view.glint,
     // Where the hand meets the rim of the wheel, on the page.
     contact(next) {
       const [x, y] = landingOf(poseOf(next, room), [at[0] + hand * radius, at[1], (at[2] ?? 0) + (back + front) / 2]);

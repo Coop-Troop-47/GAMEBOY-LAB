@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { whenLevel } from "./lib/consoleTilt";
 import { afterNextPaint } from "./lib/motion";
 import { isActiveMotion } from "./lib/timeline";
 
@@ -48,6 +49,11 @@ export function useMotionLock({ cartridge, ringReturning, tray, drawerHidesConso
     owner.current = ticket;
     setChange(kind);
     try {
+      const settling = whenLevel();
+      if (settling) {
+        await settling;
+        if (owner.current !== ticket) return;
+      }
       const hideDrawer = closeDrawer && drawerHidesConsole && anyDrawerOpen
         && (kind === "model" || viewMode === "console");
       const wrap = consoleWrapRef.current;

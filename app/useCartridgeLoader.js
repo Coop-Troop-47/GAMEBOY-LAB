@@ -1,5 +1,6 @@
 import { cartPlastic } from "./lib/cartPlastic";
 import { useCallback } from "react";
+import { whenLevel } from "./lib/consoleTilt";
 import { powerOnCartridge } from "./lib/bootSequence";
 import { resolveRomArtwork } from "./lib/artwork";
 import { readBuiltInRom } from "./lib/builtInRoms";
@@ -112,6 +113,10 @@ export function useCartridgeLoader({
       if (remainingPowerFade > 0) {
         await waitForMotion(remainingPowerFade);
       }
+      if (!switchIsCurrent()) return;
+
+      // The console takes a cartridge lying square on.
+      await whenLevel();
       if (!switchIsCurrent()) return;
 
       if (nextModel !== model) {

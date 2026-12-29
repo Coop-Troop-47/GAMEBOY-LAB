@@ -24,6 +24,7 @@ import { useCartridgeLoader } from "./useCartridgeLoader";
 import { useCatalogue } from "./useCatalogue";
 import { useConsoleChange } from "./useConsoleChange";
 import { useConsoleLayout } from "./useConsoleLayout";
+import { useConsoleTilt } from "./useConsoleTilt";
 import { useDeskSounds } from "./useDeskSounds";
 import { useDeskTheme } from "./useDeskTheme";
 import { useDrawers } from "./useDrawers";
@@ -126,6 +127,10 @@ export default function Emulator() {
   useVolumeDial({
     rigRef: deviceRigRef, model, wide: sideways, muted, volume, motion,
     visible: viewMode === "console" && !saveDrawerOpen && !(anyDrawerOpen && drawerHidesConsole),
+  });
+  useConsoleTilt({
+    rigRef: deviceRigRef, model, form, level: muted ? 0 : volume, isChanging: motion.isChanging,
+    free: viewMode === "console" && !saveDrawerOpen && !navigationLocked && !presentationAnimationLocked && !pickedCart,
   });
   const wornShell = useShellColour({
     level: muted ? 0 : volume,

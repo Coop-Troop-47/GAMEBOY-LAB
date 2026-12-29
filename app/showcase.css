@@ -4,9 +4,9 @@
 .cart-view {
   position: absolute;
 }
-/* The console draws the cartridge in its slot while it turns. */
+/* The console draws the cartridge in its slot while it turns. A click still lands on it. */
 .device-rig[data-turning] .game-cartridge {
-  visibility: hidden;
+  opacity: 0;
 }
 
 /* The save ring. It lies behind the console, which slides away in front of it, and
