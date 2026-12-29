@@ -1,3 +1,5 @@
+import { casePath, clipTo } from "./caseShape";
+
 // The DMG speaker slots cross a sloping plane. The crease passes through
 // (224,652) and (397,562). Its depth is zero all along that line.
 const SLOPE_X = 224;
@@ -24,6 +26,7 @@ function foldOutline(points) {
 export function speakerCorner(body, handheld, depth) {
   const corner = document.createElement("div");
   corner.className = "speaker-corner dmg";
+  corner.style.visibility = "hidden";
   const real = handheld.classList.contains("real");
   corner.classList.add(real ? "real" : "upright");
   corner.style.setProperty("--outline", handheld.style.getPropertyValue("--outline"));
@@ -31,7 +34,21 @@ export function speakerCorner(body, handheld, depth) {
   corner.style.transformOrigin = SLOPE_X + "px 652px";
   const cut = x => 652 - (x - SLOPE_X) * SLOPE;
   corner.style.clipPath = `polygon(180px ${cut(180) - 1}px,450px ${cut(450) - 1}px,450px 710px,180px 710px)`;
-  const face = `polygon(-100px -100px,450px -100px,450px ${cut(450)}px,100px ${cut(100)}px,-100px 740px)`;
+  const front = [[-100, -100], [450, -100], [450, cut(450)], [-100, cut(-100)]];
+  const polygon = points => `polygon(${points.map(([x, y]) => `${x}px ${y}px`)})`;
+  const face = polygon(front);
+  // Cut only what crosses the crease. Chromium drops pieces of a clipped plane when it
+  // sorts it among the others, and clipping the whole front let the cartridge show through.
+  handheld.style.setProperty("--face", face);
+  handheld.style.setProperty("--front", real ? clipTo(casePath("dmg", { folded: true })) : face);
+  // The slots sit in a turned box, so the same line is turned back into its axes.
+  const slots = handheld.querySelector(".speaker");
+  const middle = [slots.offsetLeft + slots.offsetWidth / 2, slots.offsetTop + slots.offsetHeight / 2];
+  const turn = new window.DOMMatrix(window.getComputedStyle(slots).transform).inverse();
+  slots.style.setProperty("--slots", polygon(front.map(([x, y]) => {
+    const point = turn.transformPoint({ x: x - middle[0], y: y - middle[1] });
+    return [point.x + slots.offsetWidth / 2, point.y + slots.offsetHeight / 2];
+  })));
   body.append(corner);
   let paint, source;
   function copySurface() {
@@ -43,14 +60,24 @@ export function speakerCorner(body, handheld, depth) {
     }
     const grille = document.createElement("div");
     grille.className = "hardware-controls";
-    grille.append(handheld.querySelector(".speaker").cloneNode(true));
+    grille.append(slots.cloneNode(true));
     corner.append(grille);
     const canvas = corner.querySelector(".shell-paint canvas");
     paint = canvas?.getContext("2d");
     source = canvas && handheld.querySelector(".shell-paint canvas");
   }
   copySurface();
-  let visible;
+  let visible = false;
+  // The LAB paint keeps moving. Copy only the part below the fold, each time it is
+  // painted, however often the case itself is posed.
+  function copyPaint() {
+    if (!visible || !paint) return;
+    const x = Math.floor(source.width * SLOPE_X / 397);
+    const y = Math.floor(source.height * 562 / 652);
+    const w = source.width - x, h = source.height - y;
+    paint.drawImage(source, x, y, w, h, x, y, w, h);
+  }
+  handheld.addEventListener("shellpaint", copyPaint);
   return {
     copySurface,
     foldOutline,
@@ -61,24 +88,26 @@ export function speakerCorner(body, handheld, depth) {
       wall.style.setProperty("--front-a", edge(a) + "px");
       wall.style.setProperty("--front-b", edge(b) + "px");
     },
-    draw(solid, strength) {
+    draw(solid, strength, lift) {
       // The original face already draws the whole corner when square-on.
       const folded = solid > .002;
       if (folded !== visible) {
         visible = folded;
-        handheld.style.clipPath = folded ? face : "";
+        handheld.toggleAttribute("data-folded", folded);
         corner.style.visibility = folded ? "visible" : "hidden";
+        copyPaint();
       }
       if (!folded) return;
       corner.style.setProperty("--rim-strength", strength);
+      corner.style.setProperty("--shell-lift", lift);
       corner.style.setProperty("--join", (35 + 65 * solid) + "%");
-      if (paint && source) {
-        // The LAB paint changes every turn. Copy only the part below the fold.
-        const x = Math.floor(source.width * SLOPE_X / 397);
-        const y = Math.floor(source.height * 562 / 652);
-        const w = source.width - x, h = source.height - y;
-        paint.drawImage(source, x, y, w, h, x, y, w, h);
-      }
+    },
+    remove() {
+      handheld.removeEventListener("shellpaint", copyPaint);
+      handheld.removeAttribute("data-folded");
+      handheld.style.removeProperty("--face");
+      handheld.style.removeProperty("--front");
+      slots.style.removeProperty("--slots");
     },
   };
 }

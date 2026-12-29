@@ -1,14 +1,16 @@
 // The outlines of the real consoles, traced from straight-on photographs, in shell
 // units. A border radius can't draw them: the GBC has small corners and then one
 // shallow curve along the bottom, and a seam nicks both sides of the DMG.
-// `foot` makes a case that much taller, for the lip that shows below it.
+// `foot` makes a case that much taller, for the lip that shows below it. `folded` cuts
+// the DMG along the crease through its speaker, where speakerCorner.js takes over.
 const CASES = {
-  dmg: ({ foot = 0, mirrored = false, seam = true }) => {
+  dmg: ({ foot = 0, mirrored = false, seam = true, folded = false }) => {
     const corners = [[110, 92], [8, 8]];
     const [[rx, ry], [lx, ly]] = mirrored ? corners.reverse() : corners;
     const base = 652 + foot;
     const nick = seam ? ["V26A2 2 0 0 1 395 28V32A2 2 0 0 1 397 34", "V34A2 2 0 0 1 2 32V28A2 2 0 0 1 0 26"] : ["", ""];
-    return `M8 0H389A8 8 0 0 1 397 8${nick[0]}V${base - ry}A${rx} ${ry} 0 0 1 ${397 - rx} ${base}`
+    const corner = folded ? "V562L224 652" : `V${base - ry}A${rx} ${ry} 0 0 1 ${397 - rx} ${base}`;
+    return `M8 0H389A8 8 0 0 1 397 8${nick[0]}${corner}`
       + `H${lx}A${lx} ${ly} 0 0 1 0 ${base - ly}${nick[1]}V8A8 8 0 0 1 8 0Z`;
   },
   cgb: ({ foot = 0 }) => `M14 0H344A14 14 0 0 1 358 14V${561.5 + foot}A34 34 0 0 1 332 ${594.5 + foot}`

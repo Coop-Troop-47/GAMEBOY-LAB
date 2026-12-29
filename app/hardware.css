@@ -432,12 +432,13 @@
 }
 /* Shell coordinates follow the front elevation. Keep the active LCD out of
    the material effects so glints and molded edges never tint gameplay. */
-:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld {
+:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) :is(.handheld, .speaker-corner.upright),
+:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld[data-folded]:not(.real)::before {
   width: 100%;
   height: 100%;
   padding: 0;
   border: 0;
-  outline: calc(2px * var(--rest-depth, 1)) solid var(--pen);
+  outline: calc(2px * var(--rest-line, 1)) solid var(--pen);
   background: var(--finish, none), var(--case);
   box-shadow:
     inset 6px 6px color-mix(in srgb, var(--shine) var(--rim-strength, 100%), transparent),
@@ -1199,7 +1200,7 @@
 .case-line {
   fill: var(--pen);
   stroke: var(--pen);
-  stroke-width: calc(4px * var(--rest-depth, 1));
+  stroke-width: calc(4px * var(--rest-line, 1));
 }
 .case-lip {
   fill: color-mix(in srgb, var(--back, var(--case)) 73%, var(--plastic-shadow));
@@ -1276,6 +1277,9 @@
 }
 
 /* The back skin bends in depth along the battery housing. */
+:is(.shell-reverse, .shell-body) {
+  --rib-lit: color-mix(in srgb, var(--back, var(--case)), white 46%);
+}
 .shell-reverse {
   position: absolute;
   inset: 0;
@@ -1312,6 +1316,13 @@
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--plastic-shadow) var(--tone-start), var(--back, var(--case))),
     color-mix(in srgb, var(--plastic-shadow) var(--tone-end), var(--back, var(--case))));
+}
+.shell-round.ribbed::after {
+  content: "";
+  position: absolute;
+  inset: var(--ribs-at) 0 auto;
+  height: 195px;
+  background: linear-gradient(var(--rib-lit) 4px, transparent 4px 4.5px, var(--back-edge, var(--edge)) 4.5px 7.5px, transparent 7.5px) 0 0 / 100% 15px;
 }
 .shell-round.cut {
   background: none;
@@ -1356,7 +1367,7 @@
   fill: #393642;
 }
 .back-art .reverse-ridge {
-  stroke: color-mix(in srgb, var(--case), white 46%);
+  stroke: var(--rib-lit);
   stroke-width: 4;
 }
 .back-art .moulded-rating { stroke: var(--edge); }
@@ -1388,10 +1399,33 @@
   backface-visibility: hidden;
   pointer-events: none;
 }
+/* The front stops at the crease. The corner carries on from there. */
+.handheld[data-folded] > :is(.case, .case-edges) {
+  clip-path: var(--face);
+}
+.handheld[data-folded] > :is(.shell-paint, .shell-insides, .shell-print, .shell-glint),
+.handheld.dmg[data-folded]:not(.wide) > .hardware-controls::before {
+  clip-path: var(--front);
+}
+.handheld[data-folded] .speaker {
+  clip-path: var(--slots);
+}
+/* A case without a moulding draws itself, so its drawing moves to a layer as well. */
+.handheld[data-folded]:not(.real)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  clip-path: var(--face);
+}
+:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.dmg[data-folded]:not(.real) {
+  outline: 0;
+  background: none;
+  box-shadow: none;
+}
 .speaker-corner.upright {
-  background: var(--case);
   border-radius: 15px 15px 85px 10px / 15px 15px 86px 10px;
-  box-shadow: inset -7px -8px var(--shade);
 }
 .dmg:not(.wide) .hardware-controls::before {
   content: "";
@@ -1495,12 +1529,12 @@
   clip-path: var(--cut);
   background: #34313f;
   box-shadow: inset 0 0 0 1px #15141b;
-  transform: translate3d(-50%, -50%, 11px);
+  transform: translate3d(-50%, -50%, calc(var(--tread) / 2));
 }
-.shell-wheel::after { transform: translate3d(-50%, -50%, -11px); }
+.shell-wheel::after { transform: translate3d(-50%, -50%, calc(var(--tread) / -2)); }
 .shell-wheel i {
   position: absolute;
-  height: 22px;
+  height: var(--tread);
   translate: -50% -50%;
   background:
     linear-gradient(90deg, #bab6be 4px, transparent 4px) 0 100% / 30px 4px repeat-x,
@@ -1553,9 +1587,11 @@
 }
 /* A solid console has no drawn outline of its own. The same ink goes round whatever
    shape its faces, sides and cartridge make together, so it never breaks at a join. */
-.console-wrap:has(.device-rig[data-turning]) {
+.console-wrap[data-inked] {
   filter: drop-shadow(var(--ink) 0 var(--pen)) drop-shadow(calc(-1 * var(--ink)) 0 var(--pen))
     drop-shadow(0 var(--ink) var(--pen)) drop-shadow(0 calc(-1 * var(--ink)) var(--pen));
+}
+.console-wrap:has(.device-rig[data-turning]) {
   overflow: visible;
   z-index: 6;
 }

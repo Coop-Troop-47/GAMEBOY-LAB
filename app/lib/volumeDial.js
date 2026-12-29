@@ -11,16 +11,16 @@ const TILT = 30;
 
 // Measure once in the contact pose. The browser projects the contact point
 // through the same perspective, drawer translation and scale as the shell.
-function contact(shell, angle) {
+function contact(shell, pose) {
   const { x, y, z } = shell.volume;
   const marker = document.createElement("span");
   marker.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translateZ(${z}px)`;
   shell.body.append(marker);
-  shell.pose({ angle });
-  const point = marker.getBoundingClientRect();
+  shell.pose(pose);
+  const { x: left, y: top } = marker.getBoundingClientRect();
   marker.remove();
   shell.pose({ angle: 0, solid: 0 });
-  return point;
+  return { x: left, y: top };
 }
 
 export function turnDial(rig, model, wide, from, to) {
@@ -28,7 +28,13 @@ export function turnDial(rig, model, wide, from, to) {
   const { box, volume } = shell;
   const { hand } = volume;
   const angle = -hand * TILT;
-  const { x, y } = contact(shell, angle);
+  // The case gives a little under the stroke. The hand follows the same two poses.
+  const direction = to > from ? -1 : 1;
+  const met = { angle, y: 0, solid: 1 };
+  const pushed = { angle: angle * 1.06, y: direction * 2, solid: 1 };
+  const start = contact(shell, met);
+  const grip = [[GRIP, start, "inOut"], [STOP, contact(shell, pushed)]];
+  const { x } = start;
   const centre = box.left + box.width / 2;
   const scale = box.width / shell.width;
   const room = hand > 0 ? window.innerWidth - x : x;
@@ -36,11 +42,11 @@ export function turnDial(rig, model, wide, from, to) {
   const compact = room < 182 * size;
   const spread = Math.abs(x - centre) + (compact ? -26 : 70) * size;
   const rest = restGrip(hand, centre, spread, size);
-  const direction = to > from ? -1 : 1;
   const stroke = direction * size * Math.min(22, Math.abs(to - from) * .66);
-  const hold = (offset, tilt, open, away = 0) => () => ({
-    x: x + hand * (away + 13) * size, y: y + offset, angle: tilt, open,
-  });
+  const hold = (offset, tilt, open, away = 0) => (time) => {
+    const point = valuesAt(grip, Math.max(GRIP, Math.min(time, STOP)));
+    return { x: point.x + hand * (away + 13) * size, y: point.y + offset, angle: tilt, open };
+  };
   const path = [
     [0, rest, "brake"], [220, hold(-60 * size, 40, 32, 50), "inOut"],
     [290, hold(-stroke, 14, 23, 6), "land"], [GRIP, hold(-stroke, 9, 1), "swing"],
@@ -50,8 +56,8 @@ export function turnDial(rig, model, wide, from, to) {
   // The case leans round to meet the hand, gives a little under the stroke, and
   // settles back in one movement.
   const poses = [
-    [0, { angle: 0, y: 0, solid: 0 }, "inOut"], [GRIP - 30, { angle, y: 0, solid: 1 }],
-    [GRIP, { angle, y: 0, solid: 1 }, "inOut"], [STOP, { angle: angle * 1.06, y: direction * 2, solid: 1 }, "inOut"],
+    [0, { angle: 0, y: 0, solid: 0 }, "inOut"], [GRIP - 30, met],
+    [GRIP, met, "inOut"], [STOP, pushed, "inOut"],
     [DURATION, { angle: 0, y: 0, solid: 0 }],
   ];
   const turn = [[GRIP, { level: from }, "swing"], [STOP, { level: to }]];

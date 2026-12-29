@@ -2,6 +2,13 @@ import { speakerCorner } from "./speakerCorner";
 import { CART_DEPTH } from "./solidCartridge";
 import { casePath, screwHead } from "./caseShape";
 
+// The DMG's grip ribs run right round the back half of the case: along both sides,
+// round the corners and across the battery cover. These rows keep the three in line.
+const RIBS = { from: 305, pitch: 15, count: 13 };
+const ribRows = Array.from({ length: RIBS.count }, (_, i) => RIBS.from + i * RIBS.pitch);
+const ribMarkup = (lines) => `<path class="reverse-ridge" d="${lines}"/>
+  <path class="reverse-seam" transform="translate(0 4)" d="${lines}"/>`;
+
 // Outer dimensions in mm (Nintendo technical data). Distances in the
 // assembly are shell units and convert at the width of the live face.
 // Profile points are [height from top, depth from glass], in upright units.
@@ -58,7 +65,10 @@ function reverseMarkup(model, width, height) {
   const color = model === "cgb";
   const centre = width / 2;
   if (width > height) {
-    return `<g transform="translate(${centre} 22)">${plate(model)}</g>
+    // The cartridge stands over the middle third, so the rating plate sits beside it.
+    const space = centre - width * .19;
+    const size = Math.min(1, (space - 20) / (color ? 278 : 194));
+    return `<g transform="translate(${space / 2} 92) scale(${size})">${plate(model)}</g>
       <rect class="reverse-door" x="${centre - 130}" y="156" width="260" height="112" rx="6"/>
       ${screw(30, 34)}${screw(width - 30, 34)}${screw(44, height - 40)}${screw(width - 44, height - 40)}`;
   }
@@ -79,14 +89,11 @@ function reverseMarkup(model, width, height) {
     <path class="reverse-well" d="M146 509H212V535H146Z"/>
     <rect class="reverse-latch" x="158" y="519" width="42" height="13" rx="3"/>
     ${screw(26, 66)}${screw(332, 66)}${screw(26, 267, 1)}${screw(332, 267, -1)}`;
-  const ribs = Array.from({ length: 13 }, (_, i) => {
-    const y = 305 + i * 15;
-    return i < 4 ? `M1 ${y}H157M240 ${y}H396` : `M1 ${y}H48M58 ${y}H339M349 ${y}H396`;
-  }).join("");
+  const ribs = ribRows.map((y, i) => i < 4 ? `M1 ${y}H157M240 ${y}H396` : `M1 ${y}H48M58 ${y}H339M349 ${y}H396`).join("");
   return `${panel}
     <path class="reverse-seam" d="M46 296V118Q46 109 55 109H342Q351 109 351 118V296"/>
     <rect class="reverse-door" x="50" y="354" width="297" height="278" rx="7"/>
-    <path class="reverse-ridge" d="${ribs}"/><path class="reverse-seam" transform="translate(0 4)" d="${ribs}"/>
+    ${ribMarkup(ribs)}
     <rect class="reverse-latch" x="161" y="299" width="75" height="54" rx="5"/>
     <path class="reverse-well" d="M168 337H229V354H168Z"/>
     <rect class="reverse-door" x="184" y="329" width="29" height="11" rx="2"/>
@@ -210,7 +217,7 @@ function section(points, y, width) {
 
 // Local X follows a quarter round from the side to the back. Local Y
 // follows both the battery profile and the changing outline of the case.
-function shoulder(parent, right, start, end, radius) {
+function shoulder(parent, right, start, end, radius, ribbed) {
   const sign = right ? -1 : 1;
   const edge = right ? 1 : 0;
   const x = start.edges[edge], dx = end.edges[edge] - x;
@@ -222,6 +229,10 @@ function shoulder(parent, right, start, end, radius) {
     el.className = "shell-round";
     el.style.cssText = `width:${w + .75}px;height:${h + .9}px;transform:matrix3d(${matrix})`;
     light(el, toneStart, toneEnd);
+    if (ribbed) {
+      el.classList.add("ribbed");
+      el.style.setProperty("--ribs-at", RIBS.from - 2 - start.y + "px");
+    }
     // Draw a slanted end instead of using clip-path. See mouldBack.
     if (shape) {
       el.classList.add("cut");
@@ -281,8 +292,9 @@ function mouldBack(reverse, model, width, height, side, profile, outline, inset,
       const [a, b] = span(start), [c, d] = span(end);
       [left, right] = [Math.min(a, c), Math.max(b, d)];
       cut = `<clipPath id="${id}-${i}"><path d="M${a} ${y}H${b}L${d} ${foot}H${c}Z"/></clipPath>`;
-      shoulder(reverse, false, start, end, inset);
-      shoulder(reverse, true, start, end, inset);
+      const ribbed = model === "dmg" && start.y < RIBS.from && end.y > ribRows.at(-1);
+      shoulder(reverse, false, start, end, inset, ribbed);
+      shoulder(reverse, true, start, end, inset, ribbed);
     }
     strip.setAttribute("viewBox", `${left} ${y} ${right - left} ${dy + .55}`);
     strip.setAttribute("preserveAspectRatio", "none");
@@ -295,14 +307,19 @@ function mouldBack(reverse, model, width, height, side, profile, outline, inset,
   }
 }
 
+// How far a socket or wheel opening reaches across the side of the case. The link
+// port sets it, and the volume and contrast wheels share it.
+const PORT = 28;
+const TREAD = PORT - 6;
+
 function fittingArt(kind, hand) {
   if (kind === "dc") return '<circle r="15" class="rim"/><circle r="10"/><circle r="3" fill="#b2a082"/>';
-  if (kind === "link") return `<path d="M-23 -14H23V6L16 14H-16L-23 6Z" stroke="#aeadb4" stroke-width="3"/>
+  if (kind === "link") return `<path d="M-23 ${-PORT / 2}H23V6L16 ${PORT / 2}H-16L-23 6Z" stroke="#aeadb4" stroke-width="3"/>
     <rect x="-16" y="-6" width="32" height="10" rx="2" fill="#454351"/>
     <path d="M-12 -3h24" stroke="#ba9a63" stroke-dasharray="2 2"/>`;
   if (kind === "power") return '<rect x="-35" y="-9" width="70" height="18" rx="3"/>';
-  return `<rect x="-29" y="-14" width="58" height="28" rx="4"/>
-    <path d="M-22 ${hand * 16}h44" stroke="var(--edge)" stroke-width="2"/>`;
+  return `<rect x="-29" y="${-PORT / 2}" width="58" height="${PORT}" rx="4"/>
+    <path d="M-22 ${hand * (PORT / 2 + 2)}h44" stroke="var(--edge)" stroke-width="2"/>`;
 }
 
 // Side artwork is in local wall coordinates. The long axis is always Y,
@@ -328,9 +345,8 @@ function controls(body, model, width, height, side, wide, level) {
       const front = right ? 0 : side;
       art += `<path d="M${front} 30H${seam}" stroke="var(--groove, var(--edge))" stroke-width="3"/>
         <path d="M${front} 32H${seam}" stroke="var(--shine)" stroke-width="1"/>`;
-      const ribs = Array.from({length: 13}, (_, i) => `M${seam + hand * 3} ${305 + i * 15}h${hand * (side - mould.seam - 4)}`).join("");
-      art += `<path d="${ribs}" stroke="var(--edge)" stroke-width="6"/>
-        <path d="${ribs}" transform="translate(0 3)" stroke="var(--shine)" stroke-width="3"/>`;
+      const reach = side - mould.seam - 2;
+      art += `<g class="back-art">${ribMarkup(ribRows.map(y => `M${seam + hand * 3} ${y}h${hand * reach}`).join(""))}</g>`;
     }
     for (const [kind, at] of mould[right ? "right" : "left"]) {
       const y = at * scale;
@@ -353,7 +369,7 @@ function controls(body, model, width, height, side, wide, level) {
       const centre = (right ? width : 0) - hand * (radius - reach);
       const wheel = document.createElement("div");
       wheel.className = "shell-wheel " + kind;
-      wheel.style.cssText = `left:${centre}px;top:${y}px;--radius:${radius}px;--tuck:${-hand * reach}px;--at:${hand * (side / 2 - x)}px`;
+      wheel.style.cssText = `left:${centre}px;top:${y}px;--radius:${radius}px;--tread:${TREAD}px;--tuck:${-hand * reach}px;--at:${hand * (side / 2 - x)}px`;
       // Only the exposed arc can be seen. Keep these planes stationary
       // and roll a continuous knurled tread across them in arc length.
       wheel.style.setProperty("--cut", right
@@ -419,7 +435,7 @@ export function mountShell(rig, model, wide, level = 0) {
   const ink = 2 * box.width / width;
   let lastAngle;
 
-  // \`solid\` is how much of an object the console is. At 0 it is the flat drawing on
+  // `solid` is how much of an object the console is. At 0 it is the flat drawing on
   // the desk, with a lip and a shadow. At 1 it is the turning case, with its own depth,
   // perspective and outline. Each move changes it once on the way up and once on the
   // way down. It must not follow the angle, which rocks through zero on landing and
@@ -428,11 +444,15 @@ export function mountShell(rig, model, wide, level = 0) {
     const radians = angle * Math.PI / 180;
     const facing = Math.cos(radians);
     const reach = side / 2 + (1 - facing ** 2) * width / 2;
-    const flat = 1 - solid;
-    rig.style.setProperty("--rest-depth", flat);
+    // The desk shadow goes before the outline comes. They can't overlap, because the
+    // outline is made from everything drawn here and would ink round the shadow too.
+    rig.style.setProperty("--rest-depth", Math.max(0, 1 - solid * 3));
+    const edge = Math.max(0, solid * 1.5 - .5);
+    rig.style.setProperty("--rest-line", 1 - edge);
+    wrap.style.setProperty("--ink", ink * edge + "px");
+    wrap.toggleAttribute("data-inked", edge > 0);
     // The wheels stand out from the case, but the drawing on the desk has none.
-    body.style.setProperty("--proud", solid);
-    wrap.style.setProperty("--ink", ink * solid + "px");
+    body.style.setProperty("--proud", edge);
     const strength = (32 + 68 * Math.max(0, facing) ** 3) + "%";
     bevel.style.setProperty("--rim-strength", strength);
     bevel.style.setProperty("--join", (35 + 65 * solid) + "%");
@@ -440,7 +460,7 @@ export function mountShell(rig, model, wide, level = 0) {
       handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: angle % 360 }));
       lastAngle = angle;
     }
-    corner?.draw(solid, strength);
+    corner?.draw(solid, strength, lift);
     wrap.style.perspective = 2400 / Math.max(.001, solid) + "px";
     const transform = `translate3d(0,${y}px,${-reach}px) scale(${sx},${sy}) rotateX(${y * .05}deg) rotateY(${angle}deg)`;
     for (const [node, offset] of planes) node.style.transform = transform + offset;
@@ -448,14 +468,15 @@ export function mountShell(rig, model, wide, level = 0) {
   }
   function remove() {
     for (const node of [handheld, seated]) node?.style.removeProperty("transform");
-    if (corner) handheld.style.removeProperty("clip-path");
-    rig.style.removeProperty("--rest-depth");
+    corner?.remove();
+    for (const name of ["--rest-depth", "--rest-line"]) rig.style.removeProperty(name);
     bevel.style.removeProperty("--rim-strength");
     bevel.style.removeProperty("--join");
     if (paintLayers.length) handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: 0 }));
     handheld.style.removeProperty("--shell-lift");
     wrap.style.removeProperty("perspective");
     wrap.style.removeProperty("--ink");
+    wrap.removeAttribute("data-inked");
     reverse.remove();
     body.remove();
     delete rig.dataset.turning;

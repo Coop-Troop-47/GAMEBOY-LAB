@@ -39,6 +39,8 @@
 }
 .device-rig[data-turning] .game-cartridge .inspection-front {
   transform: translateZ(calc(var(--thickness) * .5));
+  /* The rest is inside the case. Chromium can sort slivers of it through the front. */
+  clip-path: inset(0 0 72% 0);
 }
 .inspection-front .cart-shadow {
   display: none;
@@ -73,6 +75,18 @@
 /* Measured from a photograph of a real cartridge's back. */
 .inspection-back > * {
   position: absolute;
+}
+.inspection-back > .back-outline {
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 4px;
+  pointer-events: none;
+}
+.back-outline path {
+  vector-effect: non-scaling-stroke;
 }
 .inspection-back :is(b, span) {
   left: 50%;
