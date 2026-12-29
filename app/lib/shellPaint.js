@@ -16,8 +16,7 @@ let clock = 0;
 let last = 0;
 let frame = 0;
 
-const isShown = (canvas) => canvas.isConnected
-  && (canvas.checkVisibility?.({ visibilityProperty: true }) ?? true);
+const isShown = (canvas) => canvas.checkVisibility?.({ visibilityProperty: true }) ?? canvas.isConnected;
 
 function show(paint, canvas) {
   canvas.getContext("2d").drawImage(paint.source, 0, 0);
@@ -34,11 +33,11 @@ function join(paint, canvas) {
 
 function draw(paint, elapsed) {
   const { canvases, lamp, target } = paint;
-  const shown = [...canvases.keys()].filter(isShown);
-  if (!shown.length) return;
+  const shown = [...canvases.keys()].find(isShown);
+  if (!shown) return;
   if (paint.aimed) {
     paint.aimed = false;
-    const bounds = shown[0].getBoundingClientRect();
+    const bounds = shown.getBoundingClientRect();
     const within = (value) => Math.max(-1.8, Math.min(1.8, value));
     if (bounds.width) {
       target.x = within((pointer.x - bounds.left) / bounds.width * 2 - 1);
@@ -49,7 +48,8 @@ function draw(paint, elapsed) {
   lamp.x += (target.x - lamp.x) * ease;
   lamp.y += (target.y - lamp.y) * ease;
   paint.light(lamp.x, lamp.y, paint.turn, clock);
-  for (const canvas of shown) {
+  // The original waits out of sight while a copy moves. Keep it in step for its return.
+  for (const canvas of canvases.keys()) {
     show(paint, canvas);
     canvas.closest(".handheld")?.dispatchEvent(new window.CustomEvent("shellpaint"));
   }
