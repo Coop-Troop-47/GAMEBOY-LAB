@@ -58,6 +58,15 @@ export function SolidCartridge({ artwork, cartridgeKind, children, parts, back =
   );
 }
 
+// The back's outline, inked round the cut corners that its border loses to the clip.
+function BackOutline() {
+  return (
+    <svg className="back-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="M0 0H100V90.5L98.5 95.5L94 100H6L1.5 95.5L0 90.5Z" />
+    </svg>
+  );
+}
+
 // Laid out like a real one: a panel between two grooves, a plain strip over the
 // contacts, a small dimple, and the screw below it in its own hole.
 export function CartridgeBack() {
@@ -70,6 +79,7 @@ export function CartridgeBack() {
       <span>PAT. PEND.</span>
       <i className="back-dimple" />
       <em className="back-screw"><SecurityScrew /></em>
+      <BackOutline />
     </div>
   );
 }
@@ -90,6 +100,7 @@ export function SaveBack({ tag, note, model, stamp, children }) {
       <i className="back-strip" />
       <small>{note}</small>
       <i className="ring-haze" />
+      <BackOutline />
     </div>
   );
 }

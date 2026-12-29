@@ -2,6 +2,13 @@ import { speakerCorner } from "./speakerCorner";
 import { CART_DEPTH } from "./solidCartridge";
 import { casePath, screwHead } from "./caseShape";
 
+// The DMG's grip ribs run right round the back half of the case: along both sides,
+// round the corners and across the battery cover. These rows keep the three in line.
+const RIBS = { from: 305, pitch: 15, count: 13 };
+const ribRows = Array.from({ length: RIBS.count }, (_, i) => RIBS.from + i * RIBS.pitch);
+const ribMarkup = (lines) => `<path class="reverse-ridge" d="${lines}"/>
+  <path class="reverse-seam" transform="translate(0 4)" d="${lines}"/>`;
+
 // Outer dimensions in mm (Nintendo technical data). Distances in the
 // assembly are shell units and convert at the width of the live face.
 // Profile points are [height from top, depth from glass], in upright units.
@@ -44,7 +51,7 @@ function plate(model) {
   </g>`;
   return `<g class="printed-rating">
     <rect class="reverse-label" x="-139" width="278" height="121" rx="5"/>
-    <text x="-128" y="21" class="plate-title">GAME BOY COLOR</text>
+    <text x="-128" y="21" class="plate-title">GAME BOY <tspan>COLOR</tspan></text>
     <text x="40" y="21">MODEL NO. CGB-001</text>
     <path class="reverse-print" d="M-128 26H128"/>
     <text x="-128" y="40">RATING : DC3V 0.6W     © 1998 Nintendo</text>
@@ -58,7 +65,10 @@ function reverseMarkup(model, width, height) {
   const color = model === "cgb";
   const centre = width / 2;
   if (width > height) {
-    return `<g transform="translate(${centre} 22)">${plate(model)}</g>
+    // The cartridge stands over the middle third, so the rating plate sits beside it.
+    const space = centre - width * .19;
+    const size = Math.min(1, (space - 20) / (color ? 278 : 194));
+    return `<g transform="translate(${space / 2} 92) scale(${size})">${plate(model)}</g>
       <rect class="reverse-door" x="${centre - 130}" y="156" width="260" height="112" rx="6"/>
       ${screw(30, 34)}${screw(width - 30, 34)}${screw(44, height - 40)}${screw(width - 44, height - 40)}`;
   }
@@ -79,14 +89,11 @@ function reverseMarkup(model, width, height) {
     <path class="reverse-well" d="M146 509H212V535H146Z"/>
     <rect class="reverse-latch" x="158" y="519" width="42" height="13" rx="3"/>
     ${screw(26, 66)}${screw(332, 66)}${screw(26, 267, 1)}${screw(332, 267, -1)}`;
-  const ribs = Array.from({ length: 13 }, (_, i) => {
-    const y = 305 + i * 15;
-    return i < 4 ? `M1 ${y}H157M240 ${y}H396` : `M1 ${y}H48M58 ${y}H339M349 ${y}H396`;
-  }).join("");
+  const ribs = ribRows.map((y, i) => i < 4 ? `M1 ${y}H157M240 ${y}H396` : `M1 ${y}H48M58 ${y}H339M349 ${y}H396`).join("");
   return `${panel}
     <path class="reverse-seam" d="M46 296V118Q46 109 55 109H342Q351 109 351 118V296"/>
     <rect class="reverse-door" x="50" y="354" width="297" height="278" rx="7"/>
-    <path class="reverse-ridge" d="${ribs}"/><path class="reverse-seam" transform="translate(0 4)" d="${ribs}"/>
+    ${ribMarkup(ribs)}
     <rect class="reverse-latch" x="161" y="299" width="75" height="54" rx="5"/>
     <path class="reverse-well" d="M168 337H229V354H168Z"/>
     <rect class="reverse-door" x="184" y="329" width="29" height="11" rx="2"/>
@@ -210,27 +217,36 @@ function section(points, y, width) {
 
 // Local X follows a quarter round from the side to the back. Local Y
 // follows both the battery profile and the changing outline of the case.
-function shoulder(parent, right, start, end, radius) {
+function shoulder(parent, right, start, end, radius, ribbed) {
   const sign = right ? -1 : 1;
   const edge = right ? 1 : 0;
   const x = start.edges[edge], dx = end.edges[edge] - x;
   const dy = end.y - start.y;
   const dz = end.z - start.z;
   const steps = 3;
-  function panel(w, h, matrix, toneStart, toneEnd, clip) {
+  function panel(w, h, matrix, toneStart, toneEnd, shape) {
     const el = document.createElement("div");
     el.className = "shell-round";
     el.style.cssText = `width:${w + .75}px;height:${h + .9}px;transform:matrix3d(${matrix})`;
     light(el, toneStart, toneEnd);
-    if (clip) el.style.clipPath = clip;
+    if (ribbed) {
+      el.classList.add("ribbed");
+      el.style.setProperty("--ribs-at", RIBS.from - 2 - start.y + "px");
+    }
+    // Draw a slanted end instead of using clip-path. See mouldBack.
+    if (shape) {
+      el.classList.add("cut");
+      el.innerHTML = `<svg viewBox="0 0 ${w + .75} ${h + .9}"><path d="${shape}"/></svg>`;
+    }
     parent.append(el);
   }
   const z1 = Math.max(0, start.z - radius), z2 = Math.max(0, end.z - radius);
   const depth = Math.max(z1, z2);
   if (depth > 0) {
-    const path = right
-      ? `polygon(${depth-z1}px 0,100% 0,100% 100%,${depth-z2}px 100%)`
-      : `polygon(0 0,${z1+.5}px 0,${z2+.5}px 100%,0 100%)`;
+    const [w, h] = [depth + .75, dy + .9];
+    const path = z1 === z2 ? "" : right
+      ? `M${depth - z1} 0H${w}V${h}H${depth - z2}Z`
+      : `M0 0H${z1 + .5}L${z2 + .5} ${h}H0Z`;
     const sideTone = shade(sign, sign * dx / dy);
     panel(depth, dy, [0,0,sign,0, dx/dy,1,0,0, -sign,0,0,0, x,start.y,right ? depth : 0,1], sideTone, sideTone, path);
   }
@@ -257,7 +273,7 @@ function mouldBack(reverse, model, width, height, side, profile, outline, inset,
   const skin = `<path class="back-plastic" d="${outline}"/>`;
   const art = reverseMarkup(model, width, height);
   reverse.innerHTML = `<svg class="back-base" viewBox="0 0 ${width} ${height}">
-    <defs><g id="${id}">${skin}${art}</g></defs>${skin}
+    <defs><g id="${id}" class="back-art">${skin}${art}</g></defs><g class="back-art">${skin}</g>
   </svg>`;
   const rows = profile.map(([y, z]) => ({ y, z: z - side, edges: section(points, y, width) }));
   for (let i = 1; i < rows.length; i++) {
@@ -266,31 +282,44 @@ function mouldBack(reverse, model, width, height, side, profile, outline, inset,
     const dy = end.y - y, dz = end.z - z;
     const strip = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const rise = Math.hypot(dy, dz);
-    strip.setAttribute("viewBox", `0 ${y} ${width} ${dy + .55}`);
-    strip.setAttribute("preserveAspectRatio", "none");
-    strip.style.height = rise + .65 + "px";
-    strip.style.transform = `translate3d(0,${y}px,${z + .15}px) rotateX(${Math.atan2(dz, dy)}rad)`;
+    // Cut each band to the housing inside its own drawing. Browsers sort these planes
+    // by splitting them where they cross, and lose pieces of any that have a clip-path.
+    let [left, right] = [0, width];
+    let cut = "";
+    const foot = y + dy + .55;
     if (i > 1 && inset) {
       const span = ({ edges: [l, r] }) => [l + inset - .65, r - inset + .65];
       const [a, b] = span(start), [c, d] = span(end);
-      strip.style.clipPath = `polygon(${a}px 0,${b}px 0,${d}px 100%,${c}px 100%)`;
-      shoulder(reverse, false, start, end, inset);
-      shoulder(reverse, true, start, end, inset);
+      [left, right] = [Math.min(a, c), Math.max(b, d)];
+      cut = `<clipPath id="${id}-${i}"><path d="M${a} ${y}H${b}L${d} ${foot}H${c}Z"/></clipPath>`;
+      const ribbed = model === "dmg" && start.y < RIBS.from && end.y > ribRows.at(-1);
+      shoulder(reverse, false, start, end, inset, ribbed);
+      shoulder(reverse, true, start, end, inset, ribbed);
     }
+    strip.setAttribute("viewBox", `${left} ${y} ${right - left} ${dy + .55}`);
+    strip.setAttribute("preserveAspectRatio", "none");
+    strip.style.width = right - left + "px";
+    strip.style.height = rise + .65 + "px";
+    strip.style.transform = `translate3d(${left}px,${y}px,${z + .15}px) rotateX(${Math.atan2(dz, dy)}rad)`;
     const wash = dz ? `<path fill="var(--plastic-shadow)" opacity="${shade(0, -dz, dy) / 100}" stroke="none" d="M0 ${y}h${width}v${dy + 1}H0Z"/>` : "";
-    strip.innerHTML = `<use href="#${id}"/>${wash}`;
+    strip.innerHTML = `${cut}<g${cut && ` clip-path="url(#${id}-${i})"`}><use href="#${id}"/>${wash}</g>`;
     reverse.append(strip);
   }
 }
 
+// How far a socket or wheel opening reaches across the side of the case. The link
+// port sets it, and the volume and contrast wheels share it.
+const PORT = 28;
+const TREAD = PORT - 6;
+
 function fittingArt(kind, hand) {
   if (kind === "dc") return '<circle r="15" class="rim"/><circle r="10"/><circle r="3" fill="#b2a082"/>';
-  if (kind === "link") return `<path d="M-23 -14H23V6L16 14H-16L-23 6Z" stroke="#aeadb4" stroke-width="3"/>
+  if (kind === "link") return `<path d="M-23 ${-PORT / 2}H23V6L16 ${PORT / 2}H-16L-23 6Z" stroke="#aeadb4" stroke-width="3"/>
     <rect x="-16" y="-6" width="32" height="10" rx="2" fill="#454351"/>
     <path d="M-12 -3h24" stroke="#ba9a63" stroke-dasharray="2 2"/>`;
   if (kind === "power") return '<rect x="-35" y="-9" width="70" height="18" rx="3"/>';
-  return `<rect x="-29" y="-12" width="58" height="24" rx="4"/>
-    <path d="M-22 ${hand * 14}h44" stroke="var(--edge)" stroke-width="2"/>`;
+  return `<rect x="-29" y="${-PORT / 2}" width="58" height="${PORT}" rx="4"/>
+    <path d="M-22 ${hand * (PORT / 2 + 2)}h44" stroke="var(--edge)" stroke-width="2"/>`;
 }
 
 // Side artwork is in local wall coordinates. The long axis is always Y,
@@ -316,9 +345,8 @@ function controls(body, model, width, height, side, wide, level) {
       const front = right ? 0 : side;
       art += `<path d="M${front} 30H${seam}" stroke="var(--groove, var(--edge))" stroke-width="3"/>
         <path d="M${front} 32H${seam}" stroke="var(--shine)" stroke-width="1"/>`;
-      const ribs = Array.from({length: 13}, (_, i) => `M${seam + hand * 3} ${305 + i * 15}h${hand * (side - mould.seam - 4)}`).join("");
-      art += `<path d="${ribs}" stroke="var(--edge)" stroke-width="6"/>
-        <path d="${ribs}" transform="translate(0 3)" stroke="var(--shine)" stroke-width="3"/>`;
+      const reach = side - mould.seam - 2;
+      art += `<g class="back-art">${ribMarkup(ribRows.map(y => `M${seam + hand * 3} ${y}h${hand * reach}`).join(""))}</g>`;
     }
     for (const [kind, at] of mould[right ? "right" : "left"]) {
       const y = at * scale;
@@ -341,7 +369,7 @@ function controls(body, model, width, height, side, wide, level) {
       const centre = (right ? width : 0) - hand * (radius - reach);
       const wheel = document.createElement("div");
       wheel.className = "shell-wheel " + kind;
-      wheel.style.cssText = `left:${centre}px;top:${y}px;--radius:${radius}px;translate:0 0 ${hand * (side / 2 - x)}px`;
+      wheel.style.cssText = `left:${centre}px;top:${y}px;--radius:${radius}px;--tread:${TREAD}px;--tuck:${-hand * reach}px;--at:${hand * (side / 2 - x)}px`;
       // Only the exposed arc can be seen. Keep these planes stationary
       // and roll a continuous knurled tread across them in arc length.
       wheel.style.setProperty("--cut", right
@@ -402,45 +430,53 @@ export function mountShell(rig, model, wide, level = 0) {
   // cover in front of the battery housing it occludes the lower half.
   if (seated) planes.push([seated, ` translateZ(${-side / 2 + thickness / 2 - 2}px)`]);
   const wrap = rig.closest(".console-wrap");
-  const depthPaint = handheld.querySelector(".desk-depth") ?? handheld;
   const bevel = handheld.querySelector(".case-edges") ?? handheld;
   const paintLayers = handheld.getElementsByClassName("shell-paint");
+  const ink = 2 * box.width / width;
   let lastAngle;
 
-  function pose(angle, y, sx = 1, sy = 1, lift = 1) {
+  // `solid` is how much of an object the console is. At 0 it is the flat drawing on
+  // the desk, with a lip and a shadow. At 1 it is the turning case, with its own depth,
+  // perspective and outline. Each move changes it once on the way up and once on the
+  // way down. It must not follow the angle, which rocks through zero on landing and
+  // would make every one of these cues blink.
+  function pose({ angle, y = 0, sx = 1, sy = 1, lift = 1, solid = 1 }) {
     const radians = angle * Math.PI / 180;
     const facing = Math.cos(radians);
     const reach = side / 2 + (1 - facing ** 2) * width / 2;
-    reverse.style.visibility = facing < .995 ? "visible" : "hidden";
-    // As the face returns to the desk, ease out the projection. Otherwise
-    // the seated cart shifts down by several pixels on the first frame.
-    const lens = Math.min(1, (1 - facing) * 6);
-    // These two cues represent thickness only while the shell lies flat.
-    // Fade them on the artwork itself, never on the LCD or the whole rig.
-    const flat = 1 - Math.min(1, (1 - facing) * 12);
-    depthPaint.style.setProperty("--rest-depth", flat);
+    // The desk shadow goes before the outline comes. They can't overlap, because the
+    // outline is made from everything drawn here and would ink round the shadow too.
+    rig.style.setProperty("--rest-depth", Math.max(0, 1 - solid * 3));
+    const edge = Math.max(0, solid * 1.5 - .5);
+    rig.style.setProperty("--rest-line", 1 - edge);
+    wrap.style.setProperty("--ink", ink * edge + "px");
+    wrap.toggleAttribute("data-inked", edge > 0);
+    // The wheels stand out from the case, but the drawing on the desk has none.
+    body.style.setProperty("--proud", edge);
     const strength = (32 + 68 * Math.max(0, facing) ** 3) + "%";
     bevel.style.setProperty("--rim-strength", strength);
-    bevel.style.setProperty("--join", (100 - 65 * flat) + "%");
+    bevel.style.setProperty("--join", (35 + 65 * solid) + "%");
     if (paintLayers.length && lastAngle !== angle) {
       handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: angle % 360 }));
       lastAngle = angle;
     }
-    corner?.draw(flat, strength);
-    wrap.style.perspective = 2400 / Math.max(.001, lens) + "px";
+    corner?.draw(solid, strength, lift);
+    wrap.style.perspective = 2400 / Math.max(.001, solid) + "px";
     const transform = `translate3d(0,${y}px,${-reach}px) scale(${sx},${sy}) rotateX(${y * .05}deg) rotateY(${angle}deg)`;
     for (const [node, offset] of planes) node.style.transform = transform + offset;
     handheld.style.setProperty("--shell-lift", lift);
   }
   function remove() {
     for (const node of [handheld, seated]) node?.style.removeProperty("transform");
-    if (corner) handheld.style.removeProperty("clip-path");
-    depthPaint.style.removeProperty("--rest-depth");
+    corner?.remove();
+    for (const name of ["--rest-depth", "--rest-line"]) rig.style.removeProperty(name);
     bevel.style.removeProperty("--rim-strength");
     bevel.style.removeProperty("--join");
     if (paintLayers.length) handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: 0 }));
     handheld.style.removeProperty("--shell-lift");
     wrap.style.removeProperty("perspective");
+    wrap.style.removeProperty("--ink");
+    wrap.removeAttribute("data-inked");
     reverse.remove();
     body.remove();
     delete rig.dataset.turning;
