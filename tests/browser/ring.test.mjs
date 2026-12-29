@@ -99,6 +99,33 @@ test("the cartridge turns its screen to the player, and saving or loading works 
   await page.locator(".save-ring").waitFor({ state: "detached" });
 });
 
+test("the new cartridge shows the moment it would save, each time the ring opens", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "RINGNOW" });
+  // One spot high on the game's picture, in the picture itself and as the ring drew it.
+  const spots = () => page.evaluate(() => {
+    const read = (source, [x, y]) => {
+      const sheet = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+      sheet.drawImage(source, -Math.round(x), -Math.round(y));
+      return [...sheet.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const cart = document.querySelector('.ring-cart[data-slot="new"]'), canvas = document.querySelector(".ring-view");
+    const [box, area] = [cart, canvas].map((el) => el.getBoundingClientRect());
+    const k = canvas.width / area.width;
+    return [
+      read(cart.querySelector("img"), [80, 20]),
+      read(canvas, [(box.left + box.width / 2 - area.left) * k, (box.top + box.height * 0.155 - area.top) * k]),
+    ];
+  });
+  for (const time of ["first", "second"]) {
+    await openRing(page);
+    const [saved, shown] = await spots();
+    assert.ok(Math.max(...saved) > 100, "the picture itself isn't dark there");
+    assert.ok(saved.every((n, i) => Math.abs(n - shown[i]) < 16), `${time} time: ${shown}, not ${saved}`);
+    await closeRing(page);
+  }
+});
+
 test("the ring turns by drag, flick, wheel, arrows and a click on another cartridge", async (t) => {
   const page = await openDesk(t);
   await playCart(page, { title: "RINGTURNS", program: PROGRAMS.flicker, banks: 4 });

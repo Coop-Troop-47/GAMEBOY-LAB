@@ -86,25 +86,34 @@ test("a dropped cartridge seats once and a tap cannot replace it", async (t) => 
   assert.ok(area.x < shell.x && area.y < shell.y);
   assert.ok(area.width > shell.width && area.height > shell.height);
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 3, { steps: 7 });
-  await page.mouse.up();
-  await page.locator(".cartridge-flight").waitFor();
   // Before insertion the flying copy must already match the raised
   // cartridge, including its width, without disappearing behind the header.
-  await page.waitForFunction(() => {
-    const copy = document.querySelector(".cartridge-flight");
-    const slot = document.querySelector(".cartridge-preflight .game-cartridge");
-    if (!copy || !slot) return false;
-    const flight = copy.getBoundingClientRect();
-    const raised = slot.getBoundingClientRect();
-    return (
-      copy.parentElement.classList.contains("flight-layer") &&
-      Number(window.getComputedStyle(copy.parentElement).zIndex) <
-        Number(window.getComputedStyle(document.querySelector(".handheld")).zIndex) &&
-      flight.top >= 0 &&
-      flight.top < slot.closest(".console-wrap").getBoundingClientRect().top &&
-      ["left", "top", "width", "height"].every((key) => Math.abs(flight[key] - raised[key]) < 1)
-    );
+  // It only does for a moment, so watch every frame from before it leaves.
+  await page.evaluate(() => {
+    const matches = () => {
+      const copy = document.querySelector(".cartridge-flight");
+      const slot = document.querySelector(".cartridge-preflight .game-cartridge");
+      if (!copy || !slot) return false;
+      const flight = copy.getBoundingClientRect();
+      const raised = slot.getBoundingClientRect();
+      return (
+        copy.parentElement.classList.contains("flight-layer") &&
+        Number(window.getComputedStyle(copy.parentElement).zIndex) <
+          Number(window.getComputedStyle(document.querySelector(".handheld")).zIndex) &&
+        flight.top >= 0 &&
+        flight.top < slot.closest(".console-wrap").getBoundingClientRect().top &&
+        ["left", "top", "width", "height"].every((key) => Math.abs(flight[key] - raised[key]) < 1)
+      );
+    };
+    const watch = () => {
+      if (matches()) window.flightMatched = true;
+      else window.requestAnimationFrame(watch);
+    };
+    watch();
   });
+  await page.mouse.up();
+  await page.locator(".cartridge-flight").waitFor();
+  await page.waitForFunction(() => window.flightMatched);
   await page.locator(".cartridge-inserting .game-cartridge").waitFor();
   const names = await page
     .locator(".device-rig")

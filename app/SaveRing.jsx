@@ -9,6 +9,7 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
   // The console forgets its cartridge and its moment while this one is still in the air.
   const worn = useRef({});
   if (open) worn.current = { artwork, cartridgeKind, plastic, picture: moment?.preview };
+  const { picture } = worn.current;
   const act = useRef({});
   useLayoutEffect(() => {
     act.current = { onAct, onTurn, onDismiss, onReopen, showFront, dropCart, putAway };
@@ -47,8 +48,10 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
     }
     for (const { id, slot, save } of carts) controls.write(id, save
       ? { tag: String(slot + 1).padStart(2, "0"), note: formatSavedAt(save.savedAt), model: save.model, stamp: save.savedAt, picture: save.preview }
-      : { tag: "NEW", note: "THIS MOMENT", picture: worn.current.picture });
-    controls.sync(carts);
+      : { tag: "NEW", note: "THIS MOMENT", picture });
+  }, [out, carts, picture, controlsRef]);
+  useLayoutEffect(() => {
+    if (out) controlsRef.current?.sync(carts);
   }, [out, carts, controlsRef]);
 
   useLayoutEffect(() => {
@@ -83,8 +86,8 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
       <div className="ring-world">
         {carts.map(({ id, slot, save }) => (
           <div key={id} className="ring-cart" data-id={id} data-slot={slot ?? "new"}>
-            {(save ? save.preview : worn.current.picture)
-              && <img src={save ? save.preview : worn.current.picture} alt={save ? `Slot ${slot + 1} preview` : "This moment"} draggable="false" />}
+            {(save ? save.preview : picture)
+              && <img src={save ? save.preview : picture} alt={save ? `Slot ${slot + 1} preview` : "This moment"} draggable="false" />}
           </div>
         ))}
       </div>
