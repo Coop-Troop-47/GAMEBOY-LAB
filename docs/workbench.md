@@ -133,8 +133,9 @@ the [Game Boy Collection](https://thegameboycollection.com), [Console
 Variations](https://consolevariations.com) and [Altar of
 Gaming](https://altarofgaming.com). `--back` sets a two-tone case, and `--pad`,
 `--cap-a` and `--cap-b` colour the controls. The GAMEBOY LAB edition is our own:
-`app/lib/labPaint.js` paints the case as a beaker of layered liquids, with bubbles and a
-printed scale, and `app/ShellPaint.jsx` moves the light across it. Keep every liquid
+`app/lib/labPaint.js` paints the case as a beaker of layered liquids, with rising bubbles,
+glitter and a printed scale. `app/lib/shellPaint.js` runs it from one loop, for the console
+and for every copy the animations make of it. Keep every liquid
 dark enough for the cream lettering, at a contrast of 4.5 to 1 or more.
 
 | Model | Shell | Outer lens | Active width | LCD aspect |

@@ -1912,7 +1912,7 @@ html[data-theme="dark"] body {
   pointer-events: none;
 }
 
-.console-wrap.cartridge-hovered .game-cartridge {
+.console-wrap.cartridge-hovered .device-rig:not([data-turning]) .game-cartridge {
   transform: translate(-50%, -54px) rotate(-1.2deg);
 }
 

@@ -27,8 +27,10 @@ function poseAt(time, hop) {
   const t = (time - IMPACT) / (SPIN_DURATION - IMPACT);
   const fade = (1 - t) ** 2;
   const give = Math.sin(t * Math.PI * 4) * fade;
+  // It rocks over and back, then lies square on as the drawing.
+  const still = 2 / 3;
   return {
-    angle: TURNS + Math.sin(t * Math.PI * 3) * 13 * fade, y: -7 * Math.sin(Math.min(1, t * 1.6) * Math.PI) * fade,
+    angle: t < still ? TURNS + Math.sin(t * Math.PI * 3) * 13 * fade : TURNS, y: -7 * Math.sin(Math.min(1, t * 1.6) * Math.PI) * fade,
     sx: 1 + 0.03 * give, sy: 1 - 0.045 * give, lift: 1 - 0.8 * give,
   };
 }
@@ -60,7 +62,8 @@ export function spinShell(rig, { model, wide, level, from, to, wear }) {
   let face = -1;
   let landed = false;
   function draw(time) {
-    const { angle, y, sx, sy, lift } = poseAt(time, hop);
+    const pose = poseAt(time, hop);
+    const { angle } = pose;
     const next = Math.min(4, Math.max(0, Math.floor((angle + 90) / 180)));
     if (next !== face) {
       face = next;
@@ -68,7 +71,7 @@ export function spinShell(rig, { model, wide, level, from, to, wear }) {
       wear(shown);
       shell.setColour(shown);
     }
-    shell.pose(angle, y, sx, sy, lift);
+    shell.pose(pose);
     if (!landed && time >= IMPACT) {
       landed = true;
       // Over the case, its paint and its print, under the screen and buttons.

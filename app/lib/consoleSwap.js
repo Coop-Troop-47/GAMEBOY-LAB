@@ -1,4 +1,5 @@
 import { playSound } from "./deskSounds";
+import { sharePaint } from "./shellPaint";
 
 // React replaces the shell in place, so take a picture of the old console
 // before the model changes. The copy sits beside the rig, outside React.
@@ -31,6 +32,7 @@ export function captureConsole(rig, { cartridgeLeaves = false } = {}) {
     if (!canvas.width || !canvas.height) return;
     canvases[index].getContext("2d")?.drawImage(canvas, 0, 0);
   });
+  sharePaint(handheld, shell);
   const body = document.createElement("div");
   body.className = "console-swap-body";
   const seated = cartridgeLeaves && rig.querySelector(".cartridge-visual-rig");
