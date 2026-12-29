@@ -7,6 +7,8 @@ const ARIAL = "Arial, sans-serif";
 const PRINT = "var(--print)";
 const GROOVE = "var(--groove, #958d97)";
 const SHINE = "var(--shine)";
+// Clear plastic is cloudy where a name is sunk into it, so the name reads over what is behind.
+const FROST = "var(--frost, none)";
 export const bar = (x, y, width, height, colour) => `<path fill="${colour}" d="M${x} ${y}h${width}v${height}h${-width}z"/>`;
 
 const PLACES = {
@@ -29,6 +31,7 @@ const PLACES = {
 const top = (pill) => [
   bar(0, 29, 397, 3, GROOVE), bar(0, 32, 397, 2, SHINE),
   bar(27.8, 0, 3.2, 29, GROOVE), bar(31, 0, 2, 29, SHINE), bar(361.3, 0, 3.2, 29, GROOVE), bar(364.4, 0, 2, 29, SHINE),
+  `<path fill="${FROST}" d="${box(pill, 9, 87, 14, 7)}"/>`,
   `<g transform="translate(1 1)"><path fill="${SHINE}" fill-rule="evenodd" d="${box(pill, 9, 87, 14, 7)}${box(pill - 1, 8, 87, 14, 7)}"/></g>`,
   rim(box(pill, 9, 87, 14, 7), ["var(--groove, #b7b0b4)", 1, 2], ["none", 0]),
   word("◀ OFF • ON ▶", pill + 6, 19.5, "900 10px/1 'Space Grotesk', sans-serif", "var(--stamp, var(--groove, #918992))", { spacing: .96, shadow: [SHINE, 1, 1] }),
@@ -38,7 +41,7 @@ const top = (pill) => [
 const phones = (x) => {
   const floor = "var(--recess, #cdc9c5)", wall = "var(--groove, #a39ba0)", ink = "var(--stamp, var(--groove, #a39ba0))", shape = box(x, 620, 65, 16, 8);
   return [
-    `<path fill="${SHINE}" transform="translate(1 1)" d="${shape}"/><path fill="${floor}" d="${shape}"/>`,
+    `<path fill="${SHINE}" fill-rule="evenodd" transform="translate(1 1)" d="${shape}${box(x - 1, 619, 65, 16, 8)}"/><path fill="${floor}" d="${shape}"/>`,
     rim(shape, ["var(--groove, #aaa2a9)", 1], ["none", 0]),
     ...[32, 41.5, 51].map((at) => bar(x + at, 636, 1, 9, wall) + bar(x + at + 1, 636, 3, 9, floor) + bar(x + at + 4, 636, 1, 9, SHINE)),
     `<g transform="translate(${x + 5} 623) scale(.8333)"><path fill="none" stroke="${ink}" stroke-width="1.6" d="M1 9V6a5 5 0 0 1 10 0v3M3 6v5m6-5v5"/></g>`,
@@ -56,6 +59,7 @@ export const slotArt = ({ slots, slot: [long, tilt] }) => slots.map(([x, y]) => 
 const strip = [
   bar(0, 15, 700, 2, GROOVE), bar(0, 17, 700, 1.6, SHINE),
   ...[50.6, 636].flatMap((x) => [bar(x, 0, 5.4, 15, GROOVE), bar(x + 5.4, 0, 3, 15, SHINE)]),
+  `<path fill="${FROST}" d="${box(47, 1.6, 80.6, 12.8, 6.4)}"/>`,
   `<g transform="translate(.8 .8)"><path fill="${SHINE}" fill-rule="evenodd" d="${box(47, 1.6, 80.6, 12.8, 6.4)}${box(46.2, .8, 80.6, 12.8, 6.4)}"/></g>`,
   rim(box(47, 1.6, 80.6, 12.8, 6.4), ["var(--groove, #b7b0b4)", 1, 2], ["none", 0]),
   word("◀ OFF • ON ▶", 53, 11.2, "900 9px/1 'Space Grotesk', sans-serif", "var(--stamp, var(--groove, #918992))", { spacing: .86, shadow: [SHINE, 1, 1] }),

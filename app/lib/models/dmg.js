@@ -117,7 +117,7 @@ function outside(form, shell) {
     rubber("select", at.select, [53, 16, -25], [.9, -2], "#898592"), rubber("start", at.start, [53, 16, -25], [.9, -2], "#898592"),
     // A thumb wheel is one piece: its rim comes out through the slot in the side.
     { id: "volume", layer: "outside", at: [367, VOLUME[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[36, -85.5], [36, -67.5]] } },
-    { id: "contrast", layer: "outside", at: [30, CONTRAST[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[36, -59.5], [36, -42.5]] } },
+    { id: "contrast", layer: "outside", at: [30, CONTRAST[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[36, -59.5], [36, -41.5]] } },
     {
       id: "power-switch", layer: "outside", colour: "#36354a", sides: "#23212d",
       mesh: blocks(facing.top, [{ path: rect(43, -47, 50, 28, 2), w: [-14, -8] },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PROGRAMS, addCart, ejectGame, geometry, openDesk, resizeWindow, waitForControls } from "./helpers.mjs";
+import { PHONE, PROGRAMS, addCart, ejectGame, geometry, openDesk, resizeWindow, waitForControls } from "./helpers.mjs";
 import { settledView } from "./drawing.mjs";
 
 // The LCD's true size and turn. Its bounding box grows as it turns.
@@ -37,7 +37,7 @@ async function recordTeardown(page, name) {
         hands: drawing?.stops().map(({ at }) => at[1]),
         face: drawing?.box("face"),
         lens: drawing?.box("lens"),
-        counts: ["-board$", "^mat-", "^screw-", "^back$", "^ribbon$"].map((name) => drawing?.groups.filter((group) => new RegExp(name).test(group)).length),
+        pieces: Object.fromEntries(drawing?.groups.map((group) => [group, drawing.box(group)]) ?? []),
         bufferWidth: lcd.width,
         lcdWidth: window.lcdPose(lcd).width,
         lcdUpright: window.lcdPose(lcd).cos,
@@ -87,9 +87,18 @@ test("robotic arms take the console apart for screen-only mode and rebuild it", 
       assert.ok(moving.every((frame) => frame.arms === 2 && !frame.shellVisible));
       assert.ok(Math.max(...moving.flatMap((frame) => frame.hands)) > 250, "the arms reach the console");
       // The DMG splits its electronics over three boards, the GBC has one.
-      assert.ok(moving.every((frame) => frame.counts.join() === `${model === "dmg" ? 3 : 1},3,6,1,1`));
+      const pieces = [...new Set(moving.flatMap((frame) => Object.keys(frame.pieces)))];
+      const counts = ["-board$", "^mat-", "^screw-", "^back$", "^ribbon$"].map((kind) => pieces.filter((piece) => new RegExp(kind).test(piece)).length);
+      assert.equal(counts.join(), `${model === "dmg" ? 3 : 1},3,6,1,1`);
       assert.ok(moving.some((frame) => Math.abs(frame.lens.x - frame.face.x) > 40), "the lens comes away from the faceplate");
-      const { width } = page.viewportSize();
+      const { width, height } = page.viewportSize();
+      // Nothing vanishes from the desk, or appears on it. The ribbon folds up flat.
+      const ways = name === "Screen only" ? moving : moving.toReversed();
+      for (const piece of pieces.filter((each) => each !== "ribbon")) {
+        const last = ways.findLast((frame) => frame.pieces[piece]).pieces[piece];
+        const near = last.bottom > 0 && last.top < height && last.right > 0 && last.left < width;
+        assert.ok(!near, `${piece} is left, or goes while it can be seen, at ${JSON.stringify(last)}`);
+      }
       const away = ({ face }) => face.bottom < 0 || face.left > width;
       assert.ok(away(moving.at(name === "Screen only" ? -1 : 0)), "the faceplate leaves the desk and comes back to it");
       assert.ok(moving.some((frame) => frame.lcdUpright < -0.8), "the LCD turns over in the air");
@@ -120,7 +129,7 @@ test("no arm joint spins the long way round between two poses", async (t) => {
         }
         await window.twoFrames();
         const { cards, angleOf } = window.drawingIn();
-        const now = new Map(cards.map(({ name: piece, hand, view }) => [`${piece} ${hand}`, angleOf(view)]));
+        const now = new Map(cards.filter(({ hand }) => hand).map(({ name: piece, hand, view }) => [`${piece} ${hand}`, angleOf(view)]));
         count = now.size;
         for (const [key, angle] of now) if (last) {
           const by = Math.abs(angle - last.get(key));
@@ -360,15 +369,15 @@ test("every big part is carried by a claw with one jaw on each side of it", asyn
             animation.currentTime = Math.round((from + (to - from) * i / 6) / 5) * 5;
           }
           await window.twoFrames();
-          const { cards, land, stops, angleOf, under } = window.drawingIn();
+          const { cards, hole, land, stops, angleOf, under } = window.drawingIn();
           const own = cards.filter((card) => card.hand === (hand ? 1 : -1));
           const [palm, jaw, rear] = ["palm", "jaw", "rear"].map((name) => own.find((card) => card.name === name));
           const near = ({ view }) => land(view, [0, 0])[2];
           const spot = group !== "lcd" && under(group, stops().find((stop) => stop.hand === palm.hand).at);
           samples.push({
             jaw: Math.abs(angleOf(jaw.view) - angleOf(palm.view)) * 180 / Math.PI % 360,
-            // The LCD is on the page, seen through a hole in everything drawn first.
-            around: spot ? near(rear) < spot.rear && near(palm) > spot.rear : !rear.over && palm.over,
+            // The LCD is on the page, seen through a hole as deep in the scene as it is.
+            around: [spot ? spot.rear : near(hole)].every((back) => near(rear) < back && near(palm) > back),
             at: spot?.at,
           });
         }
@@ -647,4 +656,15 @@ test("the cartridge flies right off the page before the console is rebuilt", asy
   }));
   assert.deepEqual(colours[1], colours[0], "it keeps its colours");
   assert.ok(bottom < 0, `no corner is left on the page at ${bottom}`);
+});
+
+test("a console held sideways comes apart and goes back together too", async (t) => {
+  const page = await openDesk(t, { viewport: { width: 844, height: 390 }, ...PHONE });
+  for (const name of ["Screen only", "Show console"]) {
+    const frames = await recordTeardown(page, name);
+    const moving = frames.filter((frame) => frame.layers);
+    assert.ok(moving.length > 10 && moving.every((frame) => frame.arms === 2), `${name}: ${moving.length} of ${frames.length} frames`);
+    assert.equal(await page.locator(".workshop").count(), 0);
+  }
+  assert.equal(await page.locator(".solid-console").count(), 1);
 });

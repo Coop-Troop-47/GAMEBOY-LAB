@@ -2,6 +2,7 @@ import { FRAME, KNUCKLE, armPieces, solveArms } from "../robotArms";
 import { valuesAt } from "../timeline";
 import { paintArt } from "./art";
 import { LIP, lensOf, restOf } from "./camera";
+import { tuck } from "./console";
 import { move, recede, size, still, times, turnY, turnZ } from "./matrix";
 
 // How wide the LCD's surround is, as a share of its picture. Element sizes like
@@ -18,15 +19,23 @@ const OVER = new Set(["face", "lens", "dpad", "b", "a", "select", "start"]);
 // How far a piece comes towards the player once it is out of its place, so that it
 // passes over whatever it was in.
 const RISE = { face: 30, lens: 60, dpad: 95, b: 95, a: 95, select: 95, start: 95, "front-board": 45, "main-board": 45 };
+// The rubber mats come off over the boards, one above another.
+const MATS = 80;
+const MAT = 12;
 const LOOSE = 12;
-// The hands are over everything, and what they hold with is right behind it.
+// How near the player things are, in the console's units. The hands are over everything, and
+// what they hold with is right behind it. The LCD rises out of the console over the parts.
 export const HANDS = 700;
 export const UNDER_LCD = 420;
+const ALOFT = 560;
+const RISING = 90;
+// Moved this far, something has left its shadow.
+const DESK = 40;
 const DOOR = 1300;
-const RESTING = { front: HANDS, back: HANDS, over: true, backOver: true };
+const RESTING = { front: HANDS, back: HANDS };
 const PLACE = { x: 0, y: 0, r: 0, s: 1, turn: 0 };
 
-function pieceOf(group, items, { width, height, bounds, scale, side }) {
+function pieceOf(group, items, { width, height, bounds, scale, side }, place = 0) {
   const x = [], y = [], z = [];
   for (const { shape, seat } of items) for (let i = 0; i < shape.points.length; i += 3) {
     const [px, py, pz] = [shape.points[i], shape.points[i + 1], shape.points[i + 2]];
@@ -39,17 +48,20 @@ function pieceOf(group, items, { width, height, bounds, scale, side }) {
   const [rear, front] = [edge(z, Math.min), edge(z, Math.max)];
   const root = items.find(({ part }) => part.root)?.part.root;
   // The big parts turn about the middle of the console, and small ones about their own.
+  const rise = RISE[group] ?? (group.startsWith("mat-") ? MATS + MAT * place : 0);
   const whole = /^(face|lens|back|.*-board)$/.test(group);
   const pivot = root ?? (whole || !items.length ? [width / 2, height / 2, 0] : [(left + right) / 2, (top + bottom) / 2, (rear + front) / 2]);
   let steps = [], turns = null;
+  const placeAt = (time) => ({ ...PLACE, ...(steps.length ? valuesAt(steps, time) : {}) });
+  // How far it is out of its place: not at all, or up to 1.
+  const out = ({ x, y, s, turn }) => Math.min(1, Math.hypot(x, y) / LOOSE + Math.abs(s - 1) * 8 + Math.abs(turn) / 20);
   // Its place among the others, at one moment.
   function matrix(time) {
-    const at = { ...PLACE, ...(steps.length ? valuesAt(steps, time) : {}) };
+    const at = placeAt(time);
     const [px, py, pz] = pivot;
     if (root) return times(move(px, py), turnZ(at.r), size(1, Math.max(1e-3, at.s)), move(-px, -py));
-    const away = Math.min(1, Math.hypot(at.x, at.y) / LOOSE + Math.abs(at.s - 1) * 8);
     // An open door swings one side back, so it stands that much further forward.
-    const lift = away * (RISE[group] ?? 0) + Math.abs(Math.sin(at.turn * Math.PI / 180)) * width / 2;
+    const lift = out(at) * rise + Math.abs(Math.sin(at.turn * Math.PI / 180)) * width / 2;
     return times(
       move(px + at.x, py + at.y + lift * LIP / side, pz + lift), turnZ(at.r), size(at.s, at.s, at.s),
       at.turn ? times(recede(DOOR), turnY(at.turn)) : still(),
@@ -59,11 +71,14 @@ function pieceOf(group, items, { width, height, bounds, scale, side }) {
   }
   // Whether it is in its place, or out of it.
   const isHome = (time) => {
-    const { x, y, r, s, turn } = { ...PLACE, ...(steps.length ? valuesAt(steps, time) : {}) };
+    const { x, y, r, s, turn } = placeAt(time);
     return !(x || y || r || turn) && s === 1;
   };
   return {
-    group, items, matrix, isHome,
+    group, items, matrix, isHome, placeAt, front,
+    out: (time) => out(placeAt(time)),
+    // Folded away, only its outline would be left.
+    isGone: (time) => Boolean(root) && placeAt(time).s < .01,
     offsetLeft: left, offsetTop: top, offsetWidth: right - left, offsetHeight: bottom - top,
     getBoundingClientRect: () => {
       const [l, t] = [bounds.left + left * scale, bounds.top + top * scale];
@@ -96,7 +111,7 @@ export function openConsole(view, frame) {
   const { stage, canvas, items, home, line, giveBack } = view.lend(scale * density, [bounds.left * density, bounds.top * density]);
   const room = { width, height, bounds, scale, side };
   const groups = Map.groupBy(items.filter(({ part }) => !part.live && part.id !== "screen-surround"), ({ part }) => part.group);
-  const pieces = new Map([...groups].map(([group, list]) => [group, pieceOf(group, list, room)]));
+  const pieces = new Map([...groups].map(([group, list], i) => [group, pieceOf(group, list, room, i)]));
   const piece = (group) => {
     if (!pieces.has(group)) pieces.set(group, pieceOf(group, [], room));
     return pieces.get(group);
@@ -107,10 +122,13 @@ export function openConsole(view, frame) {
 
   const roundness = parseFloat(window.getComputedStyle(frame).borderTopLeftRadius) / frame.offsetWidth || 0;
   const isClear = items.some(({ part, colour }) => part.id === "case-front" && colour[3] < 1);
-  let arms = [], textures = [], clock = null, frameId = 0, start = bounds;
+  // The glass is right behind the lens. Lying still, its surround laps over the edge.
+  const glass = piece("lens").behind([0, 0], 0) + 1.5, flush = piece("lens").front + 1;
+  const shell = items.find(({ part }) => part.outline).part.outline;
+  let arms = [], textures = [], shadow = null, clock = null, frameId = 0, start = bounds;
 
   function paintArms() {
-    const from = document.createElement("i");
+    const from = document.createElement("span");
     home.append(from);
     textures = arms.map(({ side: hand, length, size: k }) => {
       from.className = hand < 0 ? "arm-left" : "arm-right";
@@ -119,56 +137,70 @@ export function openConsole(view, frame) {
         return [name, { name, hand, texture: stage.picture(sheet), area }];
       }));
     });
+    from.className = "";
+    const { canvas: sheet, area } = paintArt(from, `<path d="${shell}" fill="var(--desk-shadow)"/>`, [0, 0, width, height], scale * density);
+    shadow = { texture: stage.picture(sheet), area };
     from.remove();
   }
 
-  // The pieces of both arms at one moment, on one side of the LCD.
-  function cardsAt(time, page, isOver) {
-    return arms.flatMap(({ side: hand, centre, size: k, poses, tracks }, i) => {
+  // The pieces of both arms at one moment, what they hold with first.
+  function handsAt(time, page) {
+    const both = arms.map(({ side: hand, centre, size: k, poses, tracks }, i) => {
       const n = Math.min(tracks.length - 1, Math.round(time / FRAME));
       const { upper, forearm, hand: palm, open } = tracks[n];
-      const { front, back, over, backOver } = poses[n].layers ?? RESTING;
-      const art = textures[i];
+      const { front, back } = poses[n].layers ?? RESTING;
+      const art = textures[i], z = front;
       const at = ({ x, y, angle }, z) => times(page, move(centre, 0, z), size(-hand, 1), move(x, y), turnZ(angle * 180 / Math.PI), size(k));
       const jaw = (way) => times(move(KNUCKLE.x, way * KNUCKLE.y), turnZ(way * open));
-      const cards = [];
-      if (backOver === isOver) cards.push({ ...art.rear, view: times(at(palm, back * scale), jaw(1)) });
-      if (over === isOver) {
-        const z = front * scale;
-        cards.push({ ...art.upper, view: at(upper, z) }, { ...art.forearm, view: at(forearm, z) }, { ...art.palm, view: at(palm, z) },
-          { ...art.jaw, view: times(at(palm, z), jaw(-1)) }, { ...art.knuckles, view: at(palm, z) });
-      }
-      return cards;
+      return [{ ...art.rear, view: times(at(palm, back), jaw(1)) }, [
+        { ...art.upper, view: at(upper, z) }, { ...art.forearm, view: at(forearm, z) }, { ...art.palm, view: at(palm, z) },
+        { ...art.jaw, view: times(at(palm, z), jaw(-1)) }, { ...art.knuckles, view: at(palm, z) },
+      ]];
     });
+    return [...both.map(([rear]) => rear), ...both.flatMap(([, front]) => front)];
   }
 
-  function draw(time, path) {
+  // On the desk under the back of the case, until that is lifted off.
+  function shadowAt(time, desk) {
+    const all = [stand, piece("back")].map((each) => each.placeAt(time));
+    const [x, y, r] = ["x", "y", "r"].map((name) => all.reduce((sum, at) => sum + at[name], 0));
+    const fade = Math.max(0, 1 - Math.max(0, Math.hypot(x, y) - LOOSE) / DESK);
+    return fade ? [{ ...shadow, fade, view: times(desk, move(x + 10 + width / 2, y + 16 + height / 2, deep), turnZ(r), move(-width / 2, -height / 2)) }] : [];
+  }
+
+  function draw(time, path, [seated, freed]) {
     const [w, h] = [Math.round(window.innerWidth * density), Math.round(window.innerHeight * density)];
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     // Follow the console if the window changes size.
     const now = rig.getBoundingClientRect();
     const zoom = now.width / start.width || 1;
     const page = times(lensOf(density, [0, 0], w, h), move(now.left - start.left * zoom, now.top - start.top * zoom), size(zoom));
-    const base = times(page, move(bounds.left, bounds.top), size(scale, scale, scale), stand.matrix(time), restOf(side));
+    const desk = times(page, move(bounds.left, bounds.top), size(scale, scale));
+    const base = times(desk, stand.matrix(time), restOf(side));
     const places = new Map([...pieces.values()].map((each) => [each, times(base, each.matrix(time))]));
     const screen = valuesAt(path, time);
     // Nothing inside shows through a solid case until it is opened, or shaken so that the
     // LCD leaves a gap. It follows each jolt a little late.
     const isShut = !isClear && [stand, piece("face"), piece("lens")].every((each) => each.isHome(time))
       && stand.isHome(Math.max(0, time - 100));
-    for (const item of items) item.hidden = Boolean(item.part.lid) || (isShut && item.part.layer === "inside");
-    for (const isOver of [false, true]) {
-      const models = [...pieces.values()].filter(({ group }) => OVER.has(group) === isOver)
-        .map((each) => ({ parts: each.items, view: places.get(each), ink: scale * zoom * density, line }));
-      stage.draw(models, cardsAt(time, page, isOver), isOver);
-      if (isOver) continue;
-      // A hair inside its edge, so nothing shows between them.
-      const across = [screen.width, screen.height].map((n) => n - 1 / density);
-      stage.cut({
-        view: times(page, move(screen.left + screen.width / 2, screen.top + screen.height / 2), turnZ(screen.roll)),
+    for (const item of items) item.hidden = item.part.lid ? !piece("face").isHome(time) : isShut && item.part.layer === "inside";
+    // Wheels and ports come out to where they really are as their board leaves.
+    for (const each of pieces.values()) for (const item of each.items) tuck(item, 1 - each.out(time));
+    const isSeated = [stand, piece("lens")].every((each) => each.isHome(time))
+      && ["left", "top", "width"].every((name) => Math.abs(screen[name] - lcd[name]) < .01) && Math.abs(Math.sin(screen.roll * Math.PI / 180)) < 1e-4;
+    const low = isSeated ? flush : glass;
+    const rise = Math.max(0, Math.min(1, Math.max(seated - time, time - freed) / RISING + 1));
+    // A hair inside its edge, so nothing shows between them.
+    const across = [screen.width, screen.height].map((n) => n - 1 / density);
+    stage.draw(
+      [...pieces.values()].filter((each) => !each.isGone(time))
+        .map((each) => ({ parts: each.items, view: places.get(each), ink: scale * zoom * density, line, over: OVER.has(each.group) })),
+      [...shadowAt(time, desk), ...handsAt(time, page)],
+      {
+        view: times(page, move(screen.left + screen.width / 2, screen.top + screen.height / 2, low + (ALOFT - low) * rise), turnZ(screen.roll)),
         size: across, round: roundness * across[0],
-      });
-    }
+      },
+    );
   }
 
   // The Color has one board.
@@ -176,20 +208,20 @@ export function openConsole(view, frame) {
   const deep = Math.min(...[...pieces.values()].map((each) => each.behind([0, 0], 0))) - 4;
   return {
     stages: [stand], face: piece("face"), lens: piece("lens"), shell: piece("back"),
-    ribbon: piece("ribbon"), latch: pieces.get("ribbon-latch"), mats: all("mat-"), screws: all("screw-"),
+    ribbon: piece("ribbon"), mats: all("mat-"), screws: all("screw-"),
     boards: { front: board(both ? "front-board" : "main-board"), main: both ? board("main-board") : null, jack: pieces.has("jack-board") ? board("jack-board") : null },
     buttons: ["dpad", "b", "a", "select", "start"].map(piece),
     pull: model === "cgb" ? 1 : -1, scale, width, height, bounds, deep,
     lcd: { left: lcd.left, top: lcd.top, width: lcd.width, height: lcd.height, rim: rimOf(frame) },
     reach(hands, options) { arms = solveArms(hands, options); },
-    // Draws every frame of a move this long, with the LCD on its `path`, and returns the
-    // animation that times it.
-    play(duration, path) {
+    // Draws every frame of a move this long, with the LCD on its `path`, and in the console
+    // from `seated` until `freed`. Returns the animation that times it.
+    play(duration, path, { seated = -Infinity, freed = Infinity }) {
       paintArms();
       start = rig.getBoundingClientRect();
       clock = canvas.animate(null, { duration, fill: "forwards" });
       const tick = () => {
-        draw(Math.min(duration, Number(clock.currentTime) || 0), path);
+        draw(Math.min(duration, Number(clock.currentTime) || 0), path, [seated, freed]);
         frameId = window.requestAnimationFrame(tick);
       };
       tick();
@@ -198,6 +230,7 @@ export function openConsole(view, frame) {
     remove() {
       window.cancelAnimationFrame(frameId);
       for (const art of textures) for (const { texture } of Object.values(art)) stage.gl.deleteTexture(texture);
+      if (shadow) stage.gl.deleteTexture(shadow.texture);
       giveBack();
     },
   };

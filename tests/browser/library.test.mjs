@@ -88,7 +88,7 @@ test("a dropped cartridge seats once and a tap cannot replace it", async (t) => 
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 3, { steps: 7 });
   // Before insertion the flying copy must already match the raised
   // cartridge, including its width, without disappearing behind the header.
-  // It only does for a moment, so watch every frame from before it leaves.
+  // Look as the copy goes.
   await page.evaluate(() => {
     const matches = () => {
       const copy = document.querySelector(".cartridge-flight");
@@ -105,15 +105,21 @@ test("a dropped cartridge seats once and a tap cannot replace it", async (t) => 
         ["left", "top", "width", "height"].every((key) => Math.abs(flight[key] - raised[key]) < 1)
       );
     };
-    const watch = () => {
-      if (matches()) window.flightMatched = true;
-      else window.requestAnimationFrame(watch);
+    // Its last pose is often never painted, as the raised one takes over in the same frame.
+    const { remove } = window.Element.prototype;
+    window.Element.prototype.remove = function leave() {
+      if (this.matches(".cartridge-flight")) {
+        // On a slow computer the console is still ducking to make room for it.
+        document.querySelector(".device-rig").getAnimations().forEach((animation) => animation.finish());
+        window.flightMatched = matches();
+      }
+      remove.call(this);
     };
-    watch();
   });
   await page.mouse.up();
   await page.locator(".cartridge-flight").waitFor();
-  await page.waitForFunction(() => window.flightMatched);
+  await page.waitForFunction(() => window.flightMatched !== undefined);
+  assert.ok(await page.evaluate(() => window.flightMatched), "the copy lands exactly on the raised cartridge");
   await page.locator(".cartridge-inserting .game-cartridge").waitFor();
   const names = await page
     .locator(".device-rig")

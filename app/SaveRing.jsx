@@ -3,12 +3,14 @@ import "./showcase.css";
 import { formatSavedAt } from "./lib/format";
 import { createSaveRing } from "./lib/saveRing";
 
-export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartridgeKind, plastic, onAct, onTurn, onDismiss, onReopen }) {
+export function SaveRing({ open, ejecting, ring, rigRef, moment, screen, artwork, cartridgeKind, plastic, onAct, onTurn, onDismiss, onReopen }) {
   const { controlsRef, carts, out, showFront, dropCart, putAway, step } = ring;
   const stageRef = useRef(null);
   // The console forgets its cartridge and its moment while this one is still in the air.
   const worn = useRef({});
   if (open) worn.current = { artwork, cartridgeKind, plastic, picture: moment?.preview };
+  // What the new one shows is the screen as it is now, dots and all when it has them.
+  const seen = useRef({});
   const { picture } = worn.current;
   const act = useRef({});
   useLayoutEffect(() => {
@@ -46,10 +48,13 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
     for (const node of stageRef.current.querySelectorAll(".ring-cart")) {
       controls.nodes.set(Number(node.dataset.id), node);
     }
+    if (seen.current.moment !== moment && moment) {
+      seen.current = { moment, picture: screen.current?.picture(controls.glass()) || picture };
+    }
     for (const { id, slot, save } of carts) controls.write(id, save
       ? { tag: String(slot + 1).padStart(2, "0"), note: formatSavedAt(save.savedAt), model: save.model, stamp: save.savedAt, picture: save.preview }
-      : { tag: "NEW", note: "THIS MOMENT", picture });
-  }, [out, carts, picture, controlsRef]);
+      : { tag: "NEW", note: "THIS MOMENT", picture: seen.current.picture });
+  }, [out, carts, moment, picture, screen, controlsRef]);
   useLayoutEffect(() => {
     if (out) controlsRef.current?.sync(carts);
   }, [out, carts, controlsRef]);

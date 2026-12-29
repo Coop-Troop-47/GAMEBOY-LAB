@@ -7,6 +7,8 @@ import {
 } from "./ringPhysics";
 
 const TALL = 66 / 57;
+// How much of its width the picture on its back takes up.
+const GLASS = 417 / 570;
 // How long the inserted cartridge takes from the slot to the front of the ring and back.
 const RISE_MS = 1000;
 const RETURN_MS = 640;
@@ -552,5 +554,9 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
   measure();
   playSound("unseat", { at: rig });
   request = window.requestAnimationFrame(frame);
-  return { nodes, write: view.set, sync, step, show, close, reopen, stamp, dispose };
+  return {
+    nodes, write: view.set, sync, step, show, close, reopen, stamp, dispose,
+    // How many pixels wide the picture on the one in front is.
+    glass: () => Math.round(layout.size * GLASS * (window.devicePixelRatio || 1)),
+  };
 }

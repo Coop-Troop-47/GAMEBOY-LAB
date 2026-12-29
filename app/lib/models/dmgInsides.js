@@ -44,7 +44,7 @@ export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, selec
       { sides: "#a85f3b", art: [{ face: "front", box: [0, 0, WIDTH, HEIGHT], markup: main.front.base, className: "part-board" }] }),
     // The white ribbon between the boards: soldered to one, pushed into a socket on the other.
     inside("ribbon", "ribbon", "#f4f1e8", { sweep: { points: [[224, 62, -49.4], [224, 100, -50], [224, 132, -52], [224, 143, -55.5], [224, 147, -59.5], [224, 143, -63.5], [224, 132, -66.5], [224, 103, -69]], width: 132, thick: 1.4 } }, { sides: "#d5d0c2", root: [224, 62, -49.4] }),
-    inside("ribbon-socket", "ribbon-latch", "#efe6d3", { plate: { path: rect(152, 92, 144, 14, 2), z: [-BOARD, -61] } }),
+    inside("ribbon-socket", "main-board", "#efe6d3", { plate: { path: rect(152, 92, 144, 14, 2), z: [-BOARD, -61] } }),
     // The power board stands on its edge beside the batteries, and plugs into the main one.
     inside("power-board", "back", "#c98f45", { plate: { path: rect(40, 356, 4.4, 204), z: [-84, -56] } }, { sides: "#c98f45" }),
     inside("power-chip", "back", "#2b2937", { plate: { path: rect(44.4, 420, 8, 34), z: [-79, -61] } }),

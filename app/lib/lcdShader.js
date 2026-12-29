@@ -580,7 +580,24 @@ export class LCDShaderRenderer {
     this.displaySyncFrame = window.requestAnimationFrame(syncDisplaySize);
   }
 
-  render() {
+  // The screen as it looks now, `width` pixels across, or "" if it shows plain pixels.
+  picture(width) {
+    const { gl, canvas } = this;
+    if (!gl || gl.isContextLost() || !this.lcdEnabled || !this.lastFrame || this.covered) return "";
+    const [across, down] = [canvas.width, canvas.height];
+    const copy = document.createElement("canvas");
+    Object.assign(copy, { width, height: Math.round(width * SOURCE_HEIGHT / SOURCE_WIDTH) });
+    Object.assign(canvas, { width: copy.width, height: copy.height });
+    // What is on it without the pause screen, or the ghost of the frames before.
+    this.uploadSource(this.lastFrame);
+    this.render(this.currentTexture);
+    copy.getContext("2d").drawImage(canvas, 0, 0);
+    Object.assign(canvas, { width: across, height: down });
+    this.present();
+    return copy.toDataURL("image/png");
+  }
+
+  render(texture = this.pausePainter || this.covered ? this.currentTexture : this.historyTextures?.[this.historyIndex]) {
     const gl = this.gl;
     if (!gl || !this.lastFrame || this.disposed || gl.isContextLost() || !this.displayProgram) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -588,7 +605,7 @@ export class LCDShaderRenderer {
     gl.useProgram(this.displayProgram);
     bindQuad(gl, this.quad, this.displayLocations.position);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.pausePainter || this.covered ? this.currentTexture : this.historyTextures[this.historyIndex]);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.uniform1i(this.displayLocations.frame, 0);
     gl.uniform2f(
       this.displayLocations.sourceSize,

@@ -348,7 +348,7 @@ export default function Emulator() {
         <TrayHandle tray={tray} onPull={pullTray} count={libraryCount} open={libraryDrawerOpen} disabled={navigationLocked}
           onOpen={openLibraryDrawer} onClose={closeDrawers} />
         <SaveRing open={saveDrawerOpen} ejecting={cartridgeSwitching} ring={ring} rigRef={deviceRigRef}
-          moment={saves.saveMoment} artwork={cartridgeArtwork} cartridgeKind={cartridgeKind} plastic={cartridgePlastic}
+          moment={saves.saveMoment} screen={lcdRendererRef} artwork={cartridgeArtwork} cartridgeKind={cartridgeKind} plastic={cartridgePlastic}
           onAct={actOnFrontCart} onTurn={forgetPrompts} onDismiss={closeDrawers} onReopen={openSaveDrawer} />
         <div
           ref={consoleWrapRef}

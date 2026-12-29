@@ -122,6 +122,7 @@
   --shine: #f6ffff;
   --print: #a81430;
   --recess: #eef6f4b0;
+  --frost: var(--recess);
   --tint: #dbe8e852;
 }
 [data-shell="atomic"] {

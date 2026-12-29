@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  addCart, assertSwap, geometry, insertGame, openDesk, playing, playTetris, recordSwap, waitForControls,
+  addCart, assertSwap, geometry, insertGame, openDesk, playCart, playing, playTetris, recordSwap, waitForControls,
 } from "./helpers.mjs";
 
 test("switching model drops the old console and lands the new one", async (t) => {
@@ -433,4 +433,47 @@ test("the light on living paint glides from where it was, never jumps to the poi
   assert.equal(steps.changed, 0, "new paint starts where the light was");
   assert.ok(steps.stalled < 1.3, `the light leapt ${steps.stalled} after a long task`);
   assert.ok(steps.arrived < 0.05, "the light still reaches the pointer");
+});
+
+test("a turning console ends exactly as it lies, with its cartridge at the same height", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "LANDS" });
+  await page.getByLabel("Options", { exact: true }).click();
+  for (const model of ["dmg", "cgb"]) {
+    if (model === "cgb") {
+      await page.locator(".model-switch button:last-child").click();
+      await page.getByRole("alertdialog").locator("button").last().click();
+      await page.locator(".device-rig:not([data-swapping]) .handheld.cgb").waitFor();
+    }
+    await waitForControls(page);
+    await page.evaluate(() => {
+      const corners = (land, view, width, height) => [[0, 0], [width, 0], [0, height], [width, height]].map((point) => land(view, point).slice(0, 2)).flat();
+      window.lying = () => {
+        const { land } = window.drawingIn(), { models } = document.querySelector(".solid-console").drawn;
+        const { offsetWidth, offsetHeight } = document.querySelector(".handheld");
+        return { console: corners(land, models.at(-1).view, offsetWidth, offsetHeight), cart: models.length > 1 && corners(land, models[0].view, 570, 0) };
+      };
+    });
+    await page.locator(".shell-picker button").nth(2).click();
+    // Hold it a moment before the end, where nothing is left to move.
+    const last = await page.evaluate(async () => {
+      while (!document.querySelector("[data-turning]")) await window.twoFrames();
+      const [clock] = document.querySelector(".handheld").getAnimations().filter(({ effect }) => !effect.getKeyframes().length);
+      clock.pause();
+      clock.currentTime = clock.effect.getComputedTiming().endTime - 0.01;
+      await window.twoFrames();
+      const held = window.lying();
+      clock.play();
+      return held;
+    });
+    await page.locator("[data-turning]").waitFor({ state: "detached" });
+    const { rest, cart } = await page.evaluate(() => {
+      const { left, right, top } = document.querySelector(".game-cartridge").getBoundingClientRect();
+      return { rest: window.lying(), cart: { left, right, top } };
+    });
+    last.console.forEach((n, i) => assert.ok(Math.abs(n - rest.console[i]) < 0.1, `${model}: ${last.console}, not ${rest.console}`));
+    const [x, y] = [last.cart.filter((_, i) => i % 2 === 0), last.cart.filter((_, i) => i % 2)];
+    assert.ok(Math.abs(Math.min(...y) - cart.top) < 1 && Math.abs(Math.min(...x) - cart.left) < 1 && Math.abs(Math.max(...x) - cart.right) < 1,
+      `${model}: ${last.cart}, not ${JSON.stringify(cart)}`);
+  }
 });

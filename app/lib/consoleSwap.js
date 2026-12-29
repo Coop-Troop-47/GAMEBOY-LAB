@@ -89,6 +89,9 @@ export function swapConsoles(rig, previous, direction) {
   ];
   const timing = { duration: LAND_DURATION, delay: FALL_DELAY, fill: "backwards" };
   const animations = [drop, handheld.animate(landing, timing)];
+  // Tilted, its pixels no longer line up with the screen's.
+  const drawing = handheld.querySelector(".solid-console");
+  if (drawing) animations.push(drawing.animate({ imageRendering: ["auto", "auto"] }, timing));
   playSound("land", { at: rig, delay: TOUCHDOWN });
 
   if (seated && cartridge) {

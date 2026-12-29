@@ -143,8 +143,12 @@ void main() {
 precision highp float;
 in vec2 vAt;
 uniform sampler2D uPicture;
+uniform float uFade, uLeast;
 out vec4 colour;
-void main() { colour = texture(uPicture, vAt); }`];
+void main() {
+  colour = texture(uPicture, vAt) * uFade;
+  if (colour.a < uLeast) discard;
+}`];
 
 // Each edge becomes a rounded stroke, as wide on the screen wherever it is. It shows
 // where one of its two faces is towards the player and the other is not. uTurn carries
@@ -413,26 +417,27 @@ export function createStage(canvas) {
     for (const { texture } of dressed.prints) gl.deleteTexture(texture);
   }
 
-  // Cuts a rounded hole through everything drawn so far: { view, size, round }.
+  // Cuts a rounded hole through everything drawn so far: { view, size, round }. What is
+  // drawn after it stays out of it too, unless it is nearer.
   function cut({ view, size: across, round }) {
     const { program, at } = kit.hole;
     gl.useProgram(program);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND);
+    gl.depthFunc(gl.ALWAYS);
     gl.uniformMatrix4fv(at.uView, false, view);
     gl.uniform2fv(at.uSize, across);
     gl.uniform1f(at.uRound, round);
     gl.bindVertexArray(kit.square);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.depthFunc(gl.LEQUAL);
   }
 
   // `models` are drawn together: { parts: dressed parts, view: matrix to the screen, line,
   // ink: pixels to one of the console's units, air: the haze in front of it }.
   // `cards` are flat drawings among them, furthest first: { texture, area, view }.
-  // `over` draws them in front of everything drawn so far.
-  function draw(models, cards = [], over = false) {
+  // `hole` is where the page shows through all but the models marked `over`. See cut().
+  function draw(models, cards = [], hole = null) {
     // The browser tests read this, since they can't tell the parts of a picture apart.
-    canvas.drawn = [...(over ? canvas.drawn : []), { models, cards }];
+    canvas.drawn = { models, cards, hole };
     if (gl.isContextLost()) return;
     if (!kit) start();
     const { width, height } = canvas;
@@ -441,7 +446,7 @@ export function createStage(canvas) {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
-    gl.clear(over ? gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const all = models.flatMap((model) => model.parts.filter((item) => !item.hidden).map((item) => ({
       item, model, view: times(model.view, item.pushed ?? still(), item.pose ?? still(), item.seat),
@@ -519,24 +524,38 @@ export function createStage(canvas) {
     const [clear, whole] = [all.filter(see), all.filter((entry) => !see(entry))];
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
-    gl.useProgram(kit.solid.program);
-    whole.forEach(solid);
-    prints(whole);
-    inks();
-    whole.forEach((entry) => lines(entry));
+    const isOver = ({ model }) => Boolean(model.over);
+    for (const list of [whole.filter((entry) => !isOver(entry)), whole.filter(isOver)]) {
+      if (hole && list.every(isOver)) cut(hole);
+      gl.useProgram(kit.solid.program);
+      list.forEach(solid);
+      prints(list);
+      inks();
+      list.forEach((entry) => lines(entry));
+    }
     if (cards.length) {
+      const { program, at } = kit.card;
+      gl.useProgram(program);
+      gl.bindVertexArray(kit.square);
+      const each = (least) => {
+        gl.uniform1f(at.uLeast, least);
+        for (const { texture, area, view, fade = 1 } of cards) {
+          gl.uniformMatrix4fv(at.uView, false, view);
+          gl.uniform4fv(at.uBox, area);
+          gl.uniform1f(at.uFade, fade);
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      };
       gl.enable(gl.BLEND);
       gl.depthMask(false);
-      gl.useProgram(kit.card.program);
-      gl.bindVertexArray(kit.square);
-      for (const { texture, area, view } of cards) {
-        gl.uniformMatrix4fv(kit.card.at.uView, false, view);
-        gl.uniform4fv(kit.card.at.uBox, area);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      }
+      each(0);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
+      // Clear plastic is still to come, and goes behind whatever of them is nearer.
+      gl.colorMask(false, false, false, false);
+      each(.5);
+      gl.colorMask(true, true, true, true);
     }
     if (clear.length) {
       gl.enable(gl.BLEND);
@@ -582,7 +601,7 @@ export function createStage(canvas) {
   const lost = (event) => event.preventDefault();
   canvas.addEventListener("webglcontextlost", lost);
   return {
-    gl, dress, warm, strip, print, draw, cut, picture, paint,
+    gl, dress, warm, strip, print, draw, picture, paint,
     restart() { kit = cover = null; },
     remove() {
       canvas.removeEventListener("webglcontextlost", lost);

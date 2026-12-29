@@ -55,7 +55,7 @@ function insides(model, at) {
     // The Game Boy's ribbon joins its boards. The Color's folds over the top of its one.
     ...(rear ? [
       inside("ribbon", "ribbon", "#f4f1e8", { sweep: { points: [[350, 200, -31.8], [350, 208, -32.4], [350, 211, -34.5], [350, 208, -37.5], [350, 198, -40]], width: 132, thick: 1 } }, { sides: "#d5d0c2", root: [350, 200, -31.8] }),
-      inside("ribbon-socket", "ribbon-latch", "#efe6d3", { plate: { path: rect(278, 176, 144, 12, 2), z: [-42, -REAR - THICK] } }),
+      inside("ribbon-socket", "main-board", "#efe6d3", { plate: { path: rect(278, 176, 144, 12, 2), z: [-42, -REAR - THICK] } }),
     ] : [
       inside("ribbon", "ribbon", "#e8923a", { sweep: { points: [[350, 34, -22], [350, 22, -23], [350, 17, -26], [350, 17, -30], [350, 22, -33], [350, 36, -33]], width: 128, thick: 1.2 } }, { sides: "#b9621f", root: [350, 34, -22] }),
       inside("ribbon-socket", back, "#efe9d6", { plate: { path: rect(281, 32, 138, 16, 2), z: [-39, -31] } }),

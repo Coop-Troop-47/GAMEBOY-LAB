@@ -4,7 +4,7 @@ import { dmgParts } from "../models/dmg";
 import { LIP, lensOf, likenessOf, poseOf, SHOULDER, slopeOf } from "./camera";
 import { colourOf, onOnePalette } from "./art";
 import { INK } from "./ink";
-import { move, size, times, turnX, turnY, turnZ } from "./matrix";
+import { lean, move, size, times, turnX, turnY, turnZ } from "./matrix";
 import { DEPTH, WIDTH, seated } from "../models/cartridge";
 import { loopsOf } from "./outline";
 import { solidOf } from "./solids";
@@ -88,6 +88,10 @@ function tuckOf(item, [width, height]) {
   return Math.hypot(...past) > .5 && Math.hypot(...past) < height / 8 ? past.map((n) => n + 2 * Math.sign(n)) : null;
 }
 
+export const tuck = (item, much) => {
+  if (item.tuck) item.pushed = move(item.tuck[0] * much, item.tuck[1] * much);
+};
+
 // What the living paint covers. See shellPaint.js.
 const PAINTED = /^(case-|battery-door|door-latch|door-lip)/;
 
@@ -119,7 +123,7 @@ export function showConsole(handheld, { model, form }) {
   const side = form === "wide" ? SIDEWAYS : SIDES[model];
   const rig = handheld.parentElement;
   const wrap = rig.parentElement;
-  let home = document.createElement("i");
+  let home = document.createElement("span");
   home.className = "solid-home";
   home.setAttribute("aria-hidden", "true");
   handheld.append(canvas, home);
@@ -146,7 +150,9 @@ export function showConsole(handheld, { model, form }) {
     const middle = wrap.getBoundingClientRect();
     return {
       width, height, px, across, down, origin: [x - left, y - top],
-      css: [(left - x) / px, (top - y) / px, across / px, down / px],
+      // Its pixels are laid out as whole ones and then scaled, or the browser rounds its
+      // box and blurs them.
+      css: `translate(${(left - x) / px}px, ${(top - y) / px}px) scale(${1 / px})`,
       foot: (box.bottom - middle.top - middle.height / 2) / scale,
     };
   }
@@ -176,7 +182,7 @@ export function showConsole(handheld, { model, form }) {
     place = next;
     if (canvas.width !== place.across) canvas.width = place.across;
     if (canvas.height !== place.down) canvas.height = place.down;
-    ["left", "top", "width", "height"].forEach((name, i) => { canvas.style[name] = `${place.css[i]}px`; });
+    Object.assign(canvas.style, { width: `${place.across}px`, height: `${place.down}px`, transform: place.css });
     if (!parts.length || (settled && fitFor(place.px, place.origin) !== dressedFor)) dress();
     draw();
     if (!settled || turning) return;
@@ -202,12 +208,14 @@ export function showConsole(handheld, { model, form }) {
     cart = null;
     const node = rig.querySelector(".game-cartridge"), look = cartOn(node);
     if (!on || !look || !place) return;
-    const { offsetLeft: x, offsetTop: y, offsetWidth: wide } = node;
-    const { m41: across, m42: lift } = new window.DOMMatrix(window.getComputedStyle(node).transform);
+    // Measured, because offsetTop and the others are rounded.
+    const [box, desk] = [node, handheld].map((el) => el.getBoundingClientRect()), scale = desk.width / handheld.offsetWidth;
+    const [x, y, wide] = [box.left - desk.left, box.top - desk.top, box.width].map((n) => n / scale);
     const at = seated(model, form === "wide"), k = wide / WIDTH, deep = at.behind - DEPTH * k / 2;
     cart = {
       items: wearCart(stage, home, look, place.px * k), ink: place.px * k * 2,
-      at: (tucked) => times(move(x + across + wide / 2, y + lift - tucked * deep * slopeOf(side), -deep), size(k, k, k), turnY(180), move(-WIDTH / 2, 0, DEPTH / 2)),
+      // The case leans back to show its underside, and the cartridge doesn't.
+      at: (tucked) => times(lean(tucked * slopeOf(side)), move(x + wide / 2, y, -deep), size(k, k, k), turnY(180), move(-WIDTH / 2, 0, DEPTH / 2)),
     };
   }
 
@@ -254,6 +262,25 @@ export function showConsole(handheld, { model, form }) {
     return busy;
   }
 
+  // How much everything is as in the drawing seen square on: all of it at 1. Tipping
+  // the case opens its ends sooner, as they are square to the eye until then.
+  function settle(tucked, pitch = 0) {
+    const shut = tucked * Math.cos(Math.min(90, Math.abs(pitch) * 6) * Math.PI / 180);
+    for (const item of parts) {
+      tuck(item, shut);
+      if (item.part.layer === "case") {
+        item.lip = tucked ** 6;
+        item.level = [SHOULDER - side, tucked ** 8];
+      }
+      // A lid over a hole in the underside closes as the console lies square on.
+      if (item.part.lid) {
+        const [x, y, z] = item.part.at;
+        item.pose = times(move(x, y, z), size(shut, shut, shut), move(-x, -y, -z));
+        item.hidden = shut < .01;
+      }
+    }
+  }
+
   function draw() {
     if (lent || !place || !parts.length) return;
     const screen = parts.find((item) => item.part.live);
@@ -268,19 +295,7 @@ export function showConsole(handheld, { model, form }) {
     const clear = parts.some(({ part, colour }) => part.id === "case-front" && colour[3] < 1);
     for (const item of parts) item.hidden = !clear && item.part.layer === "inside";
     const tucked = likenessOf(pose);
-    for (const item of parts) {
-      if (item.tuck) item.pushed = move(item.tuck[0] * tucked, item.tuck[1] * tucked);
-      if (item.part.layer === "case") {
-        item.lip = tucked ** 6;
-        item.level = [SHOULDER - side, tucked ** 8];
-      }
-      // A lid over a hole in the underside closes as the console lies square on.
-      if (item.part.lid) {
-        const [x, y, z] = item.part.at;
-        item.pose = times(move(x, y, z), size(tucked, tucked, tucked), move(-x, -y, -z));
-        item.hidden = !tucked;
-      }
-    }
+    settle(tucked, pose.pitch);
     const view = times(lensOf(place.px, place.origin, place.across, place.down), poseOf(pose, { ...place, side }));
     const line = colourOf(home, INK);
     const models = [{ parts, ink: place.px, line, view }];
@@ -317,6 +332,11 @@ export function showConsole(handheld, { model, form }) {
   const restored = () => { stage.restart(); parts = []; fit(); };
   canvas.addEventListener("webglcontextrestored", restored);
   handheld.addEventListener("lcdfit", fitted);
+  function leave() {
+    home.remove();
+    canvas.remove();
+    stage.remove();
+  }
   const view = {
     handheld, canvas, model, side, fit, draw,
     place: () => place,
@@ -367,7 +387,7 @@ export function showConsole(handheld, { model, form }) {
       measured.splice(0, 2, handheld.offsetWidth, handheld.offsetHeight);
       if (fitFor(px, origin) !== dressedFor) dress({ px, origin });
       lent = true;
-      for (const item of parts) item.hidden = Boolean(item.part.lid);
+      settle(1);
       handheld.dataset.lent = "true";
       canvas.removeAttribute("style");
       canvas.className = "workshop";
@@ -377,10 +397,14 @@ export function showConsole(handheld, { model, form }) {
         giveBack() {
           lent = false;
           delete handheld.dataset.lent;
+          if (views.get(handheld) !== view) {
+            leave();
+            return;
+          }
           canvas.width = canvas.height = 1;
           canvas.className = "solid-console";
           handheld.append(canvas);
-          if (views.get(handheld) === view) fit();
+          fit();
         },
       };
     },
@@ -414,17 +438,18 @@ export function showConsole(handheld, { model, form }) {
       handheld.removeEventListener("lcdfit", fitted);
       handheld.removeEventListener("shellpaint", painted);
       views.delete(handheld);
-      home.remove();
+      // A console held sideways makes way for an upright one while the arms still have it.
+      if (lent) return;
       if (heir) {
         const { copy, paint } = heir;
+        home.remove();
         home = copy.querySelector(".solid-home");
         copy.querySelector(".solid-console").replaceWith(canvas);
         sharePaint(paint, copy.querySelector(":scope > .shell-paint canvas"));
         copy.addEventListener("shellpaint", painted);
         return;
       }
-      canvas.remove();
-      stage.remove();
+      leave();
     },
   };
   views.set(handheld, view);

@@ -2,8 +2,16 @@
    clicks, touch and screen readers, so only the live screen and a focus ring show. */
 .solid-console {
   position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
   z-index: -1;
   pointer-events: none;
+  /* It has a pixel for each of the screen's, so there is nothing to smooth. */
+  image-rendering: pixelated;
+}
+.console-swap-shell .solid-console {
+  image-rendering: auto;
 }
 .solid-shadow {
   position: absolute;

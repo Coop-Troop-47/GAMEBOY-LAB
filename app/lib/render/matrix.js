@@ -22,8 +22,18 @@ export function turnZ(degrees) {
   const [c, s] = turned(degrees);
   return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 }
+// Lower the nearer it is.
+export const lean = (slope) => [1, 0, 0, 0, 0, 1, 0, 0, 0, slope, 1, 0, 0, 0, 0, 1];
 // Things further back look smaller, as CSS perspective does it.
 export const recede = (distance) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / distance, 0, 0, 0, 1];
+
+// Takes perspective back out of something seen square on from `distance`, so that what is
+// deep inside it lies as in a flat drawing. What is at `near` stays as large as it was. It
+// goes right after the move to `at`, and `much` eases it off as the thing turns.
+export function squareOn(much, near, distance, [x, y] = [0, 0]) {
+  const n = much / distance;
+  return [1, 0, 0, 0, 0, 1, 0, 0, -x * n, -y * n, 1, n, x * n * near, y * n * near, 0, 1 - n * near];
+}
 
 export function inverse(m) {
   const out = new Array(16);

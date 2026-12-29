@@ -1,6 +1,4 @@
-import { landingOf, poseOf } from "./camera";
-
-const DISTANCE = 2400;
+import { DISTANCE, flattened, landingOf, poseOf } from "./camera";
 
 // A console lifted off the desk to turn: the colour change and the volume dial both
 // pose it, against one clock that the motion lock waits on.
@@ -23,10 +21,10 @@ export function turnSolid(view, rig, level) {
     const [cos, sin] = [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)];
     // The shadow lies on the desk, so it goes as the case leaves it.
     const grounded = Math.max(0, 1 + Math.min(0, y) / 40);
-    const near = Math.max(0, cos) ** 2 * grounded / DISTANCE;
     const reach = side / 2 + (1 - cos ** 2) * width / 2;
+    const { near, flat } = flattened(Math.max(0, cos) ** 2 * grounded, reach);
     const edges = [-1, 1].flatMap((right) => [0, -side].map((z) => {
-      const x = right * width / 2, w = 1 + near * z;
+      const x = right * width / 2, w = flat + near * (z + side / 2);
       return (x * cos + (z + side / 2) * sin) / (w - ((z + side / 2) * cos - x * sin - reach * w) / DISTANCE);
     }));
     const [left, right] = [Math.min(...edges), Math.max(...edges)];

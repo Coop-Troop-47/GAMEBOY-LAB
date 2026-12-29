@@ -5,7 +5,7 @@ import { DEPTH, HEIGHT, WIDTH, backFace, cartridgeModel, classOf } from "../mode
 import { colourOf, isLoaded, loadPicture, paintArt } from "./art";
 import { lensOf } from "./camera";
 import { INK } from "./ink";
-import { move, recede, size, times, turnY } from "./matrix";
+import { move, recede, size, squareOn, times, turnY } from "./matrix";
 import { createStage } from "./stage";
 
 // Solid cartridges away from the console: lying in its slot, in the save ring and being
@@ -15,6 +15,9 @@ export const PERSPECTIVE = 1200;
 
 // From a cartridge's own units to a box `width` wide about its middle.
 export const cartIn = (width) => times(size(width / WIDTH, width / WIDTH, width / WIDTH), move(-WIDTH / 2, -HEIGHT / 2, DEPTH / 2));
+
+// How square on it is, turned this far round and tipped this far over.
+export const facing = (yaw, pitch = 0) => (Math.cos(yaw * Math.PI / 180) * Math.cos(pitch * Math.PI / 180)) ** 2;
 
 const SHEEN = `<linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="28" y1="292" x2="544" y2="532">
   <stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/>
@@ -118,7 +121,8 @@ function paint(node) {
   // Turned either way, its face lies in the page at the size it is drawn.
   stage.draw([{
     parts: bench.items, ink: bench.ink(pixels), line,
-    view: times(lensOf(1, [room, room], w, h), move(pixels / 2, tall / 2), recede(PERSPECTIVE * scale), move(0, 0, -DEPTH / 2 * k), turnY(angle), cartIn(pixels)),
+    view: times(lensOf(1, [room, room], w, h), move(pixels / 2, tall / 2), recede(PERSPECTIVE * scale), move(0, 0, -DEPTH / 2 * k),
+      squareOn(facing(angle), DEPTH / 2 * k, PERSPECTIVE * scale + DEPTH / 2 * k), turnY(angle), cartIn(pixels)),
   }]);
   ink.drawImage(canvas, 0, 0);
 }

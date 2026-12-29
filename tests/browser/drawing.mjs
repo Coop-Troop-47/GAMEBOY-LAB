@@ -15,8 +15,7 @@ export function installDrawing() {
     const canvas = [...host.querySelectorAll(".workshop, .solid-console, .catalogue-view")].find((node) => node.drawn);
     if (!canvas) return null;
     const area = canvas.getBoundingClientRect();
-    const models = canvas.drawn.flatMap(({ models: list }) => list);
-    const cards = canvas.drawn.flatMap(({ cards: list }, over) => list.map((card) => ({ ...card, over: over === 1 })));
+    const { models, cards, hole } = canvas.drawn;
     // Where a point lands: x and y on the page, and how near the player it is.
     const land = (view, [x, y, z = 0]) => {
       const [across, up, back, w] = [0, 1, 2, 3].map((i) => view[i] * x + view[i + 4] * y + view[i + 8] * z + view[i + 12]);
@@ -32,7 +31,7 @@ export function installDrawing() {
       return Math.atan2(b[1] - a[1], b[0] - a[0]);
     };
     return {
-      canvas, area, cards, land, find, angleOf, viewOf,
+      canvas, area, cards, hole, land, find, angleOf, viewOf,
       parts: parts(),
       groups: [...new Set(parts().map(({ group }) => group))],
       // `top` leaves out its sides and measures only the face of it.
