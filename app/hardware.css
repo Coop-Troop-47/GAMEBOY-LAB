@@ -445,9 +445,9 @@
   box-shadow:
     inset 6px 6px color-mix(in srgb, var(--shine) var(--rim-strength, 100%), transparent),
     inset -7px -8px color-mix(in srgb, var(--shade) var(--rim-strength, 100%), transparent),
-    0 calc(6px * var(--rest-depth, 1)) var(--back-edge, var(--edge)),
-    0 calc(7px * var(--rest-depth, 1)) 0 calc(2px * var(--rest-depth, 1)) var(--pen),
-    calc(10px * var(--shell-lift) * var(--rest-depth, 1)) calc(16px * var(--shell-lift) * var(--rest-depth, 1)) 0 var(--desk-shadow);
+    0 6px var(--drawn-side, var(--back-edge, var(--edge))),
+    0 7px 0 calc(2px * var(--rest-line, 1)) var(--drawn-side, var(--pen)),
+    calc(10px * var(--shell-lift)) calc(16px * var(--shell-lift)) 0 var(--desk-shadow);
 }
 :is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.cgb {
   border-radius: 14px 14px 49% 49% / 14px 14px 36px 36px;
@@ -1192,9 +1192,6 @@
 :is(.case, .case-under, .desk-depth, .case-shadow) {
   --shell-lift: inherit;
 }
-.desk-depth {
-  opacity: var(--rest-depth, 1);
-}
 .case-shadow {
   fill: var(--desk-shadow);
   transform: translate(calc(10px * var(--shell-lift)), calc(16px * var(--shell-lift)));
@@ -1386,8 +1383,28 @@
 .back-art .reverse-stamp { font: 400 24px "Lab Color"; }
 .back-art .printed-rating .reverse-print { stroke-width: 1; }
 /* All faces turn in the same space. The wall's local Y axis is case depth. */
-.device-rig[data-turning], .shell-body {
+.device-rig[data-turning]:not([data-flat]), .shell-body {
   transform-style: preserve-3d;
+}
+.device-rig[data-flat] :is(.shell-body, .shell-reverse) {
+  display: none;
+}
+/* The solid case has real sides, so it leaves out the drawn ones. */
+.device-rig[data-turning]:not([data-flat]) .desk-depth {
+  opacity: 0;
+}
+/* Chromium crops the foot of the front in mid-air unless its layer has room around it. */
+.device-rig[data-turning] .handheld::after {
+  content: "";
+  position: absolute;
+  inset: -60px;
+  pointer-events: none;
+}
+.device-rig[data-turning]:not([data-flat]) :is(.handheld, .speaker-corner) {
+  --drawn-side: transparent;
+}
+.speaker-corner {
+  --desk-shadow: transparent;
 }
 .shell-body {
   position: absolute;
@@ -1444,7 +1461,10 @@
   transform-origin: 0 0;
   backface-visibility: hidden;
   height: var(--depth);
+  /* Square on, the underside is the plain lip the drawing shows. */
+  --lip: calc(100% * var(--under) * var(--square));
   background:
+    linear-gradient(color-mix(in srgb, color-mix(in srgb, var(--back, var(--case)) 73%, var(--plastic-shadow)) var(--lip), transparent) 0 0),
     linear-gradient(90deg,
       color-mix(in srgb, var(--plastic-shadow) var(--tone-start), transparent),
       color-mix(in srgb, var(--plastic-shadow) var(--tone-end), transparent)),
@@ -1468,6 +1488,7 @@
   clip-path: polygon(0 calc(var(--front-a) - 2px), 100% calc(var(--front-b) - 2px), 100% 100%, 0 100%);
 }
 .shell-wall i {
+  opacity: calc(1 - var(--under) * var(--square));
   position: absolute;
   top: 34%;
   height: 32%;
@@ -1502,6 +1523,8 @@
   width: 14px;
   height: 42px;
   border-radius: 2px;
+  /* Square on it sinks into the side, like the wheels. */
+  translate: 0 0 calc(-4px * (1 - var(--proud, 1)));
   background: repeating-linear-gradient(#33303e 0 3px,#6a6577 3px 4px);
   box-shadow: 1px 2px #15121c;
   backface-visibility: hidden;
@@ -1585,16 +1608,27 @@
   transform-origin: 50% 100%;
 }
 .device-rig[data-turning] .handheld {
+  --desk-shadow: transparent;
   backface-visibility: hidden;
   transition: none;
 }
 /* A solid console has no drawn outline of its own. The same ink goes round whatever
    shape its faces, sides and cartridge make together, so it never breaks at a join. */
-.console-wrap[data-inked] {
-  filter: drop-shadow(var(--ink) 0 var(--pen)) drop-shadow(calc(-1 * var(--ink)) 0 var(--pen))
-    drop-shadow(0 var(--ink) var(--pen)) drop-shadow(0 calc(-1 * var(--ink)) var(--pen));
-}
 .console-wrap:has(.device-rig[data-turning]) {
   overflow: visible;
   z-index: 6;
+  filter: drop-shadow(var(--ink) 0 var(--pen)) drop-shadow(calc(-1 * var(--ink)) 0 var(--pen))
+    drop-shadow(0 var(--ink) var(--pen)) drop-shadow(0 calc(-1 * var(--ink)) var(--pen));
+}
+/* The turning console's shadow, in the same place as the one in its drawing. */
+.shell-ground {
+  position: absolute;
+  pointer-events: none;
+}
+.shell-ground svg {
+  display: block;
+  overflow: visible;
+}
+.shell-ground path {
+  fill: var(--desk-shadow);
 }

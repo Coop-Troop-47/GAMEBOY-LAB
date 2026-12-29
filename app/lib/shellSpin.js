@@ -4,6 +4,7 @@ import { playAlong, playSound } from "./deskSounds";
 
 // Changing colour: the console is flicked into the air like a coin and comes down
 // in its new case. It shows its back on the way.
+const RISE = 60;
 const WIND_UP = 180;
 const IMPACT = 900;
 const SPIN_DURATION = 1320;
@@ -14,15 +15,16 @@ const HOP = 92;
 const turnedBy = (t) => TWIST + (TURNS - TWIST) * (1 - (1 - t) ** 1.45);
 
 function poseAt(time, hop) {
+  if (time < RISE) return { angle: 0, solid: time / RISE };
   if (time < WIND_UP) {
-    const t = 1 - (1 - time / WIND_UP) ** 2;
-    return { angle: TWIST * t, y: 0, sx: 1 + 0.018 * t, sy: 1 - 0.04 * t, lift: 1 - 0.7 * t, solid: t };
+    const t = 1 - (1 - (time - RISE) / (WIND_UP - RISE)) ** 2;
+    return { angle: TWIST * t, y: 0, sx: 1 + 0.018 * t, sy: 1 - 0.04 * t, lift: 1 - 0.7 * t };
   }
   if (time < IMPACT) {
     const t = (time - WIND_UP) / (IMPACT - WIND_UP);
     const angle = turnedBy(t);
     const height = 4 * t * (1 - t);
-    return { angle, y: -hop * height, sx: 1 + .018 * (1 - t) ** 6, sy: 1 + .02 * height - .04 * (1 - t) ** 6, lift: 1 + 2.4 * height, solid: 1 };
+    return { angle, y: -hop * height, sx: 1 + .018 * (1 - t) ** 6, sy: 1 + .02 * height - .04 * (1 - t) ** 6, lift: 1 + 2.4 * height };
   }
   // It lands flat, gives, and rocks to a stop.
   const t = (time - IMPACT) / (SPIN_DURATION - IMPACT);
@@ -31,7 +33,7 @@ function poseAt(time, hop) {
   // It rocks over and back, then flattens into the drawing once it lies still.
   const still = 2 / 3;
   return {
-    angle: TURNS + Math.sin(Math.min(still, t) * Math.PI * 3) * 13 * fade, y: -7 * Math.sin(Math.min(1, t * 1.6) * Math.PI) * fade,
+    angle: t < still ? TURNS + Math.sin(t * Math.PI * 3) * 13 * fade : TURNS, y: -7 * Math.sin(Math.min(1, t * 1.6) * Math.PI) * fade,
     sx: 1 + 0.03 * give, sy: 1 - 0.045 * give, lift: 1 - 0.8 * give, solid: 1 - smooth(Math.max(0, t - still) / (1 - still)),
   };
 }

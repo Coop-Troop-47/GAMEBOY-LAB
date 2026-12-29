@@ -34,7 +34,6 @@ export function speakerCorner(body, handheld, depth) {
   const real = handheld.classList.contains("real");
   corner.classList.add(real ? "real" : "upright");
   corner.style.setProperty("--outline", handheld.style.getPropertyValue("--outline"));
-  plane.style.transform = `matrix3d(1,0,${-FALL * SLOPE},0,0,1,${-FALL},0,0,0,1,0,0,0,${depth / 2},1)`;
   plane.style.transformOrigin = SLOPE_X + "px 652px";
   const cut = x => 652 - (x - SLOPE_X) * SLOPE;
   corner.style.clipPath = `polygon(180px ${cut(180) - 1}px,450px ${cut(450) - 1}px,450px 710px,180px 710px)`;
@@ -89,14 +88,13 @@ export function speakerCorner(body, handheld, depth) {
     foldOutline,
     trim(wall, a, b) {
       if (distancePastFold(a) <= 0 && distancePastFold(b) <= 0) return;
-      const edge = p => depth - FALL * Math.max(0, distancePastFold(p)) + .4;
+      const edge = p => `calc(${depth + .4}px - ${FALL * Math.max(0, distancePastFold(p))}px * var(--fold))`;
       wall.classList.add("trimmed");
-      wall.style.setProperty("--front-a", edge(a) + "px");
-      wall.style.setProperty("--front-b", edge(b) + "px");
+      wall.style.setProperty("--front-a", edge(a));
+      wall.style.setProperty("--front-b", edge(b));
     },
-    draw(solid, strength, lift) {
-      // The original face already draws the whole corner when square-on.
-      const folded = solid > .002;
+    // `slope` is how much of the fold to show, from 0 to 1.
+    draw(folded, slope, strength, lift) {
       if (folded !== visible) {
         visible = folded;
         handheld.toggleAttribute("data-folded", folded);
@@ -104,9 +102,12 @@ export function speakerCorner(body, handheld, depth) {
         copyPaint();
       }
       if (!folded) return;
+      const fall = FALL * slope;
+      body.style.setProperty("--fold", slope);
+      plane.style.transform = `matrix3d(1,0,${-fall * SLOPE},0,0,1,${-fall},0,0,0,1,0,0,0,${depth / 2},1)`;
       corner.style.setProperty("--rim-strength", strength);
       corner.style.setProperty("--shell-lift", lift);
-      corner.style.setProperty("--join", (35 + 65 * solid) + "%");
+      corner.style.setProperty("--join", "100%");
     },
     remove() {
       handheld.removeEventListener("shellpaint", copyPaint);

@@ -55,10 +55,11 @@ export function turnDial(rig, model, wide, from, to) {
   ];
   // The case leans round to meet the hand, gives a little under the stroke, and
   // settles back in one movement.
+  const drawn = { angle: 0, y: 0, solid: 0 }, square = { angle: 0, y: 0, solid: 1 };
   const poses = [
-    [0, { angle: 0, y: 0, solid: 0 }, "inOut"], [GRIP - 30, met],
+    [0, drawn], [60, square, "inOut"], [GRIP - 30, met],
     [GRIP, met, "inOut"], [STOP, pushed, "inOut"],
-    [DURATION, { angle: 0, y: 0, solid: 0 }],
+    [DURATION - 100, square], [DURATION, drawn],
   ];
   const turn = [[GRIP, { level: from }, "swing"], [STOP, { level: to }]];
   const layer = document.createElement("div");
