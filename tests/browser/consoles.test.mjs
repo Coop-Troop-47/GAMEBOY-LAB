@@ -172,10 +172,10 @@ test("changing colour turns the console over and holds the game", async (t) => {
         const next = turn.currentTime + 20;
         if (next < turn.effect.getTiming().duration) turn.currentTime = next;
         else turn.finish();
-        const reverse = rig.querySelector(".shell-reverse");
+        const { transform } = window.getComputedStyle(rig.querySelector(".shell-reverse"));
         frames.push({
           shell: rig.querySelector(".handheld").dataset.shell,
-          back: reverse.style.visibility === "visible",
+          back: new window.DOMMatrix(transform).m33 > 0,
           top: rig.querySelector(".handheld").getBoundingClientRect().top,
           picture: lcd.toDataURL(),
         });
