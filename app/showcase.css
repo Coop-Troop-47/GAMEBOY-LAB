@@ -43,7 +43,10 @@
   clip-path: inset(0 0 72% 0);
 }
 .device-rig[data-turning] .game-cartridge[style*="--in-slot"] .inspection-back {
-  clip-path: inset(0 0 calc(100% - var(--in-slot)));
+  /* A mask, not a clip: Chromium drops pieces of a clipped plane as it sorts it,
+     and the back stopped well short of the housing. */
+  clip-path: none;
+  mask-image: linear-gradient(#000 var(--in-slot), transparent 0);
 }
 .device-rig[data-turning] .game-cartridge[style*="--in-slot"] :is(.cart-chamfer, .cart-end.bottom) {
   display: none;
