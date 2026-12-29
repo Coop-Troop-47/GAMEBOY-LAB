@@ -264,3 +264,71 @@ test("phone shell and model changes wait for the actual drawer and keep one owne
     assert.equal(await rig.locator(kind === "shell" ? '.handheld.dmg[data-shell="red"]' : ".handheld.cgb").count(), 1);
   }
 });
+
+test("the LAB shell's bubbles and glitter never stop", async (t) => {
+  const page = await openDesk(t);
+  await page.evaluate(() => {
+    localStorage.setItem("gbc-lab-preferences", JSON.stringify({ dmgShell: "lab", cgbShell: "lab" }));
+  });
+  await page.reload();
+  await page.locator(".handheld .shell-paint canvas").waitFor();
+  // The longest any paint on show went without changing while `act` ran.
+  const longestRest = async (act, places) => {
+    await page.evaluate(() => {
+      const rests = window.paintRests = { longest: 0, seen: new Set() };
+      const canvases = new Map();
+      const sample = (time) => {
+        for (const canvas of document.querySelectorAll(".shell-paint canvas")) {
+          // The folded speaker corner is a copy that follows its console.
+          if (canvas.closest(".speaker-corner")) continue;
+          if (!canvas.checkVisibility({ visibilityProperty: true })) {
+            canvases.delete(canvas);
+            continue;
+          }
+          const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+          const pixels = new Uint32Array(data.buffer);
+          let picture = 0;
+          for (let i = 0; i < pixels.length; i += 1) picture = Math.imul(picture ^ pixels[i], 16777619);
+          const before = canvases.get(canvas);
+          if (before?.picture !== picture) canvases.set(canvas, { picture, time });
+          else rests.longest = Math.max(rests.longest, time - before.time);
+          rests.seen.add([".console-swap-shell", ".part-face", ".device-rig"].find((place) => canvas.closest(place)));
+        }
+        window.paintSampler = window.requestAnimationFrame(sample);
+      };
+      window.paintSampler = window.requestAnimationFrame(sample);
+    });
+    await act();
+    const { longest, seen } = await page.evaluate(() => {
+      window.cancelAnimationFrame(window.paintSampler);
+      return { longest: window.paintRests.longest, seen: [...window.paintRests.seen] };
+    });
+    for (const place of places) assert.ok(seen.includes(place), `paint on show in ${place}`);
+    return longest;
+  };
+  const press = (name) => page.getByRole("button", { name, exact: true }).first().click();
+  const scenes = {
+    "with the pointer away": [() => page.waitForTimeout(700), [".device-rig"]],
+    "as the arms take it apart": [async () => {
+      await press("Screen only");
+      await page.locator(".console-parts").first().waitFor({ state: "attached" });
+      await page.waitForFunction(() => !document.querySelector(".console-parts"));
+    }, [".part-face"]],
+    "as the arms rebuild it": [async () => {
+      await press("Show console");
+      await page.locator(".console-parts").first().waitFor({ state: "attached" });
+      await page.waitForFunction(() => !document.querySelector(".console-parts"));
+    }, [".part-face"]],
+    "as one console replaces another": [async () => {
+      await page.getByLabel("Options", { exact: true }).click();
+      await page.locator(".model-switch button:last-child").click();
+      await page.locator(".device-rig .handheld.cgb").waitFor({ state: "attached" });
+      await page.waitForFunction(() => !document.querySelector(".device-rig[data-swapping]"));
+    }, [".console-swap-shell", ".device-rig"]],
+    "after the change": [() => page.waitForTimeout(500), [".device-rig"]],
+  };
+  for (const [name, [act, places]] of Object.entries(scenes)) {
+    const rest = await longestRest(act, places);
+    assert.ok(rest < 250, `the paint rested for ${Math.round(rest)} ms ${name}`);
+  }
+});

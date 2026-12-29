@@ -567,3 +567,30 @@ test("the cartridge slide owns startup even when the browser delays its finish",
   await page.waitForFunction(() => !document.querySelector(".cartridge-inserting"));
   await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
 });
+
+test("the cartridge flies right off the page before the console is rebuilt", async (t) => {
+  const page = await openDesk(t);
+  await (await addCart(page, { title: "FLIGHT", banks: 4 })).click();
+  await page.locator('.desk-status[data-live="true"]').waitFor({ state: "attached" });
+  await waitForControls(page);
+  await page.getByLabel("Screen only", { exact: true }).click();
+  await page.locator('.topbar [aria-label="Show console"]:enabled').waitFor();
+  await page.waitForFunction(() => !document.querySelector(".console-parts"));
+  const { shadow, bottom } = await page.evaluate(() => new Promise((resolve) => {
+    const inkOf = (cart) => window.getComputedStyle(cart.querySelector(".cart-label-shadow")).fill;
+    const seated = inkOf(document.querySelector(".device-rig .game-cartridge"));
+    document.querySelector('.topbar [aria-label="Show console"]').click();
+    // The copy that flies is the one that isn't part of the console.
+    const flying = () => [...document.querySelectorAll(".console-parts > .game-cartridge")].at(0);
+    let last;
+    const sample = () => {
+      const cart = flying();
+      if (cart) last = { shadow: [seated, inkOf(cart)], bottom: cart.getBoundingClientRect().bottom };
+      else if (last) return resolve(last);
+      window.requestAnimationFrame(sample);
+    };
+    sample();
+  }));
+  assert.equal(shadow[1], shadow[0], "its label keeps the colour of its shadow");
+  assert.ok(bottom < 0, `no corner is left on the page at ${bottom}`);
+});

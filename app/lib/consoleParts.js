@@ -1,5 +1,6 @@
 import { caseMarkup, casePath, caseStyle, screwHead } from "./caseShape";
 import { buttonMats, consoleInsides } from "./consoleBoards";
+import { sharePaint } from "./shellPaint";
 
 function element(className, ...children) {
   const node = document.createElement("div");
@@ -17,6 +18,8 @@ function pageLayer(className, source, properties, ...children) {
   for (const property of properties) layer.style.setProperty(property, source.getPropertyValue(property));
   return layer;
 }
+
+const INKS = ["--pen", "--magenta", "--acid", "--cyan"];
 
 function drawing(className, width, height, markup) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -44,14 +47,15 @@ export function captureCartridge(rig) {
   if (!source) return null;
   const bounds = source.getBoundingClientRect();
   if (!bounds.width) return null;
-  const copy = pageLayer("", null, [], source.cloneNode(true));
+  const copy = pageLayer("", window.getComputedStyle(source), INKS, source.cloneNode(true));
   const slot = source.parentElement.getBoundingClientRect();
   copy.dataset.hiddenBottom = Math.max(0, bounds.bottom - slot.bottom);
   Object.assign(copy.style, {
     left: `${bounds.left}px`, top: `${bounds.top}px`, width: `${bounds.width}px`, height: `${bounds.height}px`,
   });
   Object.assign(copy.firstChild.style, {
-    left: "0", top: "0", width: "100%", height: "100%", transform: "none", transition: "none", animation: "none",
+    left: "0", top: "0", width: "100%", height: "100%", transform: "none", transformOrigin: "50% 50%",
+    transition: "none", animation: "none",
   });
   return copy;
 }
@@ -62,8 +66,6 @@ export function rimOf(frame) {
   const picture = frame.querySelector(".lcd-output").getBoundingClientRect().width;
   return (frame.getBoundingClientRect().width - picture) / 2 / picture;
 }
-
-const ARM_COLOURS = ["--pen", "--magenta", "--acid", "--cyan"];
 
 // How deep each part sits, as a z-index on the page. The gaps leave room for the
 // rear jaw of a claw, which goes right behind whatever the hand is holding.
@@ -97,9 +99,7 @@ export function buildConsoleParts(handheld, frame) {
     copy.querySelector(".screen-frame")?.remove();
     copy.classList.add("transition-shell-clone");
     copy.style.removeProperty("visibility");
-    // A copied canvas is blank until its picture is copied too.
-    const paint = handheld.querySelector(".shell-paint canvas");
-    if (paint) copy.querySelector(".shell-paint canvas").getContext("2d").drawImage(paint, 0, 0);
+    sharePaint(handheld, copy);
     return copy;
   };
   const face = element("part-face", clone());
@@ -186,7 +186,7 @@ export function buildConsoleParts(handheld, frame) {
   const layers = stages.map((stage, index) => {
     const layer = pageLayer("", style, [
       "--lens-left", "--lens-top", "--lens-width", "--lens-height", "--lcd-bezel-width",
-      "--cartridge-width", "--sans", ...ARM_COLOURS,
+      "--cartridge-width", "--sans", ...INKS,
     ], stage);
     Object.assign(layer.style, {
       zIndex: depths[index][0],
@@ -195,7 +195,7 @@ export function buildConsoleParts(handheld, frame) {
     });
     return layer;
   });
-  const [armLeft, armRight, behindLeft, behindRight] = Array.from({ length: 4 }, () => pageLayer("parts-arms", style, ARM_COLOURS));
+  const [armLeft, armRight, behindLeft, behindRight] = Array.from({ length: 4 }, () => pageLayer("parts-arms", style, INKS));
   layers.push(behindLeft, behindRight, armLeft, armRight);
   document.body.append(...layers);
 
