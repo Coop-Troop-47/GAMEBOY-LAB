@@ -42,6 +42,12 @@
   /* The rest is inside the case. Chromium can sort slivers of it through the front. */
   clip-path: inset(0 0 72% 0);
 }
+.device-rig[data-turning] .game-cartridge[style*="--in-slot"] .inspection-back {
+  clip-path: inset(0 0 calc(100% - var(--in-slot)));
+}
+.device-rig[data-turning] .game-cartridge[style*="--in-slot"] :is(.cart-chamfer, .cart-end.bottom) {
+  display: none;
+}
 .inspection-front .cart-shadow {
   display: none;
 }

@@ -51,6 +51,7 @@ export function speakerCorner(body, handheld, depth) {
   })));
   body.append(corner);
   let paint, source;
+  let visible = false;
   function copySurface() {
     corner.replaceChildren();
     // No second display, controls or input targets. Only the plastic, ink
@@ -65,9 +66,8 @@ export function speakerCorner(body, handheld, depth) {
     const canvas = corner.querySelector(".shell-paint canvas");
     paint = canvas?.getContext("2d");
     source = canvas && handheld.querySelector(".shell-paint canvas");
+    copyPaint();
   }
-  copySurface();
-  let visible = false;
   // The LAB paint keeps moving. Copy only the part below the fold, each time it is
   // painted, however often the case itself is posed.
   function copyPaint() {
@@ -77,6 +77,7 @@ export function speakerCorner(body, handheld, depth) {
     const w = source.width - x, h = source.height - y;
     paint.drawImage(source, x, y, w, h, x, y, w, h);
   }
+  copySurface();
   handheld.addEventListener("shellpaint", copyPaint);
   return {
     copySurface,

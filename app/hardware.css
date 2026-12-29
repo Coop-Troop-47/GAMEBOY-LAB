@@ -1278,7 +1278,7 @@
 
 /* The back skin bends in depth along the battery housing. */
 :is(.shell-reverse, .shell-body) {
-  --rib-lit: color-mix(in srgb, var(--back, var(--case)), white 46%);
+  --rib-lit: color-mix(in srgb, var(--back, var(--case)), var(--shine) 60%);
 }
 .shell-reverse {
   position: absolute;
@@ -1331,7 +1331,7 @@
   fill: color-mix(in srgb, var(--plastic-shadow) var(--tone-start), var(--back, var(--case)));
   stroke: none;
 }
-.back-art :is(.reverse-slot, .reverse-bay, .reverse-latch) {
+.back-art :is(.reverse-slot, .reverse-latch) {
   fill: var(--back-edge, var(--shade));
 }
 .back-art .reverse-door {

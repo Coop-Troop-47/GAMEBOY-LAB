@@ -404,7 +404,8 @@ export function mountShell(rig, model, wide, level = 0) {
   const handheld = rig.querySelector(".handheld");
   const seated = rig.querySelector(".cartridge-visual-rig");
   const { offsetWidth: width, offsetHeight: height } = handheld;
-  const thickness = seated ? seated.querySelector(".game-cartridge").offsetWidth * CART_DEPTH : 0;
+  const cart = seated?.querySelector(".game-cartridge");
+  const thickness = cart ? cart.offsetWidth * CART_DEPTH : 0;
   const box = handheld.getBoundingClientRect();
   const mould = MOULDS[model];
   const depth = width * mould.thickness / mould.width;
@@ -429,6 +430,12 @@ export function mountShell(rig, model, wide, level = 0) {
   // Leave the back of the cartridge just proud of the slot. With the
   // cover in front of the battery housing it occludes the lower half.
   if (seated) planes.push([seated, ` translateZ(${-side / 2 + thickness / 2 - 2}px)`]);
+  // An upright housing hides the cartridge where it starts to rise. End the back there,
+  // so the browser never has to split the two and show slivers of one through the other.
+  if (cart && !wide) {
+    const above = (box.top - cart.getBoundingClientRect().top) * width / box.width;
+    cart.style.setProperty("--in-slot", above + profile[1][0] + 4 + "px");
+  }
   const wrap = rig.closest(".console-wrap");
   const bevel = handheld.querySelector(".case-edges") ?? handheld;
   const paintLayers = handheld.getElementsByClassName("shell-paint");
@@ -468,6 +475,7 @@ export function mountShell(rig, model, wide, level = 0) {
   }
   function remove() {
     for (const node of [handheld, seated]) node?.style.removeProperty("transform");
+    cart?.style.removeProperty("--in-slot");
     corner?.remove();
     for (const name of ["--rest-depth", "--rest-line"]) rig.style.removeProperty(name);
     bevel.style.removeProperty("--rim-strength");
