@@ -49,6 +49,22 @@
 .device-rig[data-turning] .game-cartridge[style*="--in-slot"] :is(.cart-chamfer, .cart-end.bottom) {
   display: none;
 }
+/* The outline round the whole console draws the outer part of this line, so trim it to
+   leave the weight it has at rest. The sides and back start level with it. */
+.device-rig[data-turning]:not([data-flat]) .game-cartridge .cart-shell {
+  clip-path: path("M8.5 4.5H550.5V580Q550.5 614 518 643H41Q8.5 614 8.5 580Z") view-box;
+}
+.device-rig[data-turning] .game-cartridge :is(.inspection-back, .cart-edge, .cart-end.top) {
+  top: .7%;
+}
+/* The case's own top line, where the cartridge stands behind it. */
+.device-rig[data-turning]:not([data-flat]) .game-cartridge .inspection-front::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--in-slot) - 3px) 3.3% auto 1.4%;
+  height: 3px;
+  background: var(--pen);
+}
 .inspection-front .cart-shadow {
   display: none;
 }

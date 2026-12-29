@@ -107,7 +107,6 @@ export function speakerCorner(body, handheld, depth) {
       plane.style.transform = `matrix3d(1,0,${-fall * SLOPE},0,0,1,${-fall},0,0,0,1,0,0,0,${depth / 2},1)`;
       corner.style.setProperty("--rim-strength", strength);
       corner.style.setProperty("--shell-lift", lift);
-      corner.style.setProperty("--join", "100%");
     },
     remove() {
       handheld.removeEventListener("shellpaint", copyPaint);

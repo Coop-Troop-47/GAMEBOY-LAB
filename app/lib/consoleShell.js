@@ -439,16 +439,15 @@ export function mountShell(rig, model, wide, level = 0) {
   // Leave the back of the cartridge just proud of the slot. With the
   // cover in front of the battery housing it occludes the lower half.
   const seat = -side / 2 + thickness / 2 - 2;
-  // How much of the cartridge to draw, so none of it can show through the case. From the
-  // front only its top is in sight. From behind, an upright housing hides it where it
-  // starts to rise, and a sideways one leaves it all in sight.
-  let front;
-  function cutCartridge(towards) {
-    if (!cart || towards === front) return;
-    front = towards;
-    const end = front ? 12 : profile[1][0] + 4;
-    if (!front && wide) cart.style.removeProperty("--in-slot");
-    else cart.style.setProperty("--in-slot", end - cart.offsetTop + "px");
+  // Draw no more of the cartridge than can be seen, or slivers of it show through the
+  // case. From the front that ends just under the case's top line, which it draws where
+  // it crosses. From behind, an upright housing hides it where it starts to rise, and a
+  // sideways one leaves it all in sight. `sunk` is how far it drops behind the case.
+  const slotTop = cart?.offsetTop;
+  function cutCartridge(towards, sunk) {
+    if (!cart) return;
+    if (!towards && wide) cart.style.removeProperty("--in-slot");
+    else cart.style.setProperty("--in-slot", (towards ? 1 - sunk : profile[1][0] + 4) - slotTop + "px");
   }
   const wrap = rig.closest(".console-wrap");
   // How far the foot of the case is below the point everything recedes towards.
@@ -466,7 +465,9 @@ export function mountShell(rig, model, wide, level = 0) {
   const home = middle();
   const bevel = handheld.querySelector(".case-edges") ?? handheld;
   const paintLayers = handheld.getElementsByClassName("shell-paint");
-  const ink = 2 * box.width / width;
+  // The drawing's own line, in whole pixels. A browser draws any part of one in full.
+  const density = window.devicePixelRatio;
+  wrap.style.setProperty("--ink", Math.max(1, Math.round(2 * box.width / width * density)) / density + "px");
   wrap.style.perspective = DISTANCE + "px";
   let lastAngle;
 
@@ -483,34 +484,27 @@ export function mountShell(rig, model, wide, level = 0) {
   }
 
   // The console turns as a solid case. At rest it is a flat drawing on the desk. Square
-  // on, the two look the same, so that is where one takes over from the other: a move
-  // starts and ends square on, and `solid` runs between the drawing's outline at 0 and
-  // the case's at 1 while the drawing is up. Only a fully solid case can turn.
-  function pose({ angle, y = 0, sx = 1, sy = 1, lift = 1, solid = 1 }) {
+  // on, the two look the same, down to the weight of the outline, so that is where one
+  // takes over from the other.
+  function pose({ angle, y = 0, sx = 1, sy = 1, lift = 1 }) {
     // A drawer can move the console along while it turns.
     ground.style.translate = middle() - home + "px";
-    const flat = solid < 1;
+    const flat = angle % 360 === 0;
     const radians = angle * Math.PI / 180;
     const facing = Math.cos(radians);
     const front = Math.max(0, facing) ** 2;
     // The speaker's slope and the wheels only show once the case starts to turn.
     const relief = 1 - front ** 8;
     rig.toggleAttribute("data-flat", flat);
-    // In whole pixels. A browser draws any part of one as a full step.
-    const inked = Math.floor(ink * solid * window.devicePixelRatio) / window.devicePixelRatio;
-    rig.style.setProperty("--rest-line", 1 - inked / ink);
-    wrap.style.setProperty("--ink", inked + "px");
     body.style.setProperty("--proud", relief);
     body.style.setProperty("--square", front ** 4);
     const strength = (32 + 68 * Math.max(0, facing) ** 3) + "%";
     bevel.style.setProperty("--rim-strength", strength);
-    bevel.style.setProperty("--join", (35 + 65 * solid) + "%");
     if (paintLayers.length && lastAngle !== angle) {
       handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: angle % 360 }));
       lastAngle = angle;
     }
     corner?.draw(!flat, relief, strength, lift);
-    cutCartridge(facing > 0);
     handheld.style.setProperty("--shell-lift", lift);
     // The shadow lies on the desk, so it goes as the case leaves it.
     const grounded = Math.max(0, 1 + Math.min(0, y) / 40);
@@ -518,6 +512,7 @@ export function mountShell(rig, model, wide, level = 0) {
     const give = `scale(${sx},${sy}) rotateX(${y * .05}deg)`;
     if (flat) {
       castShadow(0, side / 2, 1 / DISTANCE, lift);
+      cutCartridge(true, 0);
       for (const node of [handheld, seated]) if (node) node.style.transform = `translateY(${y}px) ${give}`;
       return;
     }
@@ -534,6 +529,9 @@ export function mountShell(rig, model, wide, level = 0) {
     // The cartridge stands as tall as it does in the drawing, so its seat doesn't slope.
     if (seated) {
       const rise = likeness * foot / DISTANCE;
+      // Perspective lowers it, and the case leaning back in the air raises it.
+      const behind = side / 2 - seat;
+      cutCartridge(facing > 0, (1 - likeness) * behind * (height - foot) / DISTANCE + behind * Math.sin(y * .05 * Math.PI / 180));
       seated.style.transform = transform
         + `matrix3d(1,0,0,0, 0,1,0,0, 0,${-rise},1,${near}, 0,${rise * side / 2},0,${1 - near * side / 2}) translateZ(${seat}px)`;
     }
@@ -542,9 +540,7 @@ export function mountShell(rig, model, wide, level = 0) {
     for (const node of [handheld, seated]) node?.style.removeProperty("transform");
     cart?.style.removeProperty("--in-slot");
     corner?.remove();
-    rig.style.removeProperty("--rest-line");
     bevel.style.removeProperty("--rim-strength");
-    bevel.style.removeProperty("--join");
     if (paintLayers.length) handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: 0 }));
     handheld.style.removeProperty("--shell-lift");
     wrap.style.removeProperty("perspective");

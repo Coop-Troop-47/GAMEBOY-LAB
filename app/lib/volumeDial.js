@@ -19,7 +19,7 @@ function contact(shell, pose) {
   shell.pose(pose);
   const { x: left, y: top } = marker.getBoundingClientRect();
   marker.remove();
-  shell.pose({ angle: 0, solid: 0 });
+  shell.pose({ angle: 0 });
   return { x: left, y: top };
 }
 
@@ -30,8 +30,8 @@ export function turnDial(rig, model, wide, from, to) {
   const angle = -hand * TILT;
   // The case gives a little under the stroke. The hand follows the same two poses.
   const direction = to > from ? -1 : 1;
-  const met = { angle, y: 0, solid: 1 };
-  const pushed = { angle: angle * 1.06, y: direction * 2, solid: 1 };
+  const met = { angle, y: 0 };
+  const pushed = { angle: angle * 1.06, y: direction * 2 };
   const start = contact(shell, met);
   const grip = [[GRIP, start, "inOut"], [STOP, contact(shell, pushed)]];
   const { x } = start;
@@ -55,11 +55,10 @@ export function turnDial(rig, model, wide, from, to) {
   ];
   // The case leans round to meet the hand, gives a little under the stroke, and
   // settles back in one movement.
-  const drawn = { angle: 0, y: 0, solid: 0 }, square = { angle: 0, y: 0, solid: 1 };
   const poses = [
-    [0, drawn], [60, square, "inOut"], [GRIP - 30, met],
+    [0, { angle: 0, y: 0 }, "inOut"], [GRIP - 30, met],
     [GRIP, met, "inOut"], [STOP, pushed, "inOut"],
-    [DURATION - 100, square], [DURATION, drawn],
+    [DURATION, { angle: 0, y: 0 }],
   ];
   const turn = [[GRIP, { level: from }, "swing"], [STOP, { level: to }]];
   const layer = document.createElement("div");

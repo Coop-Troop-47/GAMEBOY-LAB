@@ -1218,7 +1218,7 @@
 /* The outline clips the outer half of the bead. It follows the speaker
    corner without drawing a separate diagonal stripe on the face. */
 .rim-bead {
-  stroke: color-mix(in srgb, var(--pen) var(--join, 35%), transparent);
+  stroke: color-mix(in srgb, var(--pen) 35%, transparent);
   stroke-width: 3;
 }
 .rim-shine {
@@ -1390,6 +1390,9 @@
   display: none;
 }
 /* The solid case has real sides, so it leaves out the drawn ones. */
+.device-rig[data-turning]:not([data-flat]) {
+  --rest-line: 0;
+}
 .device-rig[data-turning]:not([data-flat]) .desk-depth {
   opacity: 0;
 }
@@ -1461,10 +1464,12 @@
   transform-origin: 0 0;
   backface-visibility: hidden;
   height: var(--depth);
-  /* Square on, the underside is the plain lip the drawing shows. */
-  --lip: calc(100% * var(--under) * var(--square));
+  /* Square on, the underside is the plain lip the drawing shows, with a line each side. */
+  --likeness: calc(100% * var(--under) * var(--square));
+  --lip: color-mix(in srgb, color-mix(in srgb, var(--back, var(--case)) 73%, var(--plastic-shadow)) var(--likeness), transparent);
+  --pen-under: color-mix(in srgb, var(--pen) var(--likeness), transparent);
   background:
-    linear-gradient(color-mix(in srgb, color-mix(in srgb, var(--back, var(--case)) 73%, var(--plastic-shadow)) var(--lip), transparent) 0 0),
+    linear-gradient(var(--pen-under) 14%, var(--lip) 14% 71%, var(--pen-under) 71%),
     linear-gradient(90deg,
       color-mix(in srgb, var(--plastic-shadow) var(--tone-start), transparent),
       color-mix(in srgb, var(--plastic-shadow) var(--tone-end), transparent)),
@@ -1617,6 +1622,8 @@
 .console-wrap:has(.device-rig[data-turning]) {
   overflow: visible;
   z-index: 6;
+}
+.console-wrap:has(.device-rig[data-turning]:not([data-flat])) {
   filter: drop-shadow(var(--ink) 0 var(--pen)) drop-shadow(calc(-1 * var(--ink)) 0 var(--pen))
     drop-shadow(0 var(--ink) var(--pen)) drop-shadow(0 calc(-1 * var(--ink)) var(--pen));
 }
