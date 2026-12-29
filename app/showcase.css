@@ -39,12 +39,10 @@
 }
 .device-rig[data-turning] .game-cartridge .inspection-front {
   transform: translateZ(calc(var(--thickness) * .5));
-  /* The rest is inside the case. Chromium can sort slivers of it through the front. */
-  clip-path: inset(0 0 72% 0);
 }
-.device-rig[data-turning] .game-cartridge[style*="--in-slot"] .inspection-back {
-  /* A mask, not a clip: Chromium drops pieces of a clipped plane as it sorts it,
-     and the back stopped well short of the housing. */
+/* The rest is inside the case, and Chromium can sort slivers of it through the case.
+   Use a mask, not a clip: it also drops pieces of a clipped plane as it sorts it. */
+.device-rig[data-turning] .game-cartridge[style*="--in-slot"] :is(.inspection-front, .inspection-back, .cart-edge) {
   clip-path: none;
   mask-image: linear-gradient(#000 var(--in-slot), transparent 0);
 }

@@ -28,9 +28,11 @@ function poseAt(time, hop) {
   const t = (time - IMPACT) / (SPIN_DURATION - IMPACT);
   const fade = (1 - t) ** 2;
   const give = Math.sin(t * Math.PI * 4) * fade;
+  // It rocks over and back, then flattens into the drawing once it lies still.
+  const still = 2 / 3;
   return {
-    angle: TURNS + Math.sin(t * Math.PI * 3) * 13 * fade, y: -7 * Math.sin(Math.min(1, t * 1.6) * Math.PI) * fade,
-    sx: 1 + 0.03 * give, sy: 1 - 0.045 * give, lift: 1 - 0.8 * give, solid: 1 - smooth(t),
+    angle: TURNS + Math.sin(Math.min(still, t) * Math.PI * 3) * 13 * fade, y: -7 * Math.sin(Math.min(1, t * 1.6) * Math.PI) * fade,
+    sx: 1 + 0.03 * give, sy: 1 - 0.045 * give, lift: 1 - 0.8 * give, solid: 1 - smooth(Math.max(0, t - still) / (1 - still)),
   };
 }
 

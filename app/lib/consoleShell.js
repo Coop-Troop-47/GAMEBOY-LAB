@@ -100,15 +100,16 @@ function reverseMarkup(model, width, height) {
     ${screw(24, 61)}${screw(373, 61)}${screw(24, 282)}${screw(373, 282)}`;
 }
 
-function outlineOf(node, model, width, height) {
-  if (node.classList.contains("real")) return casePath(model);
+// Seen from behind, the corners swap sides.
+function outlineOf(node, model, width, height, mirrored = false) {
+  if (node.classList.contains("real")) return casePath(model, { mirrored });
   const style = window.getComputedStyle(node);
   const [topLeft, topRight, bottomRight, bottomLeft] = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((corner) => {
     const [x, y = x] = style[`border${corner}Radius`].split(" ");
     const size = (value, full) => parseFloat(value) * (value.endsWith("%") ? full / 100 : 1);
     return { x: size(x, width), y: size(y, height) };
   });
-  const [a, b, c, d] = [topLeft, topRight, bottomRight, bottomLeft];
+  const [a, b, c, d] = mirrored ? [topRight, topLeft, bottomLeft, bottomRight] : [topLeft, topRight, bottomRight, bottomLeft];
   const arc = r => `A${r.x} ${r.y} 0 0 1`;
   return `M${a.x} 0H${width - b.x}${arc(b)} ${width} ${b.y}V${height - c.y}${arc(c)} ${width - c.x} ${height}`
     + `H${d.x}${arc(d)} 0 ${height - d.y}V${a.y}${arc(a)} ${a.x} 0Z`;
@@ -418,7 +419,7 @@ export function mountShell(rig, model, wide, level = 0) {
   const outline = outlineOf(handheld, model, width, height);
   const corner = model === "dmg" && !wide ? speakerCorner(body, handheld, side) : null;
   const points = extrude(body, outline, model, width, side, corner);
-  const rear = handheld.classList.contains("real") ? casePath(model, { mirrored: true }) : outline;
+  const rear = outlineOf(handheld, model, width, height, true);
   mouldBack(reverse, model, width, height, side, profile, rear, wide ? 0 : model === "cgb" ? 14 : 10, points);
   const volume = controls(body, model, width, height, side, wide, level);
   body.dataset.shell = reverse.dataset.shell = handheld.dataset.shell;
@@ -433,10 +434,16 @@ export function mountShell(rig, model, wide, level = 0) {
   // Leave the back of the cartridge just proud of the slot. With the
   // cover in front of the battery housing it occludes the lower half.
   if (seated) planes.push([seated, ` translateZ(${-side / 2 + thickness / 2 - 2}px)`]);
-  // An upright housing hides the cartridge where it starts to rise. End the back there,
-  // so the browser never has to split the two and show slivers of one through the other.
-  if (cart && !wide) {
-    cart.style.setProperty("--in-slot", profile[1][0] - cart.offsetTop + 4 + "px");
+  // How much of the cartridge to draw, so none of it can show through the case. From the
+  // front only its top is in sight. From behind, an upright housing hides it where it
+  // starts to rise, and a sideways one leaves it all in sight.
+  let front;
+  function cutCartridge(towards) {
+    if (!cart || towards === front) return;
+    front = towards;
+    const end = front ? 12 : profile[1][0] + 4;
+    if (!front && wide) cart.style.removeProperty("--in-slot");
+    else cart.style.setProperty("--in-slot", end - cart.offsetTop + "px");
   }
   const wrap = rig.closest(".console-wrap");
   const bevel = handheld.querySelector(".case-edges") ?? handheld;
@@ -452,11 +459,13 @@ export function mountShell(rig, model, wide, level = 0) {
   function pose({ angle, y = 0, sx = 1, sy = 1, lift = 1, solid = 1 }) {
     const radians = angle * Math.PI / 180;
     const facing = Math.cos(radians);
-    const reach = side / 2 + (1 - facing ** 2) * width / 2;
     // The desk shadow goes before the outline comes. They can't overlap, because the
     // outline is made from everything drawn here and would ink round the shadow too.
     rig.style.setProperty("--rest-depth", Math.max(0, 1 - solid * 3));
     const edge = Math.max(0, solid * 1.5 - .5);
+    // Its depth grows with the outline, so no side ever shows without its ink.
+    const extent = Math.max(.04, edge);
+    const reach = extent * side / 2 + (1 - facing ** 2) * width / 2;
     rig.style.setProperty("--rest-line", 1 - edge);
     wrap.style.setProperty("--ink", ink * edge + "px");
     wrap.toggleAttribute("data-inked", edge > 0);
@@ -470,8 +479,9 @@ export function mountShell(rig, model, wide, level = 0) {
       lastAngle = angle;
     }
     corner?.draw(solid, strength, lift);
+    cutCartridge(facing > 0);
     wrap.style.perspective = 2400 / Math.max(.001, solid) + "px";
-    const transform = `translate3d(0,${y}px,${-reach}px) scale(${sx},${sy}) rotateX(${y * .05}deg) rotateY(${angle}deg)`;
+    const transform = `translate3d(0,${y}px,${-reach}px) scale(${sx},${sy}) rotateX(${y * .05}deg) rotateY(${angle}deg) scaleZ(${extent})`;
     for (const [node, offset] of planes) node.style.transform = transform + offset;
     handheld.style.setProperty("--shell-lift", lift);
   }
