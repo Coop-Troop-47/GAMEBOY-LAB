@@ -151,8 +151,8 @@ function outside(form, shell) {
 
 // What each part leaves with when the console is taken apart.
 const GROUPS = {
-  "case-front": "face", "button-tray": "face", "screen-surround": "front-board", lamp: "front-board", "lamp-leg-1": "front-board", "lamp-leg-2": "front-board",
-  "speaker-cloth": "front-board", contrast: "front-board", volume: "main-board", "power-switch": "main-board", "link-port": "main-board", "link-tongue": "main-board",
+  "case-front": "face", "button-tray": "face", "speaker-cloth": "face", "screen-surround": "front-board", lamp: "front-board", "lamp-leg-1": "front-board", "lamp-leg-2": "front-board",
+  contrast: "front-board", volume: "main-board", "power-switch": "main-board", "link-port": "main-board", "link-tongue": "main-board",
   "dc-port": "main-board", "dc-pin": "main-board", "phones-port": "jack-board", "phones-lid": "face", "case-back": "back", "battery-door": "back", "door-lip": "back", "door-latch": "back",
 };
 export const dmgParts = ({ form = "real", shell = "grey" } = {}) => (form === "wide" ? wideParts("dmg", shell) : outside(form, shell)).map((part) => ({ group: GROUPS[part.id] ?? part.id, ...part }));
