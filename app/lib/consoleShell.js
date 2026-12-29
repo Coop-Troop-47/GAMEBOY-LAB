@@ -436,8 +436,7 @@ export function mountShell(rig, model, wide, level = 0) {
   // An upright housing hides the cartridge where it starts to rise. End the back there,
   // so the browser never has to split the two and show slivers of one through the other.
   if (cart && !wide) {
-    const above = (box.top - cart.getBoundingClientRect().top) * width / box.width;
-    cart.style.setProperty("--in-slot", above + profile[1][0] + 4 + "px");
+    cart.style.setProperty("--in-slot", profile[1][0] - cart.offsetTop + 4 + "px");
   }
   const wrap = rig.closest(".console-wrap");
   const bevel = handheld.querySelector(".case-edges") ?? handheld;
