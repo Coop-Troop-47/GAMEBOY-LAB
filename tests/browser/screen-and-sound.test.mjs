@@ -350,7 +350,7 @@ test("mute turns the right dial on DMG and the left on Color, without stacking a
     const wheel = page.locator(".shell-wheel.volume");
     const roll = await wheel.evaluate(node => parseFloat(node.style.getPropertyValue("--roll")));
     assert.equal(Math.sign(roll), side === "right" ? -1 : 1);
-    await page.waitForFunction(() => document.querySelector(".desk-depth")?.style.getPropertyValue("--rest-depth") === "0");
+    await page.waitForFunction(() => window.getComputedStyle(document.querySelector(".desk-depth")).opacity === "0");
     if (side === "right") {
       const fold = await page.locator(".speaker-corner").evaluate(node => {
         const m = new window.DOMMatrix(node.style.transform);
