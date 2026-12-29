@@ -173,7 +173,8 @@
 :is(
   [data-shell="aussie"], [data-shell="sunny"], [data-shell="gold"], [data-shell="pearl"], [data-shell="birthday"],
   [data-shell="emerald"], [data-shell="sky"], [data-shell="blossom"], [data-shell="rose"], [data-shell="clear-pink"],
-  [data-shell="clear-orange"], [data-shell="golden"], [data-shell="water"], [data-shell="seaglass"], [data-shell="clear-blue"]
+  [data-shell="clear-orange"], [data-shell="golden"], [data-shell="water"], [data-shell="seaglass"], [data-shell="clear-blue"],
+  [data-shell="ice"], [data-shell="midnight"], [data-shell="clear-green"], [data-shell="clear-black"]
 ) {
   --lens: #1c1b21;
   --caption-ink: #bcc8ce;
@@ -195,17 +196,16 @@
   --cap-b: var(--pad);
 }
 [data-shell="aussie"] {
-  --case: #0f8c46;
-  --back: #f0ac16;
-  --back-tint: color-mix(in srgb, var(--back) 64%, transparent);
+  --case: #46bc46;
+  --back: #f7a806;
+  --back-tint: color-mix(in srgb, var(--back) 74%, transparent);
   --pad: #ffb930;
   --cap-a: var(--pad);
   --cap-b: var(--pad);
 }
 [data-shell="sunny"] {
-  --case: #ffdb3d;
+  --case: #fdc70f;
   --back: #23309c;
-  --door: var(--case);
 }
 /* Their clear fronts sit on solid white backs. */
 :is([data-shell="emerald"], [data-shell="sky"]) {
@@ -213,16 +213,13 @@
   --door-tint: var(--back);
 }
 [data-shell="birthday"] {
-  --case: #fb8424;
+  --case: #fd8620;
   --back: #2f63c4;
 }
 :is([data-shell="sunny"], [data-shell="birthday"]) {
   --pad: #2c47b0;
   --cap-a: #dc3f45;
   --cap-b: #1f8f5a;
-}
-[data-shell="sunny"] {
-  --cap-b: #2a93a6;
 }
 /* The words under the screen are dimmer on these three, and white on the orange one. */
 :is([data-shell="sunny"], [data-shell="gold"], [data-shell="pearl"]) {
@@ -237,22 +234,21 @@
   --finish: linear-gradient(118deg, #ffffff3d 4%, #ffffff12 26%, #3d2a1626 52%, #ffffff17 72%, #ffffff36 84%, #3d2a161f);
 }
 [data-shell="gold"] {
-  --case: #c1b08f;
-  --back: #c6c9cb;
+  --case: #dfc48c;
 }
 [data-shell="pearl"] {
-  --case: #d3dbb9;
+  --case: #e9dfbd;
 }
 [data-shell="emerald"] {
-  --case: #12a352;
+  --case: #1db062;
   --back: #eeede8;
 }
 [data-shell="sky"] {
-  --case: #2f84c9;
+  --case: #4a9ad8;
   --back: #eeede8;
 }
 [data-shell="blossom"] {
-  --case: #eeabbf;
+  --case: #f5b2c4;
 }
 [data-shell="rose"] {
   --case: #f9f9ef;
@@ -264,42 +260,41 @@
   --cap-b: var(--pad);
 }
 [data-shell="clear-pink"] {
-  --case: #f85a90;
+  --case: #f64a90;
 }
 [data-shell="clear-orange"] {
-  --case: #fb7a34;
+  --case: #ff6a00;
   --tint: color-mix(in srgb, var(--case) 66%, transparent);
   --back: #2b262b;
   --back-tint: color-mix(in srgb, var(--back) 70%, transparent);
 }
 [data-shell="golden"] {
-  --case: #eda514;
-  --lens: #172230;
+  --case: #fcc20c;
   --pad: #2b3a4b;
 }
 [data-shell="water"] {
-  --case: #acd3ed;
+  --case: #cbd4d3;
   --pad: #f8b13a;
   --cap-a: var(--pad);
   --cap-b: var(--pad);
 }
 [data-shell="seaglass"] {
-  --case: #86b4cc;
-  --back: #e2e7e6;
-  --back-tint: color-mix(in srgb, var(--back) 74%, transparent);
+  --case: #b6cbc6;
+  --back: #d9d5c0;
+  --back-tint: color-mix(in srgb, var(--back) 62%, transparent);
 }
 [data-shell="clear-blue"] {
-  --case: #477cc8;
+  --case: #86b2e4;
 }
 [data-shell="ice"] {
-  --case: #9ccfee;
+  --case: #b2d3c6;
   --tint: #a0d8cac4;
 }
 [data-shell="midnight"] {
-  --case: #2a2db0;
+  --case: #46299f;
 }
 [data-shell="clear-green"] {
-  --case: #17a04a;
+  --case: #2aa644;
 }
 [data-shell="clear-black"] {
   --case: #35333a;
