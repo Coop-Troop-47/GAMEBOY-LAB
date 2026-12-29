@@ -1,0 +1,81 @@
+import { landingOf, poseOf } from "./camera";
+
+const DISTANCE = 2400;
+
+// A console lifted off the desk to turn: the colour change and the volume dial both
+// pose it, against one clock that the motion lock waits on.
+export function turnSolid(view, rig, level) {
+  const { handheld, side } = view;
+  const { offsetWidth: width, offsetHeight: height } = handheld;
+  const box = handheld.getBoundingClientRect();
+  const scale = box.width / width;
+  const shadow = handheld.querySelector(".solid-shadow");
+  const { at, lathe } = view.part("volume");
+  const hand = at[0] > width / 2 ? 1 : -1;
+  const [[radius, back], [, front]] = [lathe.profile[0], lathe.profile.at(-1)];
+  rig.dataset.turning = "true";
+  view.turn(true);
+  const { foot } = view.place();
+  const room = { width, height, side, foot };
+
+  // As wide as the case looks from here. Its far side is smaller.
+  function castShadow({ angle, y = 0, lift = 1 }) {
+    const [cos, sin] = [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)];
+    // The shadow lies on the desk, so it goes as the case leaves it.
+    const grounded = Math.max(0, 1 + Math.min(0, y) / 40);
+    const near = Math.max(0, cos) ** 2 * grounded / DISTANCE;
+    const reach = side / 2 + (1 - cos ** 2) * width / 2;
+    const edges = [-1, 1].flatMap((right) => [0, -side].map((z) => {
+      const x = right * width / 2, w = 1 + near * z;
+      return (x * cos + (z + side / 2) * sin) / (w - ((z + side / 2) * cos - x * sin - reach * w) / DISTANCE);
+    }));
+    const [left, right] = [Math.min(...edges), Math.max(...edges)];
+    shadow.style.opacity = grounded;
+    shadow.style.transform = `translate(${width / 2 + left + 10 * lift}px,${16 * lift}px) scaleX(${(right - left) / width})`;
+  }
+  function pose(next) {
+    castShadow(next);
+    // The light on living paint stays put while the case turns under it.
+    handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: next.angle % 360 }));
+    view.pose(next);
+  }
+  function remove() {
+    delete rig.dataset.turning;
+    shadow.removeAttribute("style");
+    handheld.dispatchEvent(new window.CustomEvent("shellturn", { detail: 0 }));
+    view.turn(false);
+  }
+  const setDial = (amount) => view.spin("volume", hand * amount * 2.35);
+  setDial(level);
+
+  return {
+    handheld, width, height, box, pose, setDial, volume: { hand }, glint: view.glint,
+    // Where the hand meets the rim of the wheel, on the page.
+    contact(next) {
+      const [x, y] = landingOf(poseOf(next, room), [at[0] + hand * radius, at[1], (at[2] ?? 0) + (back + front) / 2]);
+      return { x: box.left + x * scale, y: box.top + y * scale };
+    },
+    play({ duration, draw, finish, sounds, cancelOnResize = false }) {
+      const clock = handheld.animate(null, { duration });
+      let frame;
+      function tick() {
+        draw(Math.min(duration, Number(clock.currentTime) || 0));
+        frame = window.requestAnimationFrame(tick);
+      }
+      const cancel = () => clock.cancel();
+      function release() {
+        window.cancelAnimationFrame(frame);
+        if (cancelOnResize) window.removeEventListener("resize", cancel);
+        remove();
+        finish();
+      }
+      if (cancelOnResize) window.addEventListener("resize", cancel);
+      clock.finished.then(release, () => {
+        sounds.forEach((stop) => stop());
+        release();
+      });
+      tick();
+      return clock;
+    },
+  };
+}

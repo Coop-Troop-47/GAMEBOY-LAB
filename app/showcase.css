@@ -1,272 +1,12 @@
-.inspection-tilt,
-.inspection-front,
-.inspection-back {
-  position: absolute;
-  inset: 0;
-}
-.inspection-tilt {
-  transform-style: preserve-3d;
-  --thickness: calc(var(--cart-width) * var(--cart-depth));
-}
-.inspection-front,
-.inspection-back {
-  backface-visibility: hidden;
-}
-.inspection-front {
-  transform: translateZ(calc(var(--thickness) * 0.5));
-}
-.inspection-front > svg {
-  width: 100%;
-  display: block;
-}
-/* The seated cartridge lies flat until the console itself turns. Keep
-   the same front artwork in the teardown, flight and save-ring handoff. */
 .game-cartridge {
   --cart-width: var(--cartridge-width);
 }
-.device-rig[data-turning] :is(.game-cartridge, .cartridge-visual-rig) {
-  transform-style: preserve-3d;
-}
-.game-cartridge .inspection-tilt > :not(.inspection-front),
-.game-cartridge .inspection-front::after {
-  display: none;
-}
-.device-rig[data-turning] .game-cartridge .inspection-tilt > :not(.inspection-front) {
-  display: block;
-}
-.game-cartridge .inspection-front {
-  transform: none;
-}
-.device-rig[data-turning] .game-cartridge .inspection-front {
-  transform: translateZ(calc(var(--thickness) * .5));
-}
-/* The rest is inside the case, and Chromium can sort slivers of it through the case.
-   Use a mask, not a clip: it also drops pieces of a clipped plane as it sorts it. */
-.device-rig[data-turning] .game-cartridge[style*="--in-slot"] :is(.inspection-front, .inspection-back, .cart-edge) {
-  clip-path: none;
-  mask-image: linear-gradient(#000 var(--in-slot), transparent 0);
-}
-.device-rig[data-turning] .game-cartridge[style*="--in-slot"] :is(.cart-chamfer, .cart-end.bottom) {
-  display: none;
-}
-/* The outline round the whole console draws the outer part of this line, so trim it to
-   leave the weight it has at rest. The sides and back start level with it. */
-.device-rig[data-turning]:not([data-flat]) .game-cartridge .cart-shell {
-  clip-path: path("M8.5 4.5H550.5V580Q550.5 614 518 643H41Q8.5 614 8.5 580Z") view-box;
-}
-.device-rig[data-turning] .game-cartridge :is(.inspection-back, .cart-edge, .cart-end.top) {
-  top: .7%;
-}
-/* The case's own top line, where the cartridge stands behind it. */
-.device-rig[data-turning]:not([data-flat]) .game-cartridge .inspection-front::before {
-  content: "";
-  position: absolute;
-  inset: calc(var(--in-slot) - 3px) 3.3% auto 1.4%;
-  height: 3px;
-  background: var(--pen);
-}
-.inspection-front .cart-shadow {
-  display: none;
-}
-.inspection-front::after {
-  content: "";
-  position: absolute;
-  inset: 18.25% 17.6% 24.25% 15.8%;
-  background: linear-gradient(
-      115deg,
-      transparent 30%,
-      #fff3 45%,
-      transparent 46% 51%,
-      #fff1 51% 57%,
-      transparent 57%
-    )
-    var(--glint, 50%) center/230% 100%;
-  transition: background-position 250ms;
-}
-.inspection-back {
-  inset: 0.4% 3.3% 2.6% 1.4%;
-  transform: rotateY(180deg) translateZ(calc(var(--thickness) * 0.5));
-  border: 2px solid var(--night);
-  clip-path: polygon(0 0, 100% 0, 100% 90.5%, 98.5% 95.5%, 94% 100%, 6% 100%, 1.5% 95.5%, 0 90.5%);
-  background: var(--cart-shell);
-  color: var(--cart-groove);
-  box-shadow:
-    inset 0 0 0 4px var(--cart-highlight),
-    inset 0 0 0 7px var(--cart-groove);
-  container-type: inline-size;
-}
-/* Measured from a photograph of a real cartridge's back. */
-.inspection-back > * {
+.cart-view {
   position: absolute;
 }
-.inspection-back > .back-outline {
-  inset: -2px;
-  width: calc(100% + 4px);
-  height: calc(100% + 4px);
-  fill: none;
-  stroke: var(--night);
-  stroke-width: 4px;
-  pointer-events: none;
-}
-.back-outline path {
-  vector-effect: non-scaling-stroke;
-}
-.inspection-back :is(b, span) {
-  left: 50%;
-  translate: -50%;
-  white-space: nowrap;
-  font: 700 3.3cqw/1 var(--font-mono);
-}
-.inspection-back b {
-  top: 4%;
-  padding: 1.2cqw 2.4cqw;
-  border: 0.5cqw solid;
-}
-.inspection-back span {
-  top: 11.5%;
-}
-.back-groove {
-  top: 7px;
-  bottom: 17%;
-  width: 5%;
-  background: var(--cart-notch);
-  border: solid var(--cart-groove);
-  border-width: 0 2px;
-}
-.back-groove.left {
-  left: 21%;
-}
-.back-groove.right {
-  right: 21%;
-}
-.back-strip {
-  inset: 83% 7px auto;
-  border-top: 3px solid;
-}
-.back-dimple {
-  left: 50%;
-  top: 49%;
-  width: 6.5%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: var(--cart-notch);
-  box-shadow: inset 0 0 0 2px var(--cart-groove);
-}
-/* The same place twice: on the back, and on the whole cartridge seen from its front. */
-.back-screw,
-.loose-screw {
-  position: absolute;
-  left: 50%;
-  top: 73.3%;
-  width: 10%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-}
-.loose-screw {
-  left: 49.05%;
-  top: 71.5%;
-  width: 9.53%;
-}
-.security-screw {
-  display: block;
-  width: 100%;
-  overflow: visible;
-}
-.screw-well {
-  fill: var(--cart-groove);
-}
-.screw-hole {
-  fill: var(--night);
-}
-.screw-head {
-  fill: #a9adb8;
-  stroke: var(--night);
-  stroke-width: 3;
-}
-.screw-lobe {
-  fill: var(--night);
-}
-.screw-glint {
-  fill: none;
-  stroke: #ffffffb0;
-  stroke-width: 3;
-}
-/* The seam is where the front and back shells meet. On black plastic it shows as the
-   edge that catches the light. */
-.gbc-cartridge {
-  --seam-line: var(--cart-highlight);
-}
-.cart-edge,
-.cart-end,
-.cart-chamfer {
-  --seam: var(--seam-line, var(--cart-groove)) calc(50% - 1px) calc(50% + 1px);
-  position: absolute;
-  background: linear-gradient(90deg, var(--cart-notch) calc(50% - 1px), var(--seam), var(--back-side, var(--cart-notch)) calc(50% + 1px));
-}
-.cart-edge,
-.cart-end {
-  border: 1px solid var(--night);
-}
-.cart-edge {
-  top: 0.4%;
-  bottom: 12%;
-  width: var(--thickness);
-  transform: translateX(-50%) rotateY(90deg);
-}
-.cart-edge.left {
-  left: 1.4%;
-}
-.cart-edge.right {
-  left: 96.7%;
-}
-/* Follow the two halves of the front's quadratic corner, in 570 x 660 units. */
-.cart-chamfer {
-  top: 87.65%;
-  height: 5.45%;
-  width: var(--thickness);
-  --bevel: 14deg;
-}
-.cart-chamfer.heel {
-  top: 92.1%;
-  height: 6.25%;
-  --bevel: 39deg;
-}
-.cart-chamfer.left {
-  left: 2.12%;
-  transform: translateX(-50%) rotate(calc(-1 * var(--bevel))) rotateY(90deg);
-}
-.cart-chamfer.right {
-  left: 95.94%;
-  transform: translateX(-50%) rotate(var(--bevel)) rotateY(90deg);
-}
-.cart-chamfer.heel.left { left: 5.02%; }
-.cart-chamfer.heel.right { left: 93.05%; }
-.cart-edge::before {
-  content: "";
-  position: absolute;
-  inset: 2% 10% 84%;
-  background: repeating-linear-gradient(transparent 0 15%, var(--cart-groove) 15% 21%, var(--cart-highlight) 21% 24%);
-}
-.cart-end {
-  left: 1.4%;
-  right: 3.3%;
-  height: var(--thickness);
-  transform: translateY(-50%) rotateX(90deg);
-}
-.cart-end.top {
-  top: 0.4%;
-  background: linear-gradient(var(--back-end, var(--cart-highlight)) calc(50% - 1px), var(--seam), var(--cart-highlight) calc(50% + 1px));
-}
-.cart-end.bottom {
-  top: 97.4%;
-  left: 7%;
-  right: 9%;
-  /* The contacts sit inside a slot, with a shell wall on both sides. */
-  background:
-    repeating-linear-gradient(90deg, #cba852 0 2%, #302d30 2% 3%) center / 90% 16% no-repeat,
-    linear-gradient(var(--cart-outline) 0 0) center / 94% 58% no-repeat,
-    var(--cart-notch);
+/* The console draws the cartridge in its slot while it turns. */
+.device-rig[data-turning] .game-cartridge {
+  visibility: hidden;
 }
 
 /* The save ring. It lies behind the console, which slides away in front of it, and
@@ -291,11 +31,19 @@
 .save-ring[data-open="false"] {
   pointer-events: none;
 }
-/* One space for all of them, so whatever is nearer covers what is behind it. */
 .ring-world {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
+  pointer-events: none;
+}
+/* lib/render/ring.js draws the cartridges. Their own elements are only for the pointer
+   and screen readers. */
+.ring-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: calc(100% + var(--ring-panel));
   pointer-events: none;
 }
 .save-ring:not([data-ejecting]) .ring-cart {
@@ -314,145 +62,14 @@
   width: var(--cart-width);
   aspect-ratio: 57/66;
   margin: calc(var(--cart-width) * -66 / 114) 0 0 calc(var(--cart-width) / -2);
-  transform-style: preserve-3d;
-  will-change: transform;
 }
-/* Flat on the desk, seen from the same height as the ring. */
-.ring-shade {
+.ring-cart > img {
   position: absolute;
-  top: var(--ring-middle);
-  left: 50%;
-  width: calc(var(--cart-width) * 0.92);
-  height: calc(var(--cart-width) * 0.075);
-  margin: calc(var(--cart-width) * -0.037) 0 0 calc(var(--cart-width) * -0.46);
-  background: #15172230;
-  clip-path: polygon(
-    0 33%, 14% 33%, 14% 0, 86% 0, 86% 33%, 100% 33%,
-    100% 67%, 86% 67%, 86% 100%, 14% 100%, 14% 67%, 0 67%
-  );
-  pointer-events: none;
-}
-/* The screen takes the top of the shell and leaves the real screw where it is. */
-.save-back .save-screen {
-  top: 7%;
-  left: 13%;
+  inset: 7% 13% 36%;
   width: 74%;
-  aspect-ratio: 160/144;
-  display: grid;
-  overflow: hidden;
-  border: 1.6cqw solid var(--cart-ink);
-  border-radius: 2cqw;
-  box-sizing: content-box;
-  margin: -1.6cqw 0 0 -1.6cqw;
-  background: var(--cart-ink);
-}
-.save-screen > img {
-  grid-area: 1/1;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
-.save-back .save-screen > span {
-  position: static;
-  translate: none;
-  place-self: center;
-  color: var(--chalk);
-}
-.save-flash {
-  position: absolute;
-  inset: 0;
-  background: var(--card);
+  height: 57%;
   opacity: 0;
-  animation: save-flash 420ms steps(6);
 }
-@keyframes save-flash {
-  from {
-    opacity: 1;
-  }
-}
-.save-back strong {
-  top: 73.3%;
-  left: 13%;
-  min-width: 21%;
-  translate: 0 -50%;
-  padding: 1.7cqw 2.2cqw;
-  background: var(--card);
-  color: var(--night);
-  border: 0.7cqw solid var(--cart-ink);
-  font: 700 7.4cqw/1 var(--font-mono);
-  text-align: center;
-}
-.save-back[data-model="cgb"] strong {
-  background: var(--cyan);
-}
-.save-back[data-model="dmg"] strong {
-  background: var(--acid);
-}
-.save-back strong[data-stamped] {
-  animation: save-stamp 260ms var(--ease-spring);
-}
-@keyframes save-stamp {
-  from {
-    scale: 1.9;
-    rotate: -9deg;
-    opacity: 0;
-  }
-}
-.save-back small {
-  inset: 84.5% 0 auto;
-  color: var(--cart-ink);
-  font: 700 5.4cqw/1.5 var(--font-mono);
-  text-align: center;
-  white-space: nowrap;
-}
-.gbc-cartridge .save-back small {
-  color: var(--chalk);
-}
-/* The cartridge holding this moment has a front shell like the others and a back
-   shell of its own, so it can be found from anywhere in the ring. */
-.ring-cart[data-slot="new"] {
-  --back-side: var(--blank-shade);
-  --back-end: var(--blank-light);
-}
-.ring-cart[data-slot="new"] .save-back {
-  --cart-shell: var(--blank-shell);
-  --cart-highlight: var(--blank-light);
-  --cart-groove: var(--blank-shade);
-  --cart-notch: var(--blank-shade);
-}
-.ring-cart[data-slot="new"] .save-back small {
-  color: var(--night);
-}
-.ring-cart {
-  --blank-shell: var(--magenta);
-  --blank-light: #ff9dbb;
-  --blank-shade: #c22a5c;
-}
-.save-back .blank-shell {
-  inset: 0;
-  border-radius: inherit;
-  background: var(--blank-shell);
-  box-shadow: inset 0 0 0 4px var(--blank-light), inset 0 0 0 7px var(--blank-shade);
-  clip-path: inset(100% 0 0);
-  animation: blank-wipe 260ms steps(8);
-}
-@keyframes blank-wipe {
-  from {
-    clip-path: inset(0);
-  }
-}
-/* Air between the viewer and the far side of the ring. */
-.save-back .ring-haze {
-  inset: -2px;
-  border-radius: inherit;
-  background: var(--paper);
-  opacity: var(--haze, 0);
-  pointer-events: none;
-}
-.ring-cart[data-slot="new"] .ring-haze {
-  opacity: calc(var(--haze, 0) * 0.4);
-}
-
 /* The strip under it. */
 .app-shell .workspace .save-deck {
   inset: auto auto 20px 50%;
@@ -508,10 +125,6 @@
   white-space: nowrap;
 }
 .app-shell .save-deck .save-state-save-button:disabled {
-  background: var(--panel);
-  color: var(--muted);
-  border-color: var(--rule);
-  box-shadow: none;
   cursor: default;
 }
 :is(.ring-turn, .ring-close) {
@@ -543,9 +156,7 @@
 .app-shell .save-deck .save-state-slot-actions button {
   flex: 1;
   min-width: 0;
-  min-height: 42px;
   padding: 0 14px;
-  overflow: hidden;
 }
 .app-shell .save-deck .save-state-slot-actions .confirming {
   background: var(--magenta);
@@ -587,32 +198,32 @@
   border-radius: 7px;
   background: var(--panel);
   color: var(--ink);
-  overflow: hidden;
   cursor: pointer;
   font: 700 14px/1.1 var(--sans);
   user-select: none;
   -webkit-touch-callout: none;
 }
-.eject-button:hover {
-  border-color: #ff575f;
-}
 .eject-button:not([data-holding="true"], [data-told]) .hold-gauge {
   opacity: 0;
 }
-/* This button is too narrow for the gauge's words on one line. */
-.app-shell .control-deck.save-deck .save-state-slot-actions button[data-requires-hold="true"]:is(:hover, [data-holding="true"], [data-told]) {
-  background: var(--cart-ink);
+/* Save stays level with Load and Clear: the same edge and shadow at rest, and no
+   push down while held. */
+.app-shell .control-deck.save-deck .save-state-slot-actions button.hold-to-load:not(:disabled) {
   border-color: var(--ink);
-  color: transparent;
   box-shadow: 0 2px var(--ink);
+  translate: 0;
 }
+.app-shell .control-deck.save-deck .save-state-slot-actions button.hold-to-load[data-holding="true"] {
+  scale: 1;
+  border-color: transparent;
+  box-shadow: none;
+}
+/* This button is too narrow for the gauge's words on one line on some screens. */
 .save-state-slot-actions .hold-gauge {
-  border-radius: 0;
   gap: 4px;
-  padding: 3px 6px;
+  padding: 3px 2px;
 }
 .save-state-slot-actions .hold-gauge b {
-  font-size: 10px;
   white-space: normal;
 }
 @media (max-width: 1080px) {
@@ -681,7 +292,6 @@
 @media (max-width: 400px), (max-height: 530px) {
   .app-shell .save-deck .save-state-slot-actions button {
     padding: 0 6px;
-    font-size: 13px;
   }
 }
 /* A save's date stays on one line, or the panel would grow as the ring turns. */
@@ -762,7 +372,6 @@
   .app-shell .save-deck .save-state-slot-actions button {
     flex: auto;
     padding: 0 4px;
-    font-size: 12px;
   }
   .app-shell .control-deck.save-deck .save-actions button {
     gap: 4px;

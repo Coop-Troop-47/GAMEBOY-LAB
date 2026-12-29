@@ -44,53 +44,48 @@ const jaw = (flip) => `
     </g>
   </g>`;
 
+// The upper arm, the forearm and the hand, then the two jaws, which turn on the hand.
+// `box` is how much room each one's drawing takes.
+export function armPieces(length, size) {
+  const long = length / size;
+  const across = [-40, -40, long + 80, 80];
+  return {
+    upper: { box: across, markup: link(long, 25, 20) },
+    forearm: { box: across, markup: `${link(long, 19, 13)}${joint(27)}` },
+    palm: { box: [-24, -30, 100, 60], markup: `<path class="arm-claw" d="M34 -6H54V6H34Z"/>
+    <path class="arm-grip arm-stop" d="M52 -12H${HAND_LENGTH}V12H52Z"/>` },
+    knuckles: { box: [-24, -30, 100, 60], markup: `<path class="arm-shell" d="M0 -15H18L30 -23L38 -14V14L30 23L18 15H0Z"/>
+    ${joint(17)}` },
+    jaw: { box: [-14, -30, 84, 60], markup: jaw(1) }, rear: { box: [-14, -30, 84, 60], markup: jaw(-1) },
+  };
+}
+
 function buildArm(side, length, size) {
   const arm = document.createElement("div");
   arm.className = `robot-arm ${side < 0 ? "arm-left" : "arm-right"}`;
-  const upper = layer("arm-part", link(length / size, 25, 20));
-  const forearm = layer("arm-part", `${link(length / size, 19, 13)}${joint(27)}`);
-  const hand = layer("arm-part", `
-    <path class="arm-claw" d="M34 -6H54V6H34Z"/>
-    <path class="arm-grip arm-stop" d="M52 -12H${HAND_LENGTH}V12H52Z"/>
-    ${jaw(1)}
-    <path class="arm-shell" d="M0 -15H18L30 -23L38 -14V14L30 23L18 15H0Z"/>
-    ${joint(17)}`);
+  const pieces = armPieces(length, size);
+  const upper = layer("arm-part", pieces.upper.markup);
+  const forearm = layer("arm-part", pieces.forearm.markup);
+  const hand = layer("arm-part", pieces.palm.markup + pieces.jaw.markup + pieces.knuckles.markup);
   arm.append(upper, forearm, hand);
   const behind = document.createElement("div");
   behind.className = "arm-behind";
-  const rear = layer("arm-part", jaw(-1));
+  const rear = layer("arm-part", pieces.rear.markup);
   behind.append(rear);
   return { arm, behind, parts: [upper, forearm, hand, rear, hand.querySelector(".arm-jaw"), rear.querySelector(".arm-jaw")] };
 }
 
 // A hand moves between grips: [milliseconds, grip, easing to the next].
 // A grip is a function of time returning { x, y, angle, open }, so a hand that
-// stays on one grip follows whatever it is holding. It can also give `layers`, the
-// z-index of the front of the arm and of its rear jaw. A hand reaching for a part is
-// already among the layers where that part is.
+// stays on one grip follows whatever it is holding. It can also give `layers`, how
+// far forward the front of the arm and its rear jaw are among the parts of a console. A
+// hand reaching for a part is already where that part is. See render/workshop.js.
 function handAt(steps, time) {
   const { from, to, progress } = segmentAt(steps, time);
   const a = from[1](time);
   const b = to[1](time);
   const between = (key) => mix(a[key], b[key], progress);
   return { x: between("x"), y: between("y"), angle: between("angle"), open: between("open"), layers: b.layers };
-}
-
-// Layers change at once, and stay as they were wherever a grip gives none.
-function animateLayers(nodes, poses, frames, duration) {
-  let last = poses.find(({ layers }) => layers)?.layers;
-  if (!last) return [];
-  const steps = [[0, last]];
-  poses.forEach(({ layers }, index) => {
-    if (!layers || layers.every((layer, i) => layer === last[i])) return;
-    steps.push([frames[index], last], [frames[index], layers]);
-    last = layers;
-  });
-  steps.push([duration, last]);
-  return nodes.map((node, i) => node.animate(
-    steps.map(([time, layers]) => ({ zIndex: layers[i], offset: time / duration })),
-    { duration, fill: "both" },
-  ));
 }
 
 export function restGrip(side, centre, spread, size) {
@@ -122,14 +117,11 @@ function armSounds(poses, frames, duration, at, sounds) {
 // jump from half a turn to minus half a turn would spin the arm right round.
 const nearest = (angle, last) => angle - 2 * Math.PI * Math.round((angle - last) / (2 * Math.PI));
 
-// Solve both arms ahead of time. Working in mirrored coordinates lets the
-// right arm share the left arm's artwork and elbow direction. The rear jaws go in
-// a layer of their own, behind whatever the hands hold. `front` and `back` hold a
-// layer for each hand.
-export function animateArms([frontLeft, frontRight], [backLeft, backRight], hands, { centre, spread, bend, size, duration, sounds = [] }) {
-  const animations = [];
-  for (const [side, steps, front, back] of [[-1, hands.left, frontLeft, backLeft], [1, hands.right, frontRight, backRight]]) {
-    if (!steps) continue;
+// Solve both arms ahead of time. Working in mirrored coordinates lets the right arm
+// share the left arm's artwork and elbow direction. Each pose has where the pieces turn
+// (`x`, `y` and an `angle` in radians) and how far open the jaws are, in degrees.
+export function solveArms(hands, { centre, spread, bend, size, duration, sounds = [] }) {
+  return [[-1, hands.left], [1, hands.right]].filter(([, steps]) => steps).map(([side, steps]) => {
     const shoulderX = -spread;
     const frames = [];
     for (let time = 0; time < duration; time += FRAME) frames.push(time);
@@ -149,13 +141,6 @@ export function animateArms([frontLeft, frontRight], [backLeft, backRight], hand
     armSounds(poses, frames, duration, { x: centre + side * spread }, sounds);
     const reach = Math.max(...poses.map((pose) => pose.reach));
     const length = Math.hypot(reach / 2, bend);
-    const { arm, behind, parts } = buildArm(side, length, size);
-    for (const node of [arm, behind]) node.style.transform = `translateX(${centre}px) scaleX(${-side})`;
-    front.append(arm);
-    back.append(behind);
-    animations.push(...animateLayers([front, back], poses, frames, duration));
-
-    const place = (point, angle) => ({ transform: `translate(${point.x}px, ${point.y}px) rotate(${angle}rad) scale(${size})` });
     let upperAngle = 0;
     let forearmAngle = 0;
     let handAngle = 0;
@@ -170,18 +155,35 @@ export function animateArms([frontLeft, frontRight], [backLeft, backRight], hand
       upperAngle = nearest(Math.atan2(elbow.y - shoulder.y, elbow.x - shoulder.x), upperAngle);
       forearmAngle = nearest(Math.atan2(wrist.y - elbow.y, wrist.x - elbow.x), forearmAngle);
       handAngle = nearest(angle, handAngle);
-      return [
-        place(shoulder, upperAngle),
-        place(elbow, forearmAngle),
-        place(wrist, handAngle),
-        place(wrist, handAngle),
-        { transform: `translate(${KNUCKLE.x}px, ${-KNUCKLE.y}px) rotate(${-open}deg)` },
-        { transform: `translate(${KNUCKLE.x}px, ${KNUCKLE.y}px) rotate(${open}deg)` },
-      ];
+      return {
+        upper: { ...shoulder, angle: upperAngle }, forearm: { ...elbow, angle: forearmAngle },
+        hand: { ...wrist, angle: handAngle }, open,
+      };
     });
+    return { side, centre, size, length, frames, poses, tracks };
+  });
+}
+export { KNUCKLE, FRAME };
+
+// The same arms as drawings on the page, moved by the browser. The rear jaws go in a
+// layer of their own, behind whatever the hands hold.
+export function animateArms(front, back, hands, options) {
+  const { centre, size, duration } = options;
+  const animations = [];
+  for (const { side, length, frames, tracks } of solveArms(hands, options)) {
+    const { arm, behind, parts } = buildArm(side, length, size);
+    for (const node of [arm, behind]) node.style.transform = `translateX(${centre}px) scaleX(${-side})`;
+    front.append(arm);
+    back.append(behind);
+    const place = ({ x, y, angle }) => ({ transform: `translate(${x}px, ${y}px) rotate(${angle}rad) scale(${size})` });
+    const steps = tracks.map(({ upper, forearm, hand, open }) => [
+      place(upper), place(forearm), place(hand), place(hand),
+      { transform: `translate(${KNUCKLE.x}px, ${-KNUCKLE.y}px) rotate(${-open}deg)` },
+      { transform: `translate(${KNUCKLE.x}px, ${KNUCKLE.y}px) rotate(${open}deg)` },
+    ]);
     parts.forEach((node, part) => {
       animations.push(node.animate(
-        tracks.map((track, index) => ({ ...track[part], offset: frames[index] / duration })),
+        steps.map((step, index) => ({ ...step[part], offset: frames[index] / duration })),
         { duration, fill: "both" },
       ));
     });

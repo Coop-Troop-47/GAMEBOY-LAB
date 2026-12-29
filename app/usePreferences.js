@@ -6,6 +6,10 @@ import { SHELLS } from "./lib/shells.js";
 const STORAGE_KEY = "gbc-lab-preferences";
 const THEME_VERSION = 2;
 const SCALING_DEFAULTS_VERSION = 1;
+const GHOST_DEFAULTS_VERSION = 1;
+// Each console's own ghosting, used until a strength is chosen.
+const GHOST_DEFAULTS = { dmg: 70, cgb: 42 };
+export const ghostStrengthFor = (chosen, model) => chosen ?? GHOST_DEFAULTS[model];
 export const DMG_CONTRAST_ADJUSTMENT_LIMIT = 30;
 export const DEFAULT_BINDINGS = {
   right: "ArrowRight",
@@ -31,6 +35,9 @@ export function alternateKey(bindings, button) {
     ? code : null;
 }
 
+// The console's smallest and largest size, in percent of the desk.
+export const SCALE_LIMITS = [55, 100];
+
 export const DEFAULT_PREFERENCES = {
   theme: "system",
   hints: false,
@@ -45,7 +52,7 @@ export const DEFAULT_PREFERENCES = {
   autoSwitchToGbc: true,
   lcdMode: "response",
   ghostingEnabled: true,
-  ghostStrength: 42,
+  ghostStrength: null,
   dmgContrastAdjustment: 0,
   muted: false,
   volume: 70,
@@ -85,7 +92,7 @@ const limits = {
   dmgContrastAdjustment: [-DMG_CONTRAST_ADJUSTMENT_LIMIT, DMG_CONTRAST_ADJUSTMENT_LIMIT],
   volume: [0, 100],
   deskVolume: [0, 100],
-  manualScale: [55, 100],
+  manualScale: SCALE_LIMITS,
 };
 
 export function normalizePreferences(saved) {
@@ -98,6 +105,9 @@ export function normalizePreferences(saved) {
       (key === "integerScaling" || key === "manualScale") &&
       saved.scalingDefaultsVersion !== SCALING_DEFAULTS_VERSION
     )
+      continue;
+    // Older saves wrote the shared default of 42 whether or not it was chosen.
+    if (key === "ghostStrength" && saved.ghostDefaultsVersion !== GHOST_DEFAULTS_VERSION && saved[key] === 42)
       continue;
     const value = saved[key];
     if (typeof prefs[key] === "boolean") {
@@ -153,6 +163,7 @@ export function usePreferences() {
           ...preferences,
           themeVersion: THEME_VERSION,
           scalingDefaultsVersion: SCALING_DEFAULTS_VERSION,
+          ghostDefaultsVersion: GHOST_DEFAULTS_VERSION,
         }),
       );
       lastWritten.current = preferences;

@@ -25,6 +25,7 @@ function directionsAt(pad, { clientX, clientY }) {
   return directions;
 }
 
+// Give these a `model` to have them drawn. On a console they are part of its solid model.
 // The whole cross is one touch surface, so a thumb can roll between directions
 // without lifting. The four buttons inside it serve keyboards and screen readers.
 export function Dpad({ model, pressedButtons, pressButton }) {
@@ -72,7 +73,7 @@ export function Dpad({ model, pressedButtons, pressButton }) {
       onLostPointerCapture={letGo}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <DpadSurface model={model} />
+      {model && <DpadSurface model={model} />}
       {DIRECTIONS.map((direction) => (
         <ControlButton key={direction.button} className={`dpad-${direction.button}`} {...direction}
           onPress={pressButton} pressed={pressedButtons.has(direction.button)} pointer={false} />

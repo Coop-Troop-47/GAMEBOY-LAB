@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { putTogether, takeApart, REBUILD_DURATION, TAKE_APART_DURATION } from "./lib/consoleMoves";
-import { buildConsoleParts, captureCartridge, rimOf } from "./lib/consoleParts";
+import { buildConsoleParts, captureCartridge } from "./lib/consoleParts";
+import { rimOf } from "./lib/render/workshop";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { CARTRIDGE_FOLLOW_DELAY, captureConsole, swapConsoles } from "./lib/consoleSwap";
 import { keyframes } from "./lib/timeline";
+import { useScaleZoom } from "./useScaleZoom";
 
 // Front elevation in shell coordinates. The printed lens and the narrow
 // recessed rim around the active pixels are separate features.
@@ -127,7 +129,7 @@ export function useConsoleLayout({
       if (previous.cartridge) followTimer = window.setTimeout(replayCartridgeInsertion, CARTRIDGE_FOLLOW_DELAY);
       lockUntil("model", animations).then(() => {
         if (disposed) return;
-        previous.copy.remove();
+        previous.remove();
         previous.finish();
         delete rig.dataset.swapping;
         // The LCD raster followed a tilted shell. Fit it to the resting one.
@@ -139,7 +141,7 @@ export function useConsoleLayout({
       window.cancelAnimationFrame(frame);
       window.clearTimeout(followTimer);
       animations.forEach((animation) => animation.cancel());
-      previous.copy.remove();
+      previous.remove();
       delete rig.dataset.swapping;
       previous.finish();
     };
@@ -272,20 +274,6 @@ export function useConsoleLayout({
     return runChange("view", () => startViewTransition(nextViewMode));
   }, [runChange, startViewTransition, viewMode]);
 
-  const resizeWithWheel = useCallback((event) => {
-    if (window.innerWidth < 900) return;
-    event.preventDefault();
-    if (scaleAnimationLocked) return;
-    if (integerScaling) {
-      showScaleMessage("CAN’T CHANGE SCALE — INTEGER SCALING IS ON");
-      return;
-    }
-    setManualScale((current) => Math.max(
-      55,
-      Math.min(100, current + (event.deltaY < 0 ? 2 : -2)),
-    ));
-  }, [integerScaling, scaleAnimationLocked, showScaleMessage]);
-
   useLayoutEffect(() => {
     const resize = () => {
       if (viewMode === "screen") {
@@ -321,6 +309,12 @@ export function useConsoleLayout({
     resize();
     return onResize(resize, consoleWrapRef.current);
   }, [anyDrawerOpen, cartridgePresent, integerScaling, manualScale, shell, viewMode]);
+
+  useScaleZoom({
+    wrapRef: consoleWrapRef, rigRef: deviceRigRef, percent: manualScale, setPercent: setManualScale,
+    integerScaling, viewMode, consoleScale, locked: scaleAnimationLocked, showMessage: showScaleMessage,
+    redraw: () => lcdRendererRef.current?.resizeAndRender(),
+  });
 
   useLayoutEffect(() => {
     let frame = 0;
@@ -579,9 +573,6 @@ export function useConsoleLayout({
     animations.push(
       inner.animate(keyframes(path, duration, innerAt), { duration, fill: "forwards" }),
       picture.animate(keyframes(path, duration, pictureAt), { duration, fill: "forwards" }),
-      // Apart from the LCD's movement, because these can only be redrawn by the page. In
-      // one animation they would hold the movement back, by more on a slower computer.
-      frame.animate(keyframes(path, duration, edgeAt), { duration, fill: "forwards" }),
     );
     pending.partAnimations = animations;
     if (pending.parts) {
@@ -598,8 +589,9 @@ export function useConsoleLayout({
     // low-resolution snapshot.
     lcdRendererRef.current?.resizeAndRender(duration + 120);
 
+    // Its corners keep this on the page's own clock, in step with the hole in the drawing.
     const animation = frame.animate(
-      keyframes(path, duration, (bounds) => ({ transform: transformTo(bounds) })),
+      keyframes(path, duration, (bounds) => ({ transform: transformTo(bounds), ...edgeAt(bounds) })),
       { duration, fill: "forwards" },
     );
     viewTransitionAnimationRef.current = animation;
@@ -641,7 +633,7 @@ export function useConsoleLayout({
 
   return {
     captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
-    setCartridgeHovered, switchViewMode, resizeWithWheel, scaleToast, resolvedFrameWidth,
+    setCartridgeHovered, switchViewMode, scaleToast, resolvedFrameWidth,
     resolvedContentWidth, resolvedBezelWidth,
   };
 }

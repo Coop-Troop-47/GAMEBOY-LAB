@@ -1,5 +1,6 @@
 import { playSound } from "./deskSounds";
-import { sharePaint } from "./shellPaint";
+import { copyCart } from "./render/carts";
+import { solidOn } from "./render/console";
 
 // React replaces the shell in place, so take a picture of the old console
 // before the model changes. The copy sits beside the rig, outside React.
@@ -32,15 +33,19 @@ export function captureConsole(rig, { cartridgeLeaves = false } = {}) {
     if (!canvas.width || !canvas.height) return;
     canvases[index].getContext("2d")?.drawImage(canvas, 0, 0);
   });
-  sharePaint(handheld, shell);
   const body = document.createElement("div");
   body.className = "console-swap-body";
   const seated = cartridgeLeaves && rig.querySelector(".cartridge-visual-rig");
-  if (seated) body.append(seated.cloneNode(true));
+  if (seated) {
+    const leaving = seated.cloneNode(true);
+    copyCart(...[seated, leaving].map((node) => node.querySelector(".game-cartridge")));
+    body.append(leaving);
+  }
   body.append(shell);
   copy.append(body);
   const cartridge = cartridgeLeaves ? null : rig.querySelector(".game-cartridge")?.getBoundingClientRect();
-  return { copy, body, cartridge };
+  const stop = solidOn(handheld)?.leaveOn(shell);
+  return { copy, body, cartridge, remove() { copy.remove(); stop?.(); } };
 }
 
 const DROP_DURATION = 460;

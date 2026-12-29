@@ -290,6 +290,7 @@ export const RomLibraryDrawer = memo(function RomLibraryDrawer({
                   <CartridgeGraphic
                     artwork={rom.artwork}
                     cartridgeKind={rom.system === "gbc" ? "gbc" : "gb"}
+                    plastic={rom.plastic}
                     className="tabletop-cartridge-graphic"
                   />
                   <span className="tabletop-cartridge-caption">
@@ -315,6 +316,7 @@ export const RomLibraryDrawer = memo(function RomLibraryDrawer({
               <CartridgeGraphic
                 artwork={rom.artwork}
                 cartridgeKind={rom.system === "gbc" ? "gbc" : "gb"}
+                plastic={rom.plastic}
                 className="library-cartridge-graphic"
               />
               <div className="library-card-copy">

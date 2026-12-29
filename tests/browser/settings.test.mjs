@@ -279,15 +279,31 @@ test("the tray keeps its speed when let go and the D-pad springs back slower tha
   await handle.evaluate((el) => el.click());
   await page.locator("#library-drawer:not(.open, [data-moving])").waitFor({ state: "attached" });
 
-  const cap = page.locator(".dpad-cap").first();
-  const spring = () => cap.evaluate((el) => parseFloat(window.getComputedStyle(el).transitionDuration));
-  const release = await spring();
-  await page.keyboard.down("ArrowRight");
-  await page.locator(".dpad.press-right").first().waitFor();
-  assert.ok((await spring()) < release);
-  await page.keyboard.up("ArrowRight");
-  await page.locator(".dpad:not(.press-right)").first().waitFor();
-  assert.equal(await spring(), release);
+  // How long the pad takes to reach each end, and how far past its rest it swings.
+  const { down, up, past } = await page.evaluate(async () => {
+    const lean = () => window.drawingIn().find("dpad")[0].item.pose?.[8] ?? 0;
+    const until = async (done) => {
+      const start = window.performance.now();
+      let most = 0;
+      for (let still = 0, last = null; !done(lean()) || still < 3;) {
+        await new Promise(window.requestAnimationFrame);
+        const now = lean();
+        most = Math.min(most, now);
+        still = now === last ? still + 1 : 0;
+        last = now;
+        if (window.performance.now() - start > 5000) throw new Error("the D-pad never settled");
+      }
+      return [window.performance.now() - start, most];
+    };
+    const key = (type) => document.dispatchEvent(new window.KeyboardEvent(type, { key: "ArrowRight", code: "ArrowRight", bubbles: true }));
+    key("keydown");
+    const [pressing] = await until((now) => now > 0);
+    key("keyup");
+    const [resting, swing] = await until((now) => Math.abs(now) < 1e-6);
+    return { down: pressing, up: resting, past: swing };
+  });
+  assert.ok(up > down + 60, `${up} ms to come back and ${down} to go down`);
+  assert.ok(past < 0, "it springs past its rest");
 });
 
 // What each menu page holds, by the names a screen reader announces.

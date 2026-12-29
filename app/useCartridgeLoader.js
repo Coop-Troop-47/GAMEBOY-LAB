@@ -1,3 +1,4 @@
+import { cartPlastic } from "./lib/cartPlastic";
 import { useCallback } from "react";
 import { powerOnCartridge } from "./lib/bootSequence";
 import { resolveRomArtwork } from "./lib/artwork";
@@ -28,7 +29,7 @@ export function useCartridgeLoader({
     cartridgeStartingRef, pauseOnStartupRef, suppressSaveTooltipRef, hintsRef,
     cartridgePresent, setCartridgePresent, setCartridgeSwitching,
     setCartridgeStarting, setCartridgePreflight, coverCartridgeScreen, revealCartridgeScreen,
-    cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgeArtwork, setCartridgeArtwork,
+    cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgePlastic, setCartridgePlastic, cartridgeArtwork, setCartridgeArtwork,
     setCartridgeAnimationKey, hideSaveTooltip, offerSaveTooltip,
   } = cartridge;
   const { setSaveStatus, readStoredBattery, refreshSaveSlots, saveBattery, keepPlace } = storage;
@@ -45,6 +46,7 @@ export function useCartridgeLoader({
     const previousVisual = {
       artwork: cartridgeArtwork,
       kind: cartridgeKind,
+      plastic: cartridgePlastic,
       name: cartridgeName,
       present: cartridgePresent,
     };
@@ -131,6 +133,7 @@ export function useCartridgeLoader({
 
       setCartridgeName((entry.title || safeFileStem(fileName).replace(/-/g, " ")).toUpperCase());
       setCartridgeKind(system);
+      setCartridgePlastic(cartPlastic(bytes));
       setCartridgeArtwork(artwork);
       setCartridgePresent(true);
       setCartridgeAnimationKey((value) => value + 1);
@@ -257,6 +260,7 @@ export function useCartridgeLoader({
       cancelInsertion();
       setCartridgeArtwork(previousVisual.artwork);
       setCartridgeKind(previousVisual.kind);
+      setCartridgePlastic(previousVisual.plastic);
       setCartridgeName(previousVisual.name);
       setCartridgePresent(previousVisual.present);
       modelRef.current = model;
@@ -285,6 +289,7 @@ export function useCartridgeLoader({
     startInsertion,
     cartridgeArtwork,
     cartridgeKind,
+    cartridgePlastic,
     cartridgeName,
     cartridgePresent,
     captureConsoleSwap,

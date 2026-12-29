@@ -56,124 +56,54 @@
   padding-left: 38px;
   padding-right: clamp(4px, calc(100vw - 760px), 38px);
 }
-.handheld.wide.dmg {
-  border-radius: 15px 15px 70px 12px;
-}
-:is(.app-shell:not(.screen-only) .device-rig, .console-transition-shell) .handheld.wide.cgb {
-  border-radius: 26px 26px 64px 64px;
-}
-.wide.dmg .handheld-top {
-  height: 17px;
-  border-bottom-width: 2px;
-}
-.wide.dmg .handheld-top span {
-  margin-top: 1px;
-  font-size: 9px;
-}
-:is(.app-shell:not(.screen-only), .console-transition-shell) .wide.dmg .display-bezel {
-  border-radius: 12px 12px 40px 12px;
-}
-.wide.dmg .dmg-bezel-label {
-  top: 8px;
-}
-:is(.app-shell:not(.screen-only), .console-transition-shell) .wide.cgb .display-bezel {
-  border-radius: 10px 10px 40px 40px;
-}
 .app-shell:not(.screen-only) .wide.cgb .screen-frame {
   top: 12px;
 }
-.wide.cgb .screen-caption {
-  --cgb-caption-gap: 7px;
+.handheld.wide {
+  .dpad {
+    left: 22px;
+    top: 68px;
+    width: 148px;
+    height: 148px;
+  }
+  .action-buttons {
+    right: 12px;
+    top: 104px;
+    gap: 14px;
+  }
+  .meta-buttons {
+    left: 0;
+    right: 0;
+    top: 242px;
+    justify-content: space-between;
+    padding-inline: 62px;
+    transform: none;
+  }
+  .meta-buttons .control-button {
+    width: 68px;
+    height: 22px;
+  }
 }
-.wide .dmg-brand {
-  left: 24px;
-  top: 32px;
-}
-.wide .dmg-brand em {
-  font-size: 13px;
-}
-.wide .dmg-brand strong {
-  font-size: 20px;
-}
-.wide .dmg-brand sup {
-  display: none;
-}
-.wide .power-label {
-  left: 3px;
-}
-/* The lens is a little shorter, and its prints shrink to fit. */
-.wide.cgb .power-label {
-  --print-scale: 0.936;
-}
-/* The print moves to the clear space above the buttons. */
-.wide.handheld > .shell-print {
-  inset: 16px 12px auto auto;
-  width: 158px;
-  height: 80px;
-  border-radius: 0;
-}
-.wide.handheld.dmg > .shell-print {
-  top: 24px;
-  height: 66px;
-}
-.wide .cgb-nintendo {
-  left: 96px;
-  top: 34px;
-  font-size: 14px;
-}
-.wide :is(.speaker, .base-stamp) {
-  display: none;
-}
-.wide.handheld .dpad {
-  left: 22px;
-  top: 68px;
-  width: 148px;
-  height: 148px;
-}
-.wide .action-buttons {
-  right: 12px;
-  top: 104px;
-}
-.wide.handheld .meta-buttons {
-  left: 0;
-  right: 0;
-  top: 242px;
-  justify-content: space-between;
-  padding-inline: 62px;
-  transform: none;
-}
-
 /* Larger caps for thumbs, shared by the wide case and the loose controls. */
-:is(.wide, .touch-plate).dmg .action-buttons {
-  width: 158px;
-  height: 80px;
-  gap: 14px;
+:is(.wide.handheld, .touch-plate).dmg {
+  .action-buttons {
+    width: 158px;
+    height: 80px;
+  }
+  .action-buttons .control-button {
+    width: 62px;
+    height: 62px;
+  }
 }
-:is(.wide, .touch-plate).dmg .action-buttons .control-button {
-  width: 62px;
-  height: 62px;
-}
-:is(.wide, .touch-plate).dmg .action-label {
-  top: 86px;
-}
-:is(.wide, .touch-plate).cgb .action-buttons {
-  width: 152px;
-  height: 76px;
-  gap: 14px;
-}
-:is(.wide, .touch-plate).cgb .action-buttons .control-button {
-  width: 60px;
-  height: 60px;
-}
-:is(.wide, .touch-plate).cgb .action-buttons .control-button > span {
-  font-size: 43px;
-}
-:is(.wide, .touch-plate):is(.dmg, .cgb) .meta-buttons .control-button {
-  width: 68px;
-  height: 22px;
-}
-:is(.wide, .touch-plate):is(.dmg, .cgb) .meta-buttons .control-button::after {
-  top: 28px;
+:is(.wide.handheld, .touch-plate).cgb {
+  .action-buttons {
+    width: 152px;
+    height: 76px;
+  }
+  .action-buttons .control-button {
+    width: 60px;
+    height: 60px;
+  }
 }
 
 /* Screen-only mode: two offcuts of the case hold the controls. */
@@ -249,7 +179,22 @@
   --away: 1;
   border-radius: 10px 15px 44px 10px;
 }
+.touch-plate .shell-paint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 5px 5px color-mix(in srgb, var(--shine) 45%, transparent),
+    inset -8px -8px color-mix(in srgb, var(--groove) 45%, transparent);
+}
+
+/* The loose controls are drawn here. Those on a console are part of its model. */
 .touch-plate .dpad {
+  --pad-face: var(--pad, #413f4f);
+  --pad-light: var(--pad-lit, #666477);
+  --pad-shade: var(--pad-dim, #302d3d);
+  --pad-ink: var(--button-well);
   left: 50%;
   top: 22px;
   width: min(148px, 100% - 24px);
@@ -257,21 +202,207 @@
   aspect-ratio: 1;
   translate: -50% 0;
 }
+.touch-plate.cgb .dpad {
+  --pad-face: var(--pad, #484657);
+  --pad-light: var(--pad-lit, #706c84);
+  --pad-shade: var(--pad-dim, #343145);
+}
+.dpad-socket,
+.dpad-cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.dpad-socket {
+  fill: var(--pad-ink);
+  stroke: var(--pad-ink);
+}
+.dpad-cap {
+  transform: perspective(140px) translate(var(--dpad-press-x, 0), var(--dpad-press-y, 0)) rotateX(var(--dpad-tilt-x, 0deg))
+    rotateY(var(--dpad-tilt-y, 0deg));
+  transition: transform 170ms var(--ease-dpad);
+}
+/* A short, stiff throw. It snaps down and springs back on release. */
+.dpad:is(.press-up, .press-right, .press-down, .press-left) .dpad-cap {
+  transition: transform 45ms ease-out;
+}
+.press-up .dpad-glyph-up,
+.press-right .dpad-glyph-right,
+.press-down .dpad-glyph-down,
+.press-left .dpad-glyph-left {
+  color: #c8c5d4;
+}
 .touch-plate .action-buttons {
   left: 50%;
-  right: auto;
   top: calc(50% - 70px);
+  gap: 14px;
+  border-radius: 45px;
   translate: -50% 0;
 }
-.touch-plate .meta-buttons,
-.touch-plate.dmg .meta-buttons,
-.touch-plate.cgb .meta-buttons {
-  left: 0;
-  right: 0;
-  top: auto;
-  bottom: 32px;
+.touch-plate.dmg .action-buttons {
+  --cap-inset: 3px;
+  transform: rotate(-25deg);
+  background: var(--recess, #c9c2c5);
+  box-shadow:
+    inset 2px 4px var(--groove, #a59da6),
+    1px 3px var(--shine);
+}
+.touch-plate.cgb .action-buttons {
+  transform: rotate(-18deg);
+}
+.touch-plate .button-a {
+  --tone: var(--cap-a);
+}
+.touch-plate .button-b {
+  --tone: var(--cap-b);
+}
+/* The socket stays put. The cap and its letter move along the vertical axis of the
+   shell, making up for the slant of the buttons. */
+.touch-plate .action-buttons .control-button {
+  --button: var(--tone, var(--cap, #b41d57));
+  --lip: var(--tone-lip, var(--cap-lip, #731538));
+  --gleam: var(--tone-gleam, var(--cap-gleam, #e95082));
+  --tone-lip: color-mix(in srgb, var(--tone) 58%, var(--plastic-shadow));
+  --tone-gleam: color-mix(in srgb, var(--tone) 55%, #ffffff);
+  --travel: translate(-1.3px, 2.8px);
+  position: relative;
+  isolation: isolate;
+  border-radius: 50%;
+  color: transparent;
+  background: none;
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    inset: var(--cap-inset, 0px);
+    border-radius: 50%;
+    border: 1.6px solid #271b30;
+  }
+  &::before {
+    transform: var(--travel);
+    background: var(--lip);
+    box-shadow: -1px 1px 1px #291a3430;
+  }
+  &::after {
+    background: var(--button);
+    box-shadow:
+      inset 1px 2px var(--gleam),
+      inset -1px -1px #28162b38;
+    transition:
+      transform 85ms ease-out,
+      box-shadow 85ms ease-out;
+  }
+  > span {
+    position: relative;
+    z-index: 1;
+    transition: transform 85ms ease-out;
+  }
+  &:is(:active, .is-pressed)::after {
+    transform: var(--travel);
+    box-shadow:
+      inset 0 2px 3px #260c2e55,
+      inset 0 -1px #ffffff26;
+    transition-duration: 42ms;
+  }
+  &:is(:active, .is-pressed) > span {
+    transform: var(--travel) rotate(var(--legend, 0deg));
+    transition-duration: 42ms;
+  }
+}
+.touch-plate.cgb .action-buttons .control-button {
+  --travel: translate(-1px, 2.9px);
+  --legend: 18deg;
+  --button: var(--tone, #494557);
+  --lip: var(--tone-lip, #242030);
+  --gleam: var(--tone-gleam, #746e86);
+  > span {
+    font: 400 43px/1 "Lab Tall";
+    color: color-mix(in srgb, var(--button) 62%, #0d0a14);
+    text-shadow: 0.6px 0.8px color-mix(in srgb, var(--button) 60%, #fff);
+  }
+  &:not(:active, .is-pressed) > span {
+    transform: rotate(var(--legend));
+  }
+}
+.touch-plate .action-label {
+  position: absolute;
+  top: 86px;
+  width: 16px;
+  text-align: center;
+  font: 400 12.3px/1 "Lab Squared";
+  color: var(--print);
+}
+.touch-plate .action-label-a {
+  right: 29px;
+}
+.touch-plate .action-label-b {
+  left: 29px;
+}
+.touch-plate[data-shell="lab"] .action-label,
+.touch-plate[data-shell="lab"] .meta-buttons .control-button::after {
+  text-shadow: 1px 1px var(--groove);
+}
+/* Sold with nothing printed on it but the heart. */
+.touch-plate[data-shell="heart"] .action-label,
+.touch-plate[data-shell="heart"] .meta-buttons .control-button::after {
+  display: none;
+}
+.touch-plate .meta-buttons {
+  inset: auto 0 32px;
   justify-content: center;
-  transform: none;
+}
+.touch-plate .meta-buttons .control-button {
+  --rubber: var(--cap-rubber, #898592);
+  position: relative;
+  width: 68px;
+  height: 22px;
+  border-radius: 12px;
+  background: #413949;
+  box-shadow:
+    0 0 0 2px #34243333,
+    0 1px 0 3px #ffffff77;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--rubber);
+    border: 1.5px solid #2e2938;
+    box-shadow: inset 0 2px #ffffff38;
+    transform: translate(var(--lift, 0px), -2px);
+    transition: transform 85ms ease-out;
+  }
+  &::after {
+    content: attr(aria-label);
+    position: absolute;
+    left: 50%;
+    top: 28px;
+    display: block;
+    color: var(--print);
+    font: 400 9px/1 "Lab Squared";
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  &:is(:active, .is-pressed)::before {
+    transform: none;
+    transition-duration: 42ms;
+  }
+}
+.touch-plate.dmg .meta-buttons .control-button {
+  --lift: 0.9px;
+  transform: rotate(-25deg);
+}
+.touch-plate.cgb .meta-buttons .control-button {
+  --rubber: var(--cap-rubber, #484259);
+  &::after {
+    font: 400 14.7px/1 "Lab Moulded";
+    letter-spacing: 0.03em;
+    color: var(--groove, #462f91);
+    text-shadow: 0.6px 0.8px var(--shine, #a288e4);
+  }
 }
 @media (max-width: 350px), (max-width: 759px) and (max-height: 530px) {
   .touch-plate:is(.dmg, .cgb) .action-buttons {

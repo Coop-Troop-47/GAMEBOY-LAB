@@ -9,7 +9,7 @@ function recordRomBytes(record) {
   return null;
 }
 
-export function libraryRecordHasBattery(record) {
+function libraryRecordHasBattery(record) {
   if (typeof record?.battery === "boolean") return record.battery;
   const bytes = recordRomBytes(record);
   return Boolean(bytes && cartridgeHasBattery(bytes[0x147]));

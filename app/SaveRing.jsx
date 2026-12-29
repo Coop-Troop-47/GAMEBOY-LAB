@@ -1,14 +1,14 @@
-import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
-import { SaveBack, SolidCartridge } from "./Cartridge";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import "./showcase.css";
 import { formatSavedAt } from "./lib/format";
 import { createSaveRing } from "./lib/saveRing";
 
-export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartridgeKind, onAct, onTurn, onDismiss, onReopen }) {
-  const { controlsRef, loadedRef, carts, out, showFront, dropCart, putAway, step } = ring;
+export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartridgeKind, plastic, onAct, onTurn, onDismiss, onReopen }) {
+  const { controlsRef, carts, out, showFront, dropCart, putAway, step } = ring;
   const stageRef = useRef(null);
   // The console forgets its cartridge and its moment while this one is still in the air.
   const worn = useRef({});
-  if (open) worn.current = { artwork, cartridgeKind, picture: moment?.preview };
+  if (open) worn.current = { artwork, cartridgeKind, plastic, picture: moment?.preview };
   const act = useRef({});
   useLayoutEffect(() => {
     act.current = { onAct, onTurn, onDismiss, onReopen, showFront, dropCart, putAway };
@@ -18,6 +18,7 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
     if (!out) return;
     const stage = stageRef.current;
     const controls = createSaveRing({
+      look: { artwork: worn.current.artwork, kind: worn.current.cartridgeKind, plastic: worn.current.plastic },
       stage, rig: rigRef.current,
       onFront: (id, moved) => {
         act.current.showFront(id);
@@ -42,17 +43,19 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
     const controls = controlsRef.current;
     if (!out || !controls) return;
     for (const node of stageRef.current.querySelectorAll(".ring-cart")) {
-      controls.nodes.set(Number(node.dataset.id), { node, shade: node.previousElementSibling });
+      controls.nodes.set(Number(node.dataset.id), node);
     }
+    for (const { id, slot, save } of carts) controls.write(id, save
+      ? { tag: String(slot + 1).padStart(2, "0"), note: formatSavedAt(save.savedAt), model: save.model, stamp: save.savedAt, picture: save.preview }
+      : { tag: "NEW", note: "THIS MOMENT", picture: worn.current.picture });
     controls.sync(carts);
   }, [out, carts, controlsRef]);
 
   useLayoutEffect(() => {
     if (!out) return;
     if (open) controlsRef.current?.reopen();
-    else controlsRef.current?.close({ eject: ejecting, load: loadedRef.current });
-    loadedRef.current = false;
-  }, [open, out, ejecting, controlsRef, loadedRef]);
+    else controlsRef.current?.close({ eject: ejecting });
+  }, [open, out, ejecting, controlsRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -79,23 +82,10 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, artwork, cartri
     >
       <div className="ring-world">
         {carts.map(({ id, slot, save }) => (
-          <Fragment key={id}>
-            <i className="ring-shade" />
-            <div className="ring-cart" data-id={id} data-slot={slot ?? "new"}>
-              <SolidCartridge artwork={worn.current.artwork} cartridgeKind={worn.current.cartridgeKind} back={(
-                <SaveBack
-                  tag={save ? String(slot + 1).padStart(2, "0") : "NEW"}
-                  note={save ? formatSavedAt(save.savedAt) : "THIS MOMENT"}
-                  model={save?.model}
-                  stamp={save?.savedAt}
-                >
-                  {save
-                    ? save.preview ? <img src={save.preview} alt={`Slot ${slot + 1} preview`} draggable="false" decoding="sync" /> : <span>SAVED</span>
-                    : worn.current.picture && <img src={worn.current.picture} alt="This moment" draggable="false" decoding="sync" />}
-                </SaveBack>
-              )} />
-            </div>
-          </Fragment>
+          <div key={id} className="ring-cart" data-id={id} data-slot={slot ?? "new"}>
+            {(save ? save.preview : worn.current.picture)
+              && <img src={save ? save.preview : worn.current.picture} alt={save ? `Slot ${slot + 1} preview` : "This moment"} draggable="false" />}
+          </div>
         ))}
       </div>
     </div>

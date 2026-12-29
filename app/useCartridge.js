@@ -1,3 +1,4 @@
+import { BACK, FRONT, settleCartridge, turnCartridge } from "./lib/turnCartridge";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { INSERTION_MS, playSeatImpact } from "./lib/seatImpact";
 
@@ -26,6 +27,7 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
   const [cartridgeScreenCovered, setCartridgeScreenCovered] = useState(false);
   const [cartridgeName, setCartridgeName] = useState("GAME CARTRIDGE");
   const [cartridgeKind, setCartridgeKind] = useState("gb");
+  const [cartridgePlastic, setCartridgePlastic] = useState("grey");
   const [cartridgeArtwork, setCartridgeArtwork] = useState("");
   const [cartridgeAnimationKey, setCartridgeAnimationKey] = useState(0);
   const [showSaveTooltip, setShowSaveTooltip] = useState(false);
@@ -122,13 +124,20 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
     const slide = cart?.getAnimations?.()
       .find((animation) => animation.animationName === "cartridge-slide-in");
     playSeatImpact(rig);
+    // Label to the player as it arrives, turned away before it is home.
+    const turn = turnCartridge(cart, FRONT, BACK, { duration: INSERTION_MS * 0.42 });
     const finish = () => {
-      if (insertionRef.current === pending) cancelInsertion();
+      if (insertionRef.current !== pending) return;
+      settleCartridge(cart, turn);
+      cancelInsertion();
     };
     // A hidden tab or a detached element may never report completion.
     const timer = window.setTimeout(finish, slide ? INSERTION_MS * 2 : INSERTION_MS);
     slide?.finished.then(finish, finish);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      settleCartridge(cart, turn);
+    };
   }, [cancelInsertion, cartridgeAnimationKey, cartridgeInserting, deviceRigRef, insertionHoldsGame]);
 
   const replayCartridgeInsertion = useCallback(({ holdGame = false } = {}) => {
@@ -147,7 +156,7 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
     cartridgePresent, setCartridgePresent, cartridgeInserting, insertionHoldsGame,
     cartridgeSwitching, setCartridgeSwitching, cartridgeStarting, setCartridgeStarting, cartridgeBusy,
     cartridgePreflight, setCartridgePreflight, cartridgeScreenCovered, coverCartridgeScreen, revealCartridgeScreen,
-    cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgeArtwork, setCartridgeArtwork,
+    cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgePlastic, setCartridgePlastic, cartridgeArtwork, setCartridgeArtwork,
     cartridgeAnimationKey, setCartridgeAnimationKey, replayCartridgeInsertion,
     showSaveTooltip, saveTooltipFading, hideSaveTooltip, offerSaveTooltip,
   };

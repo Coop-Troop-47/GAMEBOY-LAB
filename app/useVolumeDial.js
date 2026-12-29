@@ -14,7 +14,8 @@ export function useVolumeDial({ rigRef, model, wide, muted, volume, visible, mot
     const rig = rigRef.current;
     if (!visible || !volume || presentationAnimationLocked || !rig?.animate
       || "turning" in rig.dataset || "inspecting" in rig.dataset || "swapping" in rig.dataset) return;
-    const anim = turnDial(rig, model, wide, muted ? volume : 0, muted ? 0 : volume);
+    const anim = turnDial(rig, wide, muted ? volume : 0, muted ? 0 : volume);
+    if (!anim) return;
     active.current = anim;
     const release = () => { active.current = null; };
     anim.finished.then(release, release);

@@ -76,7 +76,7 @@ export default function Emulator() {
   const {
     cartridgeSwitchingRef, cartridgeStartingRef, pauseOnStartupRef, hintsRef,
     cartridgePresent, cartridgeInserting, cartridgeSwitching, cartridgeStarting, cartridgeBusy,
-    cartridgePreflight, cartridgeScreenCovered, revealCartridgeScreen, cartridgeName, cartridgeKind,
+    cartridgePreflight, cartridgeScreenCovered, revealCartridgeScreen, cartridgeName, cartridgeKind, cartridgePlastic,
     cartridgeArtwork, cartridgeAnimationKey, replayCartridgeInsertion, showSaveTooltip,
   } = cartridge;
 
@@ -129,7 +129,7 @@ export default function Emulator() {
   });
   const wornShell = useShellColour({
     level: muted ? 0 : volume,
-    rigRef: deviceRigRef, model, colour: shellColour, wide: sideways, viewMode, motion,
+    rigRef: deviceRigRef, model, colour: shellColour, viewMode, motion,
   });
   const display = useLcd({
     preferences, emulatorRef, runningRef, modelRef, cartridgeSwitchingRef, model, running, paused,
@@ -142,7 +142,7 @@ export default function Emulator() {
   } = display;
   const {
     captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
-    setCartridgeHovered, switchViewMode, resizeWithWheel, scaleToast, resolvedFrameWidth,
+    setCartridgeHovered, switchViewMode, scaleToast, resolvedFrameWidth,
     resolvedContentWidth, resolvedBezelWidth,
   } = useConsoleLayout({
     model, form, viewMode, motion, setViewMode: setPreference.viewMode, integerScaling,
@@ -211,7 +211,6 @@ export default function Emulator() {
     if (!running || !ring.front) return;
     if (slot !== null) {
       if (await saves.loadStateSlot(slot)) {
-        ring.loadedRef.current = true;
         closeDrawers();
       }
     } else if (ring.freeSlot !== null && await saves.saveStateSlot(ring.freeSlot)) ring.stamp();
@@ -349,12 +348,11 @@ export default function Emulator() {
         <TrayHandle tray={tray} onPull={pullTray} count={libraryCount} open={libraryDrawerOpen} disabled={navigationLocked}
           onOpen={openLibraryDrawer} onClose={closeDrawers} />
         <SaveRing open={saveDrawerOpen} ejecting={cartridgeSwitching} ring={ring} rigRef={deviceRigRef}
-          moment={saves.saveMoment} artwork={cartridgeArtwork} cartridgeKind={cartridgeKind}
+          moment={saves.saveMoment} artwork={cartridgeArtwork} cartridgeKind={cartridgeKind} plastic={cartridgePlastic}
           onAct={actOnFrontCart} onTurn={forgetPrompts} onDismiss={closeDrawers} onReopen={openSaveDrawer} />
         <div
           ref={consoleWrapRef}
           className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
-          onWheel={resizeWithWheel}
           style={{
             "--insert-duration": `${INSERTION_MS}ms`,
             "--console-scale": consoleScale,
@@ -382,18 +380,18 @@ export default function Emulator() {
               <CartridgeDock
                 animationKey={cartridgeAnimationKey}
                 cartridgeArtwork={cartridgeArtwork}
-                cartridgeKind={cartridgeKind}
+                cartridgeKind={cartridgeKind} plastic={cartridgePlastic}
                 cartridgeName={cartridgeName}
                 disabled={navigationLocked}
                 inserting={cartridgeSwitching || cartridgeInserting || cartridgePreflight}
                 onHoverChange={setCartridgeHovered}
                 onOpenSaves={openSaveDrawer}
                 showTooltip={showSaveTooltip}
+                waiting={cartridgePreflight}
               />
             )}
             <Handheld
               hints={hints}
-              viewMode={viewMode}
               form={form === "wide" && viewMode === "screen" ? "upright" : form}
               canvasRef={canvasRef}
               sourceCanvasRef={sourceCanvasRef}

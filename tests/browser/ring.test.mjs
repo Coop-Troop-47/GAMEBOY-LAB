@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  PHONE, PROGRAMS, closeRing, fingers, openDesk, openRing, playCart, ringAtRest, waitForControls,
+  PHONE, PROGRAMS, closeRing, flick, openDesk, openRing, playCart, ringAtRest, waitForControls,
   waitForMotion,
 } from "./helpers.mjs";
 
@@ -47,7 +47,7 @@ const watch = (page) => page.evaluate(() => {
 // The worst snap, in pixels a millisecond: a frame that fits neither the speed
 // before it, nor the speed after it, nor a steady change between them. A slow
 // computer draws fewer frames, so more speed is honestly gained in each of them.
-const worstSnap = (page) => page.evaluate(() => {
+const worstSnap = (page, only) => page.evaluate((part) => {
   const frames = window.ringFrames;
   const step = (i, id) => {
     const [from, to] = [frames[i - 1], frames[i]];
@@ -57,7 +57,7 @@ const worstSnap = (page) => page.evaluate(() => {
   const apart = (a, b) => Math.hypot(...a.map((value, j) => value - b[j]));
   let worst = [0];
   for (let i = 2; i < frames.length - 1; i += 1) {
-    for (const id of Object.keys(frames[i].parts)) {
+    for (const id of part ? [part] : Object.keys(frames[i].parts)) {
       const steps = [step(i - 1, id), step(i, id), step(i + 1, id)];
       if (!steps.every(Boolean)) continue;
       const between = steps[0].map((speed, j) => (speed + steps[2][j]) / 2);
@@ -67,7 +67,7 @@ const worstSnap = (page) => page.evaluate(() => {
     }
   }
   return worst;
-});
+}, only);
 
 test("the cartridge turns its screen to the player, and saving or loading works from the ring itself", async (t) => {
   const page = await openDesk(t);
@@ -179,6 +179,9 @@ test("nothing jumps when the ring is interrupted at any moment", async (t) => {
   assert.ok(await page.evaluate(() => window.worstStretch < 1e-5), "depth follows the cartridge through every turn");
   const [snap, ...where] = await worstSnap(page);
   assert.ok(snap < 3, `snapped by ${snap.toFixed(1)}: ${JSON.stringify(where)}`);
+  // The console only ever slides, so an uneven step in it is the clock's fault.
+  const [judder] = await worstSnap(page, "console");
+  assert.ok(judder < 0.8, `the console judders by ${judder.toFixed(2)}`);
   assert.equal(await page.locator(".device-rig[data-inspecting]").count(), 0);
   await page.locator(".cartridge-hover-target").waitFor();
 });
@@ -198,7 +201,7 @@ test("the cartridge leaves from where the pointer raised it, stays down once it 
   // Where the ring first draws it, before a frame has passed.
   await page.evaluate(() => {
     new window.MutationObserver((_, watcher) => {
-      const cart = document.querySelector(".ring-cart .inspection-front svg");
+      const cart = document.querySelector(".ring-cart");
       if (!cart) return;
       watcher.disconnect();
       window.firstDrawn = cart.getBoundingClientRect().y;
@@ -256,10 +259,7 @@ test("a finger can flick the ring on a phone, and the panel fits either way roun
   const page = await openDesk(t, { viewport: { width: 390, height: 844 }, ...PHONE });
   await playCart(page, { title: "RINGPHONE", type: 0x1b, ram: 2, program: PROGRAMS.flicker, banks: 32 });
   await saveMany(page, 2);
-  const touch = await fingers(page);
-  await touch("touchStart", [280, 380]);
-  for (let x = 270; x >= 170; x -= 20) await touch("touchMove", [x, 380]);
-  await touch("touchEnd");
+  await flick(page, [280, 270, 250, 230, 210, 190, 170].map((x) => [x, 380]));
   await ringAtRest(page);
   assert.doesNotMatch(await page.locator(".ring-title h2").textContent(), /New save/);
   for (const [width, height] of [[390, 844], [320, 568], [844, 390], [740, 360], [667, 375], [768, 1024]]) {

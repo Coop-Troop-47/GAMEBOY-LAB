@@ -1,5 +1,6 @@
-import { mountShell } from "./consoleShell";
 import { playAlong, playSound } from "./deskSounds";
+import { solidOn } from "./render/console";
+import { turnSolid } from "./render/turn";
 
 // Changing colour: the console is flicked into the air like a coin and comes down
 // in its new case. It shows its back on the way.
@@ -50,13 +51,13 @@ function spinSounds(at) {
 }
 
 // `wear` is called with the case to show each time the console is edge on.
-// Returns the animation that times the whole move.
-export function spinShell(rig, { model, wide, level, from, to, wear }) {
-  const shell = mountShell(rig, model, wide, level);
+// Returns the animation that times the whole move, or nothing if it can't turn.
+export function spinShell(rig, { level, from, to, wear }) {
+  const view = solidOn(rig.querySelector(".handheld"));
+  if (!view) return void wear(to);
+  const shell = turnSolid(view, rig, level);
   const { handheld, height, box } = shell;
   const hop = Math.min(HOP, Math.max(0, (box.top - 18) * height / box.height - 0.03 * height));
-  const glint = document.createElement("div");
-  glint.className = `shell-glint ${model}${wide ? " wide" : ""}`;
   // Front, back, front, back, front.
   const faces = [from, from, to, to, to];
   let face = -1;
@@ -67,17 +68,12 @@ export function spinShell(rig, { model, wide, level, from, to, wear }) {
     const next = Math.min(4, Math.max(0, Math.floor((angle + 90) / 180)));
     if (next !== face) {
       face = next;
-      const shown = faces[face];
-      wear(shown);
-      shell.setColour(shown);
+      wear(faces[face]);
     }
     shell.pose(pose);
     if (!landed && time >= IMPACT) {
       landed = true;
-      // Over the case, its paint and its print, under the screen and buttons.
-      const surface = [...handheld.querySelectorAll(":scope > :is(.shell-paint, .shell-insides, .case-edges, .shell-print)")].at(-1);
-      if (surface) surface.after(glint);
-      else handheld.prepend(glint);
+      shell.glint();
       const at = (offset) => `50% calc(50% + ${offset}px)`;
       rig.closest(".app-shell").animate(
         [0, 6, -3, 1, 0].map((offset) => ({ backgroundPosition: at(offset) })), { duration: 360, easing: "ease-out" },
@@ -85,10 +81,5 @@ export function spinShell(rig, { model, wide, level, from, to, wear }) {
     }
   }
 
-  function finish() {
-    wear(to);
-    // The last of the shine is still crossing the case.
-    window.setTimeout(() => glint.remove(), 260);
-  }
-  return shell.play({ duration: SPIN_DURATION, draw, finish, sounds: spinSounds(handheld) });
+  return shell.play({ duration: SPIN_DURATION, draw, finish: () => wear(to), sounds: spinSounds(handheld) });
 }

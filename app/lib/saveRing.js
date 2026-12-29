@@ -1,6 +1,7 @@
 import { holdSound, playSound } from "./deskSounds";
 import { CART_DEPTH, PERSPECTIVE as CAMERA } from "./solidCartridge";
 import { clamp, mix, smooth } from "./numbers";
+import { createRingView } from "./render/ring";
 import {
   STEP, TOP_SPEED, advanceSpring, advanceWheel, landing, reseat, ringRadius, wheelAtRest, wrap,
 } from "./ringPhysics";
@@ -42,11 +43,12 @@ function runPlayhead(head, target, ms, dt) {
 // One loop owns every moving part while the ring is out: the cartridge leaving the
 // slot, the console making way, the ring itself and the way back. Each part is a
 // position and a speed, so anything can interrupt anything.
-export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen, onGone, onDone }) {
+export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, onReopen, onGone, onDone }) {
   const dock = rig.querySelector(".game-cartridge");
   const shell = rig.querySelector(".handheld");
   const workspace = stage.parentElement;
   const nodes = new Map();
+  const view = createRingView(stage, look);
   const carts = new Map();
   const wheel = { turn: 0, speed: 0, target: 0 };
   const count = rest(1);
@@ -61,7 +63,8 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
   let open = true;
   let ejecting = false;
   let thrown = null;
-  let turns = 540;
+  // One whole turn on the way out and back, from the slot's plain back.
+  const turns = 540;
   let seated = false;
   let away = 0;
   let drag = null;
@@ -71,7 +74,6 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
   let layout = null;
   let clock = window.performance.now();
   let time = 0;
-  let owed = 0;
   let request = 0;
 
   // Pointing at the cartridge raises it. It leaves from there, and that has to be read
@@ -102,6 +104,7 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
     layout = { width, height, size, tall, middle: height / 2 + tall * 0.1 };
     stage.style.setProperty("--cart-width", `${size}px`);
     stage.style.setProperty("--ring-middle", `${layout.middle}px`);
+    view.fit(layout);
   }
 
   // Where the slot is now, relative to the front of the ring. The console can be
@@ -162,7 +165,7 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
       x = mix(slot.x, x, sideways) + lift.x * slot.zoom * lift.at;
       y = mix(slot.y, y, travel) - hop + lift.y * slot.zoom * lift.at;
       z = mix(0, z, travel);
-      yaw = mix(0, turns + (yaw - 180), smooth((u - 0.1) / 0.9));
+      yaw = mix(180, turns + (yaw - 180), smooth((u - 0.1) / 0.9));
       scale = mix(slot.size, scale, travel);
       const swing = Math.sin(Math.PI * travel);
       pitch = -10 * swing;
@@ -172,6 +175,8 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
       z -= size * CART_DEPTH * scale * .5 * (1 - travel);
       shadow = smooth((u - 0.5) * 2);
     }
+    // Its face is to us here, so the back can change unseen.
+    const plain = isHero && flight.at < 1 && yaw < 360;
     const settled = isHero ? smooth(flight.at) : 1;
     yaw += tilt.x.at * 26 * pose.facing * settled;
     pitch += -tilt.y.at * 20 * pose.facing * settled;
@@ -208,23 +213,23 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
       scale += by.scale * left;
     }
     cart.pose = { x, y, z, yaw, pitch, roll, scale };
+    cart.plain = plain;
+    cart.haze = pose.haze;
 
-    const { node, shade } = cart;
+    const { node } = cart;
     const hidden = cart.here.at < 0.02;
     const transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,${z.toFixed(2)}px) rotateZ(${roll.toFixed(2)}deg) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) scale3d(${scale.toFixed(4)},${scale.toFixed(4)},${scale.toFixed(4)})`;
     if (cart.transform !== transform) node.style.transform = cart.transform = transform;
     if (cart.hidden !== hidden) node.style.visibility = (cart.hidden = hidden) ? "hidden" : "visible";
-    const haze = pose.haze.toFixed(2);
-    if (cart.haze !== haze) node.style.setProperty("--haze", cart.haze = haze);
-    const ground = `translate3d(${x.toFixed(1)}px,${(tall * 0.6 - pose.raise).toFixed(1)}px,${pose.z.toFixed(1)}px) scale(${(Math.max(0.01, shadow) * (0.85 + 0.15 * pose.facing)).toFixed(3)})`;
-    if (cart.ground !== ground) shade.style.transform = cart.ground = ground;
+    // Flat, so seen from the ring's viewpoint by hand.
+    const far = CAMERA / (CAMERA - pose.z);
+    cart.ground = { x: x * far, y: (tall * 0.6 - pose.raise) * far, scale: Math.max(0, shadow) * (0.85 + 0.15 * pose.facing) * far };
   }
 
   function advance(dt) {
     const target = open ? 1 : 0;
     if (!ejecting) runPlayhead(flight, target, open ? RISE_MS : RETURN_MS, dt);
     runPlayhead(making, open || (!ejecting && flight.at > 0.86) ? 1 : 0, SHELL_MS, dt);
-    if (flight.at === 1) turns = 180;
     if (open) lift.at = Math.min(lift.at, 1 - smooth(flight.at * 1.6));
     else if (!ejecting) {
       advanceSpring(lift, 0, LOWERING, dt);
@@ -299,13 +304,16 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
   function frame(now) {
     // Set the next one first: finishing below cancels it.
     request = window.requestAnimationFrame(frame);
-    owed = Math.min(0.05, owed + (now - clock) / 1000);
+    const passed = clamp((now - clock) / 1000, 0, 0.05);
     clock = now;
     // Only the flying cartridge needs the live slot coordinates.
     if (!open || flight.at < 1) lastHome = home();
-    for (; owed >= STEP; owed -= STEP) {
-      time += STEP;
-      advance(STEP);
+    // Whole steps only would move everything by three one frame and five the next, so
+    // the steps are cut to fit the frame.
+    const steps = Math.ceil(passed / STEP);
+    for (let i = 0; i < steps; i += 1) {
+      time += passed / steps;
+      advance(passed / steps);
     }
     listen();
     if (open && !carts.get(front)?.fall) {
@@ -319,6 +327,7 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
     for (const cart of [...carts.values()]) {
       if (cart.fall && cart.fall.y > layout.height) {
         carts.delete(cart.id);
+        view.drop(cart.id);
         onGone(cart.id);
       }
     }
@@ -336,6 +345,7 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
 
   function draw() {
     for (const cart of carts.values()) place(cart);
+    view.draw([...carts.values()]);
     slide.currentTime = smooth(making.at) * 999.9;
   }
 
@@ -367,9 +377,9 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
         const seat = moved.seats.get(id);
         if (carts.has(id)) Object.assign(carts.get(id), seat);
         else {
-          const { node, shade } = nodes.get(id);
+          const node = nodes.get(id);
           const near = Math.min(i, now.length - i);
-          carts.set(id, { id, node, shade, ...seat, shuffle: 0, here: rest(), punch: rest(), due: time + (first ? near * 0.075 : 0.16) });
+          carts.set(id, { id, node, ...seat, shuffle: 0, here: rest(), punch: rest(), due: time + (first ? near * 0.075 : 0.16) });
         }
       });
       order = now;
@@ -397,7 +407,7 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
 
   // The front cartridge goes back into the slot, whichever one that is. They are all
   // the same game.
-  function close({ eject = false, load = false } = {}) {
+  function close({ eject = false } = {}) {
     if (!open) return;
     open = false;
     drag = null;
@@ -413,7 +423,6 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
       flight.speed = 0;
     }
     show(hero);
-    if (load) turns = flight.at === 1 ? 540 : turns;
     if (eject) {
       ejecting = true;
       thrown = { y: 0, speed: 900, roll: 0, yaw: 0 };
@@ -533,6 +542,7 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
     resized.disconnect();
     rolling.stop();
     slide.cancel();
+    view.remove();
     dock.style.transition = "";
     delete workspace.dataset.trayWait;
     delete stage.dataset.dragging;
@@ -542,5 +552,5 @@ export function createSaveRing({ stage, rig, onFront, onAct, onDismiss, onReopen
   measure();
   playSound("unseat", { at: rig });
   request = window.requestAnimationFrame(frame);
-  return { nodes, sync, step, show, close, reopen, stamp, dispose };
+  return { nodes, write: view.set, sync, step, show, close, reopen, stamp, dispose };
 }

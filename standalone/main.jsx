@@ -3,8 +3,12 @@ import { createRoot } from "react-dom/client";
 import "../app/globals.css";
 import Emulator from "../app/Emulator.jsx";
 
-createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <Emulator />
-  </React.StrictMode>,
-);
+// The page carries its fonts, which take a moment to unpack. A console's lettering is
+// painted in them once, so they come first.
+Promise.allSettled([...document.fonts].map((face) => face.load())).then(() => {
+  createRoot(document.getElementById("root")).render(
+    <React.StrictMode>
+      <Emulator />
+    </React.StrictMode>,
+  );
+});

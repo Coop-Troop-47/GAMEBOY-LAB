@@ -3,10 +3,13 @@ import { PRESS_ROWS } from "./lib/labelPress";
 const PIN = 24;
 
 // The frame that clamps over a blank label, and the head that slides along it.
-// Drawn in the cartridge's own units. labelPress.js moves both.
-export function LabelPress() {
+// Drawn in the cartridge's own units. labelPress.js moves both. `drop` is how much
+// lower than usual this cartridge wears its label.
+export function LabelPress({ drop }) {
   return (
     <svg className="label-press" viewBox="0 0 570 660" focusable="false">
+      {/* The frame is drawn round a 380 square label. This fits it to the one there is. */}
+      <g transform={`translate(14.8 ${75.8 + drop}) scale(.9684)`}>
       <g className="press-shade" transform="translate(12 16)">
         <path d="M-20 78H580V108H-20ZM-20 516H580V546H-20Z" />
       </g>
@@ -41,6 +44,7 @@ export function LabelPress() {
         {Array.from({ length: PRESS_ROWS }, (_, row) => (
           <rect key={row} className="press-pin" x={-2 - PIN / 2} y={120 + row * 380 / PRESS_ROWS + 1.5} width={PIN} height={PIN} />
         ))}
+      </g>
       </g>
     </svg>
   );

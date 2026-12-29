@@ -1,3 +1,4 @@
+import { cartPlastic } from "./lib/cartPlastic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { resolveRomArtwork } from "./lib/artwork";
 import { listBuiltInRoms } from "./lib/builtInRoms";
@@ -85,6 +86,7 @@ export function useCatalogue({
       const key = await findRomKey(bytes);
       if (activeFileRef.current !== file) return;
       const system = romSystem(bytes);
+      const plastic = cartPlastic(bytes);
       const chip = unsupportedChip(bytes);
       if (chip) {
         // The running game stays paused until this is dismissed.
@@ -113,6 +115,7 @@ export function useCatalogue({
           fileName: cachedEntry.fileName || file.name,
           id: key,
           phase: "duplicate",
+          plastic,
           system,
           title: duplicateTitle,
         };
@@ -138,6 +141,7 @@ export function useCatalogue({
         id: key,
         mapper: bytes.length > 0x147 ? cartridgeName(bytes[0x147]) : "",
         phase: "outline",
+        plastic,
         system,
         title,
       };

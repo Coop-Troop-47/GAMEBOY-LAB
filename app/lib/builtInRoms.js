@@ -1,3 +1,4 @@
+import { cartPlastic } from "./cartPlastic";
 import { EMBEDDED_LIBRARY_ROMS } from "virtual:gameboy-lab-library";
 import { base64ToBytes } from "./stateCodec";
 
@@ -17,6 +18,8 @@ export async function listBuiltInRoms() {
   records ??= EMBEDDED_LIBRARY_ROMS.map(({ artworkElement, ...entry }) => ({
     ...entry,
     artwork: embeddedText(artworkElement),
+    // The header is in the first 336 bytes, so the rest of each game is left alone.
+    plastic: cartPlastic(base64ToBytes((embeddedText(entry.romElement) ?? "").slice(0, 448))),
   }));
   return records;
 }

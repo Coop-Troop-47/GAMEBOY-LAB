@@ -98,9 +98,6 @@
 .control-deck .palette-picker select {
   border-radius: 3px;
 }
-.control-deck .palette-picker small {
-  text-transform: none;
-}
 .control-deck .palette-swatches {
   position: static;
   gap: 2px;
@@ -131,7 +128,6 @@
     400 24px/1.05 "Archivo Black",
     sans-serif;
   letter-spacing: -0.045em;
-  text-transform: none;
 }
 .app-shell .safety-prompt > span,
 .app-shell .safety-prompt-actions button {
@@ -181,7 +177,6 @@
     400 25px/1.05 "Archivo Black",
     sans-serif;
   letter-spacing: -0.055em;
-  text-transform: none;
   margin: 0;
 }
 .drawer-heading .drawer-count {
@@ -194,10 +189,10 @@
   display: grid;
   place-items: center;
   flex: none;
-  min-width: 36px;
   width: 36px;
-  min-height: 36px;
+  min-width: 36px;
   height: 36px;
+  min-height: 36px;
   padding: 0;
   background: transparent;
   border: 1px solid var(--rule);
@@ -242,7 +237,6 @@
 }
 .control-deck .section-heading h2 {
   font: 700 21px/1.15 var(--sans);
-  text-transform: none;
   letter-spacing: -0.045em;
 }
 .control-deck .section-heading p,
@@ -250,7 +244,6 @@
   font: 600 11px/1.5 var(--font-mono);
   color: var(--muted);
   letter-spacing: 0;
-  text-transform: none;
   margin: 3px 0 0;
 }
 .control-deck .drawer-tabs,
@@ -300,7 +293,6 @@
   border-radius: 5px;
   font: 700 14px/1.1 var(--sans);
   letter-spacing: -0.02em;
-  text-transform: none;
   transition:
     background-color 140ms,
     color 140ms;
@@ -360,7 +352,6 @@
 .control-deck .range-control output,
 .control-deck .advanced-choice-heading {
   font: 600 12px/1.3 var(--font-mono);
-  text-transform: none;
   letter-spacing: 0;
 }
 .control-deck .range-control output,
@@ -537,7 +528,6 @@ html[data-theme-sweep]::view-transition-new(root) {
   gap: 10px;
   font: 700 15px/1.25 var(--sans);
   letter-spacing: -0.018em;
-  text-transform: none;
   text-align: left;
   transition:
     border-color 140ms,
@@ -597,7 +587,6 @@ html[data-theme-sweep]::view-transition-new(root) {
   padding: 9px 35px 9px 16px;
   font: 700 13px/1.4 var(--sans);
   letter-spacing: 0;
-  text-transform: none;
   border-radius: 6px;
   color: var(--muted);
   transition:
@@ -632,7 +621,6 @@ html[data-theme-sweep]::view-transition-new(root) {
 .app-shell .safety-prompt p {
   color: var(--muted);
   font: 500 14px/1.5 var(--sans);
-  text-transform: none;
   letter-spacing: 0;
 }
 .control-deck .setting-info p {
@@ -935,7 +923,6 @@ html[data-theme-sweep]::view-transition-new(root) {
 .control-deck .library-card h3 {
   font: 700 18px/1.2 var(--sans);
   letter-spacing: -0.03em;
-  text-transform: none;
 }
 .control-deck .library-card:not(:hover, :focus-within) .overflow-title-track {
   animation: none;
@@ -972,9 +959,6 @@ html[data-theme-sweep]::view-transition-new(root) {
   .control-deck .library-footer small {
     display: none;
   }
-  .app-shell .library-deck {
-    padding-bottom: 0;
-  }
   .app-shell .control-deck .library-card {
     grid-template-columns: clamp(58px, 18vw, 92px) minmax(0, 1fr);
     gap: 12px;
@@ -986,8 +970,6 @@ html[data-theme-sweep]::view-transition-new(root) {
   .control-deck .library-card dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-@media (max-width: 620px) {
   .control-deck .library-card .library-cartridge-graphic {
     width: 100%;
     height: auto;
@@ -1005,9 +987,6 @@ html[data-theme-sweep]::view-transition-new(root) {
   .control-deck .library-card.is-active .library-cartridge-graphic {
     margin-top: 16px;
   }
-}
-
-@media (max-width: 620px) {
   .app-shell .control-deck {
     --gutter: 18px;
   }
@@ -1221,7 +1200,6 @@ html[data-theme-sweep]::view-transition-new(root) {
   .control-deck .preference-toggle:disabled b {
     max-width: 76px;
     line-height: 1.25;
-    white-space: normal;
   }
   .app-shell .library-deck .tabletop-add-button {
     padding-inline: 8px;

@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef } from "react";
-import { SolidCartridge } from "./Cartridge";
+import { useLayoutEffect, useRef, useState } from "react";
+import { labelDrop, plainPlastic } from "./lib/cartPlastic";
 import { assembleCartridge, spinIn } from "./lib/assembleCartridge";
 import { createLabelPress } from "./lib/labelPress";
 import { shelveCartridge, throwOut } from "./lib/shelveCartridge";
 import { CatalogueSign } from "./CatalogueSign";
-import { CartridgeParts } from "./CartridgeParts";
+import { createBuildView } from "./lib/render/build";
 import { LabelPress } from "./LabelPress";
+import "./cart.css";
 import "./catalogue.css";
 
 export function CataloguingOverlay({ cataloguing }) {
@@ -24,14 +25,15 @@ export function CataloguingOverlay({ cataloguing }) {
 }
 
 function CataloguingScene({ cataloguing }) {
-  const { artwork, artworkSource, hasBattery, id, mapper, onShelved, phase, system, title } = cataloguing;
+  const { artwork, artworkSource, hasBattery, id, onShelved, phase, plastic, system, title } = cataloguing;
   const kind = system === "gbc" ? "gbc" : "gb";
   const mountRef = useRef(null);
+  const viewRef = useRef(null);
+  const [isNew] = useState(phase === "outline");
   const pressRef = useRef(null);
   const buildRef = useRef(null);
   const armsRef = useRef(null);
   const armsBehindRef = useRef(null);
-  const finished = phase === "duplicate" || phase === "twin";
   // The sign shows these in fewer words.
   const heading = {
     outline: "Building the cartridge",
@@ -44,6 +46,20 @@ function CataloguingScene({ cataloguing }) {
     error: "Couldn’t add cartridge",
   }[phase];
 
+  const drop = labelDrop(plastic ?? plainPlastic(kind));
+  // The parts have to be in place before it is first drawn.
+  useLayoutEffect(() => {
+    if (!isNew) return;
+    buildRef.current = assembleCartridge(mountRef.current, armsRef.current, armsBehindRef.current);
+  }, [isNew]);
+  useLayoutEffect(() => {
+    const view = createBuildView(mountRef.current.closest(".catalogue-scrim"),
+      { artwork: "", kind, plastic: plastic ?? plainPlastic(kind) }, { hasBattery });
+    viewRef.current = view;
+    return () => view?.remove();
+  }, [kind, plastic, hasBattery]);
+  const label = phase === "fallback" ? "" : artwork;
+  useLayoutEffect(() => { viewRef.current?.label(label); }, [label]);
   useLayoutEffect(() => {
     const press = createLabelPress(mountRef.current);
     pressRef.current = press;
@@ -53,14 +69,13 @@ function CataloguingScene({ cataloguing }) {
   useLayoutEffect(() => {
     const mount = mountRef.current;
     const press = pressRef.current;
-    if (phase === "outline") buildRef.current = assembleCartridge(mount, armsRef.current, armsBehindRef.current);
     if (phase === "duplicate") buildRef.current = spinIn(mount);
     if (phase === "checking") press.search();
     if (phase === "painting") press.paint(artwork);
     if (phase === "error") return throwOut(mount, press.reject());
     if (phase === "shelving" || phase === "twin") {
       press.stop();
-      return shelveCartridge(mount, id, { duplicate: phase === "twin", onDone: onShelved });
+      return shelveCartridge(mount, id, { duplicate: phase === "twin", onDone: onShelved, view: viewRef.current });
     }
   }, [phase, artwork, id, onShelved]);
 
@@ -79,11 +94,14 @@ function CataloguingScene({ cataloguing }) {
       >
         <div className="catalogue-machine" aria-hidden="true">
           <div className="catalogue-mount" ref={mountRef}>
-            <SolidCartridge artwork={phase === "fallback" ? "" : artwork} cartridgeKind={kind}
-              parts={!finished && <CartridgeParts mapper={mapper} hasBattery={hasBattery} />}>
-              <canvas className="label-plates" />
-              <LabelPress />
-            </SolidCartridge>
+            {/* render/build.js draws the cartridge where these are. */}
+            <div className="inspection-tilt">
+              <div className="inspection-front">
+                <canvas className="label-plates" style={{ "--label-drop": drop }} />
+                <LabelPress drop={drop} />
+              </div>
+              {isNew && <><i className="cart-board" /><i className="cart-lid" /><i className="loose-screw" /></>}
+            </div>
           </div>
         </div>
         <div className="visually-hidden">

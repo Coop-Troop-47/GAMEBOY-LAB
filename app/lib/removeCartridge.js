@@ -53,7 +53,7 @@ export function removeCartridge(card) {
   const spread = 150 * size;
   const rest = restGrip(1, top.x, spread, size);
   const idle = restGrip(-1, top.x, spread, size);
-  const arms = animateArms([front, front], [behind, behind], {
+  const arms = animateArms(front, behind, {
     left: [[0, idle], [GONE, idle]],
     right: [
       [0, rest, "land"], [GRIP - 90, hold(34, 34), "inOut"], [GRIP - 35, hold(34, 0), "in"], [GRIP, hold(0, 0)], [GONE, hold(0, 0)],

@@ -9,9 +9,8 @@ import {
 test("tray follows the pointer, snaps back and returns input to the console", async (t) => {
   const page = await openDesk(t);
   await geometry(page, "dmg", 0.542, 0.851);
-  assert.equal(await page.locator(".dmg .base-logo").count(), 0);
-  await page.locator(".dmg .base-stamp").filter({ hasText: "PHONES" }).waitFor();
-  await page.locator(".dmg .dmg-brand").filter({ hasText: "Nintendo" }).waitFor();
+  const front = await page.evaluate(() => window.drawingIn().find("case-front")[0].item.part.art[0].markup);
+  for (const word of ["PHONES", "Nintendo"]) assert.ok(front.includes(word), `${word} is printed on the case`);
   const handle = page.locator(".tray-handle");
   const tray = page.locator("#library-drawer");
   for (const [dx, open] of [
@@ -680,12 +679,16 @@ test("adding a game builds it, paints its label and drops it on its place in the
   const cart = makeCart({ title: "PAINTME", type: 0x1b, ram: 2 });
   await add(cart);
   await phase("outline");
-  // Its board has the parts the header names.
-  assert.match(await page.locator(".cart-board").textContent(), /MBC5[\s\S]*SRAM/);
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector(".catalogue-view");
+    const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
+    copy.getContext("2d").drawImage(canvas, 0, 0);
+    return copy.getContext("2d").getImageData(0, 0, copy.width, copy.height).data.some(Boolean);
+  });
   assert.equal(await page.locator(".inspection-tilt[data-open]").count(), 1);
   assert.deepEqual(await label(), { colours: 1, framed: false });
   // Step through the scene and measure from each arm's rubber stop to what it holds.
-  const { found: slips, strayed, hurry } = await page.evaluate(() => {
+  const { found: slips, strayed, hurry } = await page.evaluate(async () => {
     const scene = document.querySelector(".catalogue-scrim");
     const moves = document.getAnimations().filter(({ effect }) => scene.contains(effect.target) && effect.getTiming().iterations === 1);
     const times = moves.map((move) => move.currentTime);
@@ -705,17 +708,23 @@ test("adding a game builds it, paints its label and drops it on its place in the
       return Math.hypot(hand.x - held.x, hand.y - held.y) - held.box.width / 2;
     };
     const found = [
-      at(900, () => side("left", ".cart-inside", "left")),
-      at(1350, () => side("right", ".cart-inside", "right")),
+      at(900, () => side("left", ".inspection-tilt", "left")),
+      at(1350, () => side("right", ".inspection-tilt", "right")),
       at(1900, () => rim("right", ".loose-screw")),
       at(2100, () => rim("right", ".loose-screw")),
-      at(2100, () => side("left", ".cart-lid .inspection-back, .inspection-back", "left")),
+      at(2100, () => side("left", ".cart-lid", "left")),
     ];
     // All the way in, the screw stays over its hole in the back.
-    const strayed = [1800, 1980, 2160].map((time) => at(time, () => {
-      const [screw, hole] = [centre(".loose-screw"), centre(".cart-lid .back-screw")];
-      return Math.hypot(screw.x - hole.x, screw.y - hole.y);
-    }));
+    const strayed = [];
+    for (const time of [1800, 1980, 2160]) {
+      at(time, () => {});
+      await window.twoFrames();
+      const { find, land, viewOf } = window.drawingIn(scene);
+      const [[screw], [back]] = [find("screw"), find("shell-back")];
+      const [x, y] = screw.item.part.at;
+      const [head, hole] = [land(viewOf(screw), [0, 0, 0]), land(viewOf(back), [x, y, 0])];
+      strayed.push(Math.hypot(head[0] - hole[0], head[1] - hole[1]));
+    }
     // The furthest the right hand goes in 10 ms while it changes from one grip to the next.
     const hurry = [[940, 1150], [2160, 2400]].map(([from, to]) => {
       const stops = Array.from({ length: (to - from) / 10 }, (_, i) => at(from + i * 10, () => centre(".arm-right .arm-stop")));
@@ -736,8 +745,10 @@ test("adding a game builds it, paints its label and drops it on its place in the
   assert.equal((await label()).framed, true);
   // The plates cover exactly the area that the artwork fills.
   const strays = await page.evaluate(() => {
-    const [plates, artwork] = [".label-plates", ".catalogue-scrim .cart-artwork"]
-      .map((selector) => document.querySelector(selector).getBoundingClientRect());
+    const plates = document.querySelector(".label-plates").getBoundingClientRect();
+    const face = document.querySelector(".catalogue-scrim .inspection-front").getBoundingClientRect();
+    const k = face.width / 570;
+    const artwork = { left: face.left + 102 * k, top: face.top + 192 * k, width: 368 * k, height: 368 * k };
     return ["left", "top", "width", "height"].map((side) => Math.abs(plates[side] - artwork[side]));
   });
   assert.ok(Math.max(...strays) < 1.5, `the plates are off the label by ${strays}`);

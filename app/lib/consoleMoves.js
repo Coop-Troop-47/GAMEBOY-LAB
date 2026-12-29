@@ -1,7 +1,8 @@
-import { DEPTH } from "./consoleParts";
+import { BACK, turnCartridge } from "./turnCartridge";
 import { playAlong, playSound } from "./deskSounds";
 import { swing } from "./mover";
-import { animateArms, HAND_LENGTH, restGrip } from "./robotArms";
+import { HAND_LENGTH, restGrip } from "./robotArms";
+import { HANDS, UNDER_LCD } from "./render/workshop";
 import { keyframes, valuesAt } from "./timeline";
 
 export const TAKE_APART_DURATION = 2850;
@@ -12,11 +13,6 @@ const at = (values) => ({ ...REST, ...values });
 const pose = ({ x, y, r, s }) => ({ translate: `${x}px ${y}px`, rotate: `${r}deg`, scale: `${s}` });
 // The faceplate also swings open towards you, like a door.
 const PERSPECTIVE = 1300;
-const poseDoor = ({ turn, ...rest }) => ({ ...pose(rest), transform: `perspective(${PERSPECTIVE}px) rotateY(${turn}deg)` });
-const poseRibbon = ({ r, s }) => ({ rotate: `${r}deg`, scale: `1 ${s}` });
-const slide = ({ y }) => ({ translate: `0 ${y}px` });
-const fade = ({ opacity }) => ({ opacity });
-const turned = ({ turn }) => ({ rotate: `y ${turn}deg` });
 
 const radians = (degrees) => degrees * Math.PI / 180;
 const rotated = ([x, y], degrees) => {
@@ -44,8 +40,9 @@ function partSounds(node, steps) {
   }
 }
 
-const animate = (node, duration, steps, style = pose) =>
-  node.animate(keyframes(steps, duration, style), { duration, fill: "both" });
+// A part of the console only needs its steps, which render/workshop.js draws.
+const animate = (node, duration, steps, style = pose) => node.track ? node.track(steps)
+  : node.animate(keyframes(steps, duration, style), { duration, fill: "both" });
 
 function play(node, duration, steps, style) {
   partSounds(node, steps);
@@ -69,17 +66,6 @@ function ratchet(from, to, count, { loudness = 1, ...options }) {
     const t = i / (count - 1);
     playSound("notch", { delay: from + (to - from) * t, note: -6 + t * 7, loudness: (0.5 + t * 0.4) * loudness, ...options });
   }
-}
-
-// Action buttons sit in a slanted bank. Turn a direction on the page into one
-// inside that bank.
-function poseWithin(button) {
-  const matrix = new window.DOMMatrixReadOnly(window.getComputedStyle(button.parentElement).transform);
-  const angle = -Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
-  return ({ x, y, ...rest }) => {
-    const [across, down] = rotated([x, y], angle);
-    return pose({ ...rest, x: across, y: down });
-  };
 }
 
 const SCREW_PATHS = [[-190, -130], [190, -140], [-230, -40], [230, -50], [-190, 50], [200, 40]];
@@ -193,17 +179,18 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
   // A hand at the point `edge`, reaching towards `inside`. Both turn with the
   // part, so nothing slides while it is held. `gap` backs the hand away.
   function grip(side, edge, inside, { open, gap = 0 }) {
-    const distance = Math.hypot(inside.x - edge.x, inside.y - edge.y);
+    const distance = Math.hypot(inside.x - edge.x, inside.y - edge.y) || 1;
     const [dx, dy] = [(inside.x - edge.x) / distance, (inside.y - edge.y) / distance];
     return {
       x: edge.x - dx * gap * size, y: edge.y - dy * gap * size,
       angle: Math.atan2(dy, -side * dx) * 180 / Math.PI, open,
     };
   }
-  // Which layers a hand works in. The rear jaw is right behind the held part. Inside
-  // the console, the rest of the arm passes under the LCD while it is in the air.
-  const overAll = (behind) => [DEPTH.hands, behind - 1];
-  const underLcd = (behind) => [DEPTH.lcd - 1, behind - 1];
+  // Where a hand works among the parts. The rear jaw is right behind the held part, `back`
+  // from the front. Inside the console, the rest of the arm passes under the LCD while it
+  // is in the air.
+  const overAll = (back = UNDER_LCD - 1, backOver = false) => ({ front: HANDS, over: true, back, backOver });
+  const underLcd = (back = UNDER_LCD - 1) => ({ front: UNDER_LCD, over: false, back, backOver: false });
   const holdAt = (side, place, edge, inside, layers) => (fingers, moment) => (time) => ({
     ...grip(side, place(edge, moment ?? time), place(inside, moment ?? time), fingers),
     layers: typeof layers === "function" ? layers(time) : layers,
@@ -215,24 +202,24 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       ? [[side * width * 0.35, height * -0.5], [side * width * 0.35, 0]]
       : [[side * width * 0.5, height * -0.13], [0, height * -0.13]];
     return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside,
-      (time) => overAll(isOn(time) ? DEPTH.cartridge : DEPTH.face));
+      (time) => isOn(time) ? overAll(parts.deep) : overAll(parts.face.behind(edge, time), true));
   };
   const lens = (steps, side) => {
-    const { left, right, top, bottom } = parts.lens.querySelector(".display-bezel").getBoundingClientRect();
+    const { left, right, top, bottom } = parts.lens.getBoundingClientRect();
     const [x, y] = [((side < 0 ? left : right) - centre.x) / scale, (top - centre.y) / scale];
     const middle = ((top + bottom) / 2 - centre.y) / scale;
     const [edge, inside] = faceFromAbove ? [[x * 0.6, y], [x * 0.6, middle]] : [[x, middle], [0, middle]];
-    return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, overAll(DEPTH.lens));
+    return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, (time) => overAll(parts.lens.behind(edge, time), true));
   };
-  const top = (steps, side, edge, depth) => {
+  const top = (steps, side, edge, node) => {
     const x = side * width * 0.2;
-    return holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], underLcd(depth));
+    return holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], (time) => underLcd(node.behind([x, edge], time)));
   };
   // The LCD, which flies between its `toss` and its `caught` time.
   const screen = (side, toss, caught) => {
     const [edge, inside] = screenFromAbove ? [[side * 0.7, -1], [side * 0.7, 0]] : [[side, 0], [0, 0]];
     return holdAt(side, onLcd, edge, inside, (time) => (
-      time > toss + 70 && time < caught - 40 ? underLcd(DEPTH.lcd) : overAll(DEPTH.lcd)
+      time > toss + 70 && time < caught - 40 ? underLcd() : overAll()
     ));
   };
   // The free end of the ribbon, pinched by its side. It turns on its other end,
@@ -247,7 +234,7 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       return onPart([[0, REST], [1, REST]], [root[0] + x, root[1] + y], time);
     };
     const along = down * (offsetHeight - 20);
-    return holdAt(side, place, [side * offsetWidth / 2, along], [0, along], overAll(DEPTH.loose));
+    return holdAt(side, place, [side * offsetWidth / 2, along], [0, along], () => overAll(parts.ribbon.behind([root[0], root[1] + along], 0)));
   };
   const reach = {
     centre: centre.x,
@@ -315,25 +302,22 @@ function edges({ scale, bounds, width, height }) {
 }
 
 // The top edge of a board, from the middle of the console.
-function topOf({ node }, { bounds, scale, height }) {
-  const { top } = node.querySelector(".pcb, .pcb-white").getBoundingClientRect();
-  return (top - bounds.top) / scale - height / 2;
-}
+const topOf = ({ node }, { height }) => node.offsetTop - height / 2;
 
 // The big parts inside the console, nearest the player first. The hands take turns
 // with them, so each has a hand of its own. The headphone board stays on the shell.
 function insideParts(parts) {
   const { front, main, jack } = parts.boards;
   return [
-    { node: front.node, turn: front.turn, edge: topOf(front, parts), depth: DEPTH.front },
-    ...(main ? [{ node: main.node, turn: main.turn, edge: topOf(main, parts), depth: DEPTH.main }] : []),
-    { node: parts.shell, attached: jack?.node, edge: parts.height * -0.5, depth: DEPTH.shell },
+    { node: front.node, turn: front.turn, edge: topOf(front, parts) },
+    ...(main ? [{ node: main.node, turn: main.turn, edge: topOf(main, parts) }] : []),
+    { node: parts.shell, attached: jack?.node, edge: parts.height * -0.5 },
   ];
 }
 
 // Each returns the animations and the path for the live LCD, as page bounds.
 export function takeApart(parts, target) {
-  const { scale, face, lens, ribbon, latch, cartridge, drawnBoards, pull } = parts;
+  const { scale, face, lens, ribbon, latch, cartridge, pull } = parts;
   const duration = TAKE_APART_DURATION;
   const run = (node, steps, style) => play(node, duration, steps, style);
   const { below, above, aside } = edges(parts);
@@ -416,29 +400,30 @@ export function takeApart(parts, target) {
   const lensHand = byLens(lensSteps, -1);
   const ribbonHand = byRibbon(ribbonSteps, -1);
   const lifts = (side) => inside.filter((part) => part.side === side)
-    .map(({ steps, edge, depth, start, release }) => [top(steps, side, edge, depth), start, release]);
+    .map(({ node, steps, edge, start, release }) => [top(steps, side, edge, node), start, release]);
 
   const animations = parts.stages.map((stage) => animate(stage, duration, stageSteps));
   animations.push(
-    run(face, faceSteps, poseDoor),
+    run(face, faceSteps),
     run(lens, lensSteps),
-    animate(ribbon, duration, ribbonSteps, poseRibbon),
-    animate(latch.firstChild, duration, [[PINCH + 15, { y: 0 }, "out"], [PINCH + 50, { y: -6 * pull }]], slide),
-    ...animateArms(parts.arms, parts.armsBehind, {
-      left: work(rest(-1), duration, [
-        [leftFace, HOLD, SLAM + 20], [lensHand, PEEL, LENS_OFF], [ribbonHand, PINCH, UNPLUGGED],
-        ...lifts(-1), [leftScreen, CATCH, LET_GO],
-      ]),
-      right: work(rest(1), duration, [
-        [rightFace, HOLD, DOOR], [rightScreen, HELD, TOSS], ...lifts(1), [rightScreen, CATCH, LET_GO],
-      ]),
-    }, { ...reach, duration }),
+    animate(ribbon, duration, ribbonSteps),
+    ...(latch ? [animate(latch, duration, [[PINCH + 15, { y: 0 }, "out"], [PINCH + 50, { y: -6 * pull }]])] : []),
   );
   for (const { node, turn, attached, steps, release } of inside) {
     animations.push(run(node, steps));
     if (attached) animations.push(animate(attached, duration, steps));
-    if (turn) animations.push(animate(turn, duration, [[release, { turn: 0 }, "inOut"], [release + 280, { turn: 180 }]], turned));
+    if (turn) animations.push(animate(turn, duration, [[release, { turn: 0 }, "inOut"], [release + 280, { turn: 180 }]]));
   }
+  // The hands are placed once the parts know where they will be.
+  parts.reach({
+    left: work(rest(-1), duration, [
+      [leftFace, HOLD, SLAM + 20], [lensHand, PEEL, LENS_OFF], [ribbonHand, PINCH, UNPLUGGED],
+      ...lifts(-1), [leftScreen, CATCH, LET_GO],
+    ]),
+    right: work(rest(1), duration, [
+      [rightFace, HOLD, DOOR], [rightScreen, HELD, TOSS], ...lifts(1), [rightScreen, CATCH, LET_GO],
+    ]),
+  }, { ...reach, duration });
   // The rubber mats only rest on the front board, so they bounce off as it goes.
   parts.mats.forEach((mat, index) => {
     const [x, r] = MAT_PATHS[index];
@@ -465,17 +450,17 @@ export function takeApart(parts, target) {
     animations.push(run(button, [
       [start, REST, "out"], [start + 250, at({ x: x * 0.8, y, r: spun, s: 1.32 }), "fall"],
       [start + 730, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32 })],
-    ], poseWithin(button)));
+    ]));
   });
   // The hands jerk the console down, and the cartridge stays up and flies out.
   if (cartridge) {
     animations.push(run(cartridge, [
       [HOLD + 20, REST, "in"], [285, at({ y: -34 }), "linear"], [600, at({ x: 60, y: above, r: 34 })],
     ]));
+    const turn = turnCartridge(cartridge, BACK, BACK * 2, { delay: HOLD + 20, duration: 400 });
+    if (turn) animations.push(turn);
   }
 
-  // The drawn boards give way to the real ones while the console shakes.
-  if (drawnBoards) animations.push(animate(drawnBoards, duration, [[HOLD, { opacity: 1 }], [600, { opacity: 0 }]], fade));
 
   const middle = parts.face;
   const toLeft = { x: window.innerWidth * 0.2 };
@@ -493,11 +478,12 @@ export function takeApart(parts, target) {
   }
   playSound("slap", { at: middle, delay: CATCH, note: 4, loudness: 0.4 });
   playSound("fit", { at: middle, delay: STRETCHED, note: -5 });
-  return { animations, duration, path };
+  animations.push(parts.play(duration, path));
+  return { animations: animations.filter(Boolean), duration, path };
 }
 
 export function putTogether(parts, source, looseCartridge) {
-  const { scale, face, lens, ribbon, latch, cartridge, drawnBoards, pull } = parts;
+  const { scale, face, lens, ribbon, latch, cartridge, pull } = parts;
   const duration = REBUILD_DURATION;
   const run = (node, steps, style) => play(node, duration, steps, style);
   const { below, above, aside } = edges(parts);
@@ -564,29 +550,30 @@ export function putTogether(parts, source, looseCartridge) {
   const lensHand = byLens(lensSteps, -1);
   const ribbonHand = byRibbon(ribbonSteps, -1);
   const brings = (side) => inside.filter((part) => part.side === side)
-    .map(({ steps, edge, depth, start, land }) => [top(steps, side, edge, depth), start, land, true]);
+    .map(({ node, steps, edge, start, land }) => [top(steps, side, edge, node), start, land, true]);
 
   const animations = parts.stages.map((stage) => animate(stage, duration, stageSteps));
   animations.push(
-    run(face, faceSteps, poseDoor),
+    run(face, faceSteps),
     run(lens, lensSteps),
-    animate(ribbon, duration, ribbonSteps, poseRibbon),
-    animate(latch.firstChild, duration, [[PLUGGED, { y: -6 * pull }, "in"], [PLUGGED + 30, { y: 0 }]], slide),
-    ...animateArms(parts.arms, parts.armsBehind, {
-      left: work(rest(-1), duration, [
-        [leftScreen, 200, TOSS], ...brings(-1), [leftScreen, CATCH, CATCH + 45], [ribbonHand, PINCH, PLUGGED + 10],
-        [lensHand, LENS.start, LENS.land + 10, true], [leftFace, 2355, TIGHT],
-      ]),
-      right: work(rest(1), duration, [
-        [rightScreen, 200, TOSS], ...brings(1), [rightScreen, CATCH, HOME + 10], [rightFace, FACE, TIGHT, true],
-      ]),
-    }, { ...reach, duration }),
+    animate(ribbon, duration, ribbonSteps),
+    ...(latch ? [animate(latch, duration, [[PLUGGED, { y: -6 * pull }, "in"], [PLUGGED + 30, { y: 0 }]])] : []),
   );
   for (const { node, turn, attached, start, hover, steps } of inside) {
     animations.push(run(node, steps));
     if (attached) animations.push(animate(attached, duration, steps));
-    if (turn) animations.push(animate(turn, duration, [[start, { turn: 0 }], [hover, { turn: 0 }]], turned));
+    if (turn) animations.push(animate(turn, duration, [[start, { turn: 0 }], [hover, { turn: 0 }]]));
   }
+  // The hands are placed once the parts know where they will be.
+  parts.reach({
+    left: work(rest(-1), duration, [
+      [leftScreen, 200, TOSS], ...brings(-1), [leftScreen, CATCH, CATCH + 45], [ribbonHand, PINCH, PLUGGED + 10],
+      [lensHand, LENS.start, LENS.land + 10, true], [leftFace, 2355, TIGHT],
+    ]),
+    right: work(rest(1), duration, [
+      [rightScreen, 200, TOSS], ...brings(1), [rightScreen, CATCH, HOME + 10], [rightFace, FACE, TIGHT, true],
+    ]),
+  }, { ...reach, duration });
   const built = inside.at(-1).land;
   parts.mats.forEach((mat, index) => {
     const [x, r] = MAT_PATHS[index];
@@ -604,7 +591,7 @@ export function putTogether(parts, source, looseCartridge) {
       [land - 430, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32 }), "land"],
       [land - 90, at({ x: x * 0.2, y: y * 0.4, r: spun * 0.2, s: 1.36 }), "in"],
       [land, at({ s: 0.88 }), "out"], [land + 55, at({ s: 1.08 }), "inOut"], [land + 110, REST],
-    ], poseWithin(button)));
+    ]));
   });
   parts.screws.forEach((screw, index) => {
     const [x, y] = SCREW_PATHS[index];
@@ -636,9 +623,10 @@ export function putTogether(parts, source, looseCartridge) {
       // With its animation off, tuck it behind the LCD. The board brings it back.
       : run(cart, [[0, { x: 0, y: 0, opacity: 1 }, "in"], [120, { x: 0, y: 40, opacity: 1 }], [121, { x: 0, y: 40, opacity: 0 }]],
         ({ y, opacity }) => ({ translate: `0 ${y}px`, opacity })));
+    const turn = cartridge && turnCartridge(cart, BACK, BACK * 2, { delay: 210, duration: 350 });
+    if (turn) animations.push(turn);
   }
 
-  if (drawnBoards) animations.push(animate(drawnBoards, duration, [[LENS.land, { opacity: 0 }], [TIGHT, { opacity: 1 }]], fade));
 
   const middle = parts.face;
   playSound("lift", { at: middle, delay: TOSS - 30, loudness: 0.9 });
@@ -653,5 +641,6 @@ export function putTogether(parts, source, looseCartridge) {
   whoosh(LENS.start, LENS.hover, 0.5, { at: { x: window.innerWidth * 0.25 }, loudness: 0.45 });
   ratchet(2380, TIGHT - 5, 8, { at: middle, loudness: 1.8 });
   playSound("slap", { at: middle, delay: TIGHT, note: 1, loudness: 0.45 });
-  return { animations, duration, path };
+  animations.push(parts.play(duration, path));
+  return { animations: animations.filter(Boolean), duration, path };
 }
