@@ -58,6 +58,8 @@
   --shade: #282631;
   --shine: #5f5c6e;
   --print: #d0525f;
+  /* The lettering moulded into the back is too faint in the shell's own shade. */
+  --moulded-ink: #8a8799;
 }
 [data-shell="red"] {
   --case: #dd2f3a;
@@ -1376,7 +1378,7 @@
   font: 600 9px var(--font-mono);
 }
 .back-art .moulded-rating text, .back-art .reverse-stamp {
-  fill: var(--back-edge, var(--edge));
+  fill: var(--moulded-ink, var(--back-edge, var(--edge)));
   text-shadow: 0 1px #fff6;
 }
 .back-art .printed-rating .plate-title { font: 400 16px "Lab Color"; }
