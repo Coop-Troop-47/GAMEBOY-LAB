@@ -1393,6 +1393,7 @@
   transform-origin: 50% 100%;
   pointer-events: none;
 }
+.speaker-plane,
 .speaker-corner {
   position: absolute;
   inset: 0;

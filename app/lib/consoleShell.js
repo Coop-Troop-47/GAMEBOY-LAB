@@ -424,7 +424,10 @@ export function mountShell(rig, model, wide, level = 0) {
   body.dataset.shell = reverse.dataset.shell = handheld.dataset.shell;
   body.style.setProperty("--seam-at", (wide ? side / 2 : side - mould.seam) + "px");
   rig.dataset.turning = "true";
-  rig.append(body, reverse);
+  // The back goes in first. Chromium sorts these planes by splitting one along the
+  // whole line of another, and takes the earlier as the knife. With the side walls
+  // first, their slanted corners drew dark seams across the back.
+  rig.append(reverse, body);
   const planes = [[body, ""], [handheld, ` translateZ(${side/2}px)`],
     [reverse, ` rotateY(180deg) translateZ(${side/2}px)`]];
   // Leave the back of the cartridge just proud of the slot. With the

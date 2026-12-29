@@ -24,14 +24,18 @@ function foldOutline(points) {
 }
 
 export function speakerCorner(body, handheld, depth) {
+  // The corner is cut inside a plane of its own. Chromium drops pieces of a clipped
+  // plane when it sorts it among the others.
+  const plane = document.createElement("div");
+  plane.className = "speaker-plane";
+  plane.style.visibility = "hidden";
   const corner = document.createElement("div");
   corner.className = "speaker-corner dmg";
-  corner.style.visibility = "hidden";
   const real = handheld.classList.contains("real");
   corner.classList.add(real ? "real" : "upright");
   corner.style.setProperty("--outline", handheld.style.getPropertyValue("--outline"));
-  corner.style.transform = `matrix3d(1,0,${-FALL * SLOPE},0,0,1,${-FALL},0,0,0,1,0,0,0,${depth / 2},1)`;
-  corner.style.transformOrigin = SLOPE_X + "px 652px";
+  plane.style.transform = `matrix3d(1,0,${-FALL * SLOPE},0,0,1,${-FALL},0,0,0,1,0,0,0,${depth / 2},1)`;
+  plane.style.transformOrigin = SLOPE_X + "px 652px";
   const cut = x => 652 - (x - SLOPE_X) * SLOPE;
   corner.style.clipPath = `polygon(180px ${cut(180) - 1}px,450px ${cut(450) - 1}px,450px 710px,180px 710px)`;
   const front = [[-100, -100], [450, -100], [450, cut(450)], [-100, cut(-100)]];
@@ -49,7 +53,8 @@ export function speakerCorner(body, handheld, depth) {
     const point = turn.transformPoint({ x: x - middle[0], y: y - middle[1] });
     return [point.x + slots.offsetWidth / 2, point.y + slots.offsetHeight / 2];
   })));
-  body.append(corner);
+  plane.append(corner);
+  body.append(plane);
   let paint, source;
   let visible = false;
   function copySurface() {
@@ -95,7 +100,7 @@ export function speakerCorner(body, handheld, depth) {
       if (folded !== visible) {
         visible = folded;
         handheld.toggleAttribute("data-folded", folded);
-        corner.style.visibility = folded ? "visible" : "hidden";
+        plane.style.visibility = folded ? "visible" : "hidden";
         copyPaint();
       }
       if (!folded) return;

@@ -352,7 +352,7 @@ test("mute turns the right dial on DMG and the left on Color, without stacking a
     assert.equal(Math.sign(roll), side === "right" ? -1 : 1);
     await page.waitForFunction(() => window.getComputedStyle(document.querySelector(".desk-depth")).opacity === "0");
     if (side === "right") {
-      const fold = await page.locator(".speaker-corner").evaluate(node => {
+      const fold = await page.locator(".speaker-plane").evaluate(node => {
         const m = new window.DOMMatrix(node.style.transform);
         return [m.m13, m.m23, node.querySelectorAll(".speaker i").length];
       });
