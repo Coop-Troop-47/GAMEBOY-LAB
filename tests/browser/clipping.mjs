@@ -136,7 +136,11 @@ export function installClipping() {
         for (const [group, from, to, id] of rays.get(ray) ?? []) {
           const place = `${hand < 0 ? "left" : "right"} ${name} and ${group}`;
           if (!sides.has(place)) sides.set(place, { over: 0, under: 0, holds: holds ?? null });
-          if (to === nearest) sides.get(place)[depth > (from + to) / 2 ? "over" : "under"] += 1;
+          const side = depth > (from + to) / 2 ? "over" : "under";
+          if (to === nearest) sides.get(place)[side] += 1;
+          // What the claw holds is between its jaws, and hides the rear one.
+          const isHidden = holds === "deep" || (holds === "face" && group === "lens") || (rays.get(ray) ?? []).some(([one, , top]) => one === holds && top > depth);
+          if (to === nearest && side === "under" && name === "rear" && !isHidden) sides.get(place).cut = (sides.get(place).cut ?? 0) + 1;
           if (depth >= to - TOUCH || (group === "lcd" && isLcdInAir)) continue;
           if (depth <= from + TOUCH && name === "rear" && !under.get(hand).has(group)) continue;
           const key = `${hand < 0 ? "left" : "right"} ${name} and ${id}`;
@@ -154,7 +158,12 @@ export function installClipping() {
         if (was[one] > was[other] && now[other] > now[one] && Math.min(was[one], now[other]) > 2) swaps.push(`${place}, ${one} then ${other}, ${now[other]} spots`);
       }
     }
-    return { swaps, hands: [...found].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`) };
+    // A claw is all on one side of whatever it isn't holding.
+    const splits = [...sides].filter(([place, { cut }]) => cut > 2 && ["palm", "jaw"].some((piece) => {
+      const other = sides.get(place.replace("rear", piece));
+      return other && other.over > 2 && other.over > other.under;
+    })).map(([place, { cut }]) => `${place}, ${cut} spots`);
+    return { swaps, splits, hands: [...found].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`) };
   }
 
   window.clippingNow = (isLcdInAir = false, withHidden = false) => {

@@ -147,11 +147,11 @@ function isOver(track, lcd, { side, centre, size }, covers = armCovers) {
 }
 
 // An arm goes over or under the flying LCD only while it is clear of it on the page, as near
-// as it can to when its grip asks for that. While it holds the LCD, or its ribbon, it has to be over it.
+// as it can to when its grip asks for that. What it holds comes first.
 function sidesOf(poses, tracks, lcds, arm) {
   const wants = poses.map(({ layers }) => (layers?.front === "lcd" ? 1 : 0));
   const isFree = tracks.map((track, i) => !isOver(track, lcds[i], arm));
-  const holds = poses.map(({ layers, open }) => layers && layers.front !== "lcd" && open < GRIPPING);
+  const holds = poses.map(({ layers, open }) => layers && open < GRIPPING);
   let costs = [0, 0];
   const from = wants.map((want, i) => {
     const mayCross = i > 0 && isFree[i] && isFree[i - 1];

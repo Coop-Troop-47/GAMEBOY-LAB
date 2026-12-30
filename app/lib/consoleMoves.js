@@ -233,14 +233,14 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
   };
   const top = (steps, side, edge, node, reach = 0.2) => {
     const x = side * width * reach;
-    return holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], underLcd(node));
+    return Object.assign(holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], underLcd(node)), { side: "under" });
   };
   // The LCD, which flies between its `toss` and its `caught` time.
   const screen = (side, toss, caught) => {
     const [edge, inside] = screenFromAbove ? [[side * 0.7, -1], [side * 0.7, 0]] : [[side, 0], [0, 0]];
-    return holdAt(side, onLcd, edge, inside, (time) => (
+    return Object.assign(holdAt(side, onLcd, edge, inside, (time) => (
       time > toss + 70 && time < caught - 40 ? underLcd() : overAll()
-    ));
+    )), { side: "over", away: screenFromAbove ? 280 : 110 });
   };
   // The free end of the ribbon, pinched by its side. It turns on its other end,
   // which is fixed behind the LCD. The hand is over the LCD but for the time in between.
@@ -302,23 +302,30 @@ const CLEAR = { open: 34, gap: 40, isClear: true };
 const AROUND = { open: 34 };
 const LOOSED = { open: 34, isClear: true };
 const SHUT = { open: 0 };
-const take = (hand, time) => [
-  [time - 95, hand(CLEAR, time), "inOut"], [time - 40, hand(AROUND, time), "in"], [time, hand(SHUT)],
+const take = (hand, time, far = CLEAR) => [
+  [time - 95, hand(far, time), "inOut"], [time - 40, hand(AROUND, time), "in"], [time, hand(SHUT)],
 ];
-const letGo = (hand, time) => [
-  [time, hand(SHUT), "out"], [time + 35, hand(LOOSED, time), "inOut"], [time + 70, hand(CLEAR, time), "swing"],
+const letGo = (hand, time, far = CLEAR) => [
+  [time, hand(SHUT), "out"], [time + 35, hand(LOOSED, time), "inOut"], [time + 70, hand(far, time), "swing"],
 ];
 // With less time than this between two parts, a hand goes straight across.
 const RUSHED = 240;
 // One hand's work: [grip, when it closes, when it opens, whether it brings the part in].
 function work(rest, duration, holds) {
   const isRushed = (index) => index >= 0 && index + 1 < holds.length && holds[index + 1][1] - holds[index][2] < RUSHED;
+  // Between the LCD and what is under it, an arm swings out of reach of the LCD's corners to
+  // get from one side of it to the other.
+  const isCrossing = (hand, other) => hand.side === "over" && other?.[0].side === "under";
   return [
     [0, rest, "land"],
-    ...holds.flatMap(([hand, from, to, brings], index) => [
-      ...(brings ? [[from, hand(SHUT)]] : take(hand, from).slice(isRushed(index - 1) ? 1 : 0)),
-      ...letGo(hand, to).slice(0, isRushed(index) ? 2 : 3),
-    ]),
+    ...holds.flatMap(([hand, from, to, brings], index) => {
+      const away = { ...CLEAR, gap: hand.away };
+      const [comes, goes] = [holds[index - 1], holds[index + 1]].map((other) => isCrossing(hand, other));
+      return [
+        ...(brings ? [[from, hand(SHUT)]] : take(hand, from, comes ? away : CLEAR).slice(isRushed(index - 1) && !comes ? 1 : 0)),
+        ...letGo(hand, to, goes ? away : CLEAR).slice(0, isRushed(index) && !goes ? 2 : 3),
+      ];
+    }),
     [duration, rest],
   ];
 }
@@ -385,7 +392,7 @@ export function takeApart(parts, target) {
   const faceSteps = [
     [0, REST], [OPEN, REST, "in"], [1000, at({ x: 26, y: -34, r: 3, s: 1.06, turn: -36 }), "linear"],
     [DOOR, at({ x: 110, y: -84, r: 13, s: 1.1, turn: -52 }), "linear"],
-    [1400, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
+    [isNarrow(parts.bounds, sizeOf(scale)) ? 1310 : 1400, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
     [duration, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
   ];
   // The right hand slides the LCD clear of its ribbon and the left one unplugs it.
@@ -416,7 +423,7 @@ export function takeApart(parts, target) {
   ];
 
   // While it is in the air the hands take turns to lift out whatever is left.
-  const RIPS = [1550, isWide(parts) ? 1740 : 1690, 1855];
+  const RIPS = [1550, 1730, 1865];
   const RIP_TIME = 135;
   const inside = insideParts(parts).map((part, index) => {
     const side = index % 2 ? 1 : -1;
@@ -533,7 +540,8 @@ export function putTogether(parts, source, looseCartridge) {
   const SHUT_AT = 2025;
   const TIGHT = 2610;
   // The hands take turns to bring in the back shell and the boards, and each lands with a thump.
-  const SECOND = isWide(parts) ? 45 : 0;
+  const isPhone = isWide(parts) || isNarrow(parts.bounds, sizeOf(parts.scale));
+  const SECOND = isPhone ? 45 : 0;
   const LANDS = [[475, 655, 720], [605, 785, 850].map((time) => time + SECOND), [865, 1020, 1085]].slice(0, insideParts(parts).length);
   const thump = (land, side) => [[land, REST, "out"], [land + 30, at({ y: 7, r: side * 0.7, s: 0.985 }), "inOut"], [land + 100, REST]];
   const stageSteps = [
