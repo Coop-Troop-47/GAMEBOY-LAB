@@ -78,14 +78,18 @@ function buildArm(side, length, size) {
 // A hand moves between grips: [milliseconds, grip, easing to the next].
 // A grip is a function of time returning { x, y, angle, open }, so a hand that
 // stays on one grip follows whatever it is holding. It can also give `layers`, how
-// far forward the front of the arm and its rear jaw are among the parts of a console. A
-// hand reaching for a part is already where that part is. See render/workshop.js.
-function handAt(steps, time) {
+// far forward the front of the arm and its rear jaw are among the parts of a console. The
+// jaw goes behind a part only once it is this close to it, until it lets go. See render/workshop.js.
+const NEAR = 5;
+function handAt(steps, time, size) {
   const { from, to, progress } = segmentAt(steps, time);
   const a = from[1](time);
   const b = to[1](time);
   const between = (key) => mix(a[key], b[key], progress);
-  return { x: between("x"), y: between("y"), angle: between("angle"), open: between("open"), layers: b.layers };
+  const [x, y] = [between("x"), between("y")];
+  const isAround = !b.isClear && Math.hypot(x - b.x, y - b.y) < NEAR * size;
+  const layers = b.layers && (isAround ? b.layers : { front: b.layers.front, back: b.layers.front });
+  return { x, y, angle: between("angle"), open: between("open"), layers };
 }
 
 export function restGrip(side, centre, spread, size) {
@@ -127,7 +131,7 @@ export function solveArms(hands, { centre, spread, bend, size, duration, sounds 
     for (let time = 0; time < duration; time += FRAME) frames.push(time);
     frames.push(duration);
     const poses = frames.map((time) => {
-      const hand = handAt(steps, time);
+      const hand = handAt(steps, time, size);
       const angle = hand.angle * Math.PI / 180;
       const wrist = {
         x: -side * (hand.x - centre) - Math.cos(angle) * HAND_LENGTH * size,

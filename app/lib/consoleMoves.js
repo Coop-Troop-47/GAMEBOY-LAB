@@ -152,19 +152,31 @@ function caughtBy(caughtRect, landing, toRect, start, end) {
   return steps.slice(1);
 }
 
+const sizeOf = (scale) => Math.max(0.62, Math.min(1.25, scale));
+// Hands take the sides of a part, or its top edge when there is too little desk beside it.
+function isNarrow({ left, top, width }, size) {
+  const beside = Math.min(left, window.innerWidth - left - width);
+  return beside < 110 * size && top > Math.min(beside, HAND_LENGTH * size);
+}
+
+// How far along the ribbon a hand takes it, and the room the hand needs beside it.
+const FROM_ROOT = 46, BESIDE = 46;
+// How far the LCD slides up or down the page, whichever is nearer, so that a hand gets to the
+// ribbon beside it.
+function clearOfRibbon({ ribbon: { offsetTop, offsetHeight }, pull, lcd, bounds, scale }) {
+  const along = Math.min(offsetHeight - 20, FROM_ROOT);
+  const held = bounds.top + (pull < 0 ? offsetTop + along : offsetTop + offsetHeight - along) * scale;
+  const [down, up] = [held + BESIDE * scale - lcd.top, held - BESIDE * scale - lcd.top - lcd.height];
+  return down < -up ? down : up;
+}
+
 // Where things are on the page while the whole console moves under the hands.
 function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
   const { scale, bounds, width, height } = parts;
   const centre = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
-  const size = Math.max(0.62, Math.min(1.25, scale));
-  // Hands take the sides of a part, or its top edge when there is too little
-  // desk beside it.
-  const narrow = ({ left, top, width: across }) => {
-    const beside = Math.min(left, window.innerWidth - left - across);
-    return beside < 110 * size && top > Math.min(beside, HAND_LENGTH * size);
-  };
-  const faceFromAbove = narrow(bounds);
-  const screenFromAbove = narrow(fullScreen);
+  const size = sizeOf(scale);
+  const faceFromAbove = isNarrow(bounds, size);
+  const screenFromAbove = isNarrow(fullScreen, size);
 
   // A point on a part, both measured from the middle of the console.
   function onPart(steps, [x, y], time) {
@@ -183,12 +195,12 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
   }
   // A hand at the point `edge`, reaching towards `inside`. Both turn with the
   // part, so nothing slides while it is held. `gap` backs the hand away.
-  function grip(side, edge, inside, { open, gap = 0 }) {
+  function grip(side, edge, inside, { open, gap = 0, isClear = false }) {
     const distance = Math.hypot(inside.x - edge.x, inside.y - edge.y) || 1;
     const [dx, dy] = [(inside.x - edge.x) / distance, (inside.y - edge.y) / distance];
     return {
       x: edge.x - dx * gap * size, y: edge.y - dy * gap * size,
-      angle: Math.atan2(dy, -side * dx) * 180 / Math.PI, open,
+      angle: Math.atan2(dy, -side * dx) * 180 / Math.PI, open, isClear,
     };
   }
   // Where a hand works among the parts, which render/workshop.js finds the depth of. The
@@ -204,7 +216,7 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
   // part will be then. The faceplate has the whole console behind it while it is on.
   const face = (steps, side, isOn) => {
     const [edge, inside] = faceFromAbove
-      ? [[side * width * 0.35, height * -0.5], [side * width * 0.35, 0]]
+      ? [[side * width * 0.35, height * -0.5 - 4], [side * width * 0.35, 0]]
       : [[side * width * 0.5, height * -0.13], [0, height * -0.13]];
     return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside,
       (time) => isOn(time) ? overAll("deep") : overAll(parts.face));
@@ -216,8 +228,8 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
     const [edge, inside] = faceFromAbove ? [[x * 0.6, y], [x * 0.6, middle]] : [[x, middle], [0, middle]];
     return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, overAll(parts.lens));
   };
-  const top = (steps, side, edge, node) => {
-    const x = side * width * 0.2;
+  const top = (steps, side, edge, node, reach = 0.2) => {
+    const x = side * width * reach;
     return holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], underLcd(node));
   };
   // The LCD, which flies between its `toss` and its `caught` time.
@@ -228,8 +240,8 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
     ));
   };
   // The free end of the ribbon, pinched by its side. It turns on its other end,
-  // which is fixed behind the LCD.
-  const ribbon = (steps, side) => {
+  // which is fixed behind the LCD. The hand is over the LCD but for the time in between.
+  const ribbon = (steps, side, bared, covered) => {
     const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = parts.ribbon;
     const down = parts.pull < 0 ? 1 : -1;
     const root = [offsetLeft + offsetWidth / 2 - width / 2, offsetTop + (down > 0 ? 0 : offsetHeight) - height / 2];
@@ -238,8 +250,9 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       const [x, y] = rotated([across, along * s], r);
       return onPart([[0, REST], [1, REST]], [root[0] + x, root[1] + y], time);
     };
-    const along = down * (offsetHeight - 20);
-    return holdAt(side, place, [side * offsetWidth / 2, along], [0, along], underLcd(parts.ribbon));
+    const along = down * Math.min(offsetHeight - 20, FROM_ROOT);
+    return holdAt(side, place, [side * offsetWidth / 2, along], [0, along],
+      (time) => overAll(time > bared && time < covered ? parts.ribbon : "top"));
   };
   const reach = {
     centre: centre.x,
@@ -282,14 +295,15 @@ function seatedPath({ lcd, bounds, scale }, stageSteps, from, to) {
 }
 
 // Open and clear of the edge, open around it, and clamped on.
-const CLEAR = { open: 34, gap: 40 };
+const CLEAR = { open: 34, gap: 40, isClear: true };
 const AROUND = { open: 34 };
+const LOOSED = { open: 34, isClear: true };
 const SHUT = { open: 0 };
 const take = (hand, time) => [
   [time - 95, hand(CLEAR, time), "inOut"], [time - 40, hand(AROUND, time), "in"], [time, hand(SHUT)],
 ];
 const letGo = (hand, time) => [
-  [time, hand(SHUT), "out"], [time + 35, hand(AROUND, time), "inOut"], [time + 70, hand(CLEAR, time), "swing"],
+  [time, hand(SHUT), "out"], [time + 35, hand(LOOSED, time), "inOut"], [time + 70, hand(CLEAR, time), "swing"],
 ];
 // With less time than this between two parts, a hand goes straight across.
 const RUSHED = 240;
@@ -305,6 +319,10 @@ function work(rest, duration, holds) {
     [duration, rest],
   ];
 }
+
+// A sideways console's boards are wide, so its hands keep further apart.
+const isWide = ({ width, height }) => width > height;
+const APART = 0.34;
 
 // How far parts travel, in the console's own pixels, before they are off the page.
 function edges({ scale, bounds, width, height }) {
@@ -364,13 +382,13 @@ export function takeApart(parts, target) {
   const faceSteps = [
     [0, REST], [OPEN, REST, "in"], [1000, at({ x: 26, y: -34, r: 3, s: 1.06, turn: -36 }), "linear"],
     [DOOR, at({ x: 110, y: -84, r: 13, s: 1.1, turn: -52 }), "linear"],
-    [1480, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
+    [1400, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
     [duration, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
   ];
   // The right hand slides the LCD clear of its ribbon and the left one unplugs it.
   // It springs back behind the LCD.
-  const HELD = 1235;
-  const PINCH = 1285;
+  const HELD = 1255;
+  const PINCH = 1300;
   const UNPLUGGED = 1400;
   const ribbonSteps = [
     [0, { r: 0, s: 1 }], [PINCH + 15, { r: 0, s: 1 }, "inOut"], [PINCH + 45, { r: 2 * pull, s: 0.99 }, "in"],
@@ -383,7 +401,7 @@ export function takeApart(parts, target) {
   const TOSS = 1540;
   const CATCH = 2200;
   const STRETCHED = 2520;
-  const CLEAR_OF_RIBBON = { y: (pull > 0 ? 46 : -12) * scale };
+  const CLEAR_OF_RIBBON = { y: clearOfRibbon(parts) };
   const loose = shiftRect(lcd, { y: -30 * scale, x: 8 * scale, zoom: 1.1, roll: -7 });
   const caught = { ...shiftRect(target, { zoom: 0.7 }), roll: 360, rim: lcd.rim };
   const LET_GO = STRETCHED + 120;
@@ -396,7 +414,7 @@ export function takeApart(parts, target) {
   ];
 
   // While it is in the air the hands take turns to lift out whatever is left.
-  const RIPS = [1550, 1690, 1855];
+  const RIPS = [1550, isWide(parts) ? 1740 : 1690, 1855];
   const RIP_TIME = 135;
   const inside = insideParts(parts).map((part, index) => {
     const side = index % 2 ? 1 : -1;
@@ -414,9 +432,9 @@ export function takeApart(parts, target) {
   const [leftFace, rightFace] = [byFace(faceSteps, -1, isOn), byFace(faceSteps, 1, isOn)];
   const [leftScreen, rightScreen] = [screen(-1, TOSS, CATCH), screen(1, TOSS, CATCH)];
   const lensHand = byLens(lensSteps, -1);
-  const ribbonHand = byRibbon(ribbonSteps, -1);
+  const ribbonHand = byRibbon(ribbonSteps, -1, HELD + 35, Infinity);
   const lifts = (side) => inside.filter((part) => part.side === side)
-    .map(({ node, steps, edge, start, release }) => [top(steps, side, edge, node), start, release]);
+    .map(({ node, steps, edge, start, release }) => [top(steps, side, edge, node, isWide(parts) && side > 0 ? APART : undefined), start, release]);
 
   const animations = parts.stages.map((stage) => animate(stage, duration, stageSteps));
   animations.push(
@@ -444,7 +462,7 @@ export function takeApart(parts, target) {
     const [x, r] = MAT_PATHS[index];
     const start = RIPS[0] + 20 + index * 25;
     animations.push(run(mat, [
-      [start, REST, "out"], [start + 200, at({ x: x * 0.8, y: -135, r, s: 1.18, tip: MAT_TUMBLES[index] * 0.35 }), "fall"],
+      [start, REST, "out"], [start + 200, at({ x: x * 0.8, y: isWide(parts) ? -50 : -135, r, s: 1.18, tip: MAT_TUMBLES[index] * 0.35 }), "fall"],
       [start + 620, at({ x: x * 2, y: below, r: r * 4, s: 1.18, tip: MAT_TUMBLES[index] })],
     ]));
   });
@@ -511,7 +529,8 @@ export function putTogether(parts, source, looseCartridge) {
   const SHUT_AT = 2025;
   const TIGHT = 2610;
   // The hands take turns to bring in the back shell and the boards, and each lands with a thump.
-  const LANDS = [[475, 655, 720], [605, 785, 850], [865, 1020, 1085]].slice(0, insideParts(parts).length);
+  const SECOND = isWide(parts) ? 45 : 0;
+  const LANDS = [[475, 655, 720], [605, 785, 850].map((time) => time + SECOND), [865, 1020, 1085]].slice(0, insideParts(parts).length);
   const thump = (land, side) => [[land, REST, "out"], [land + 30, at({ y: 7, r: side * 0.7, s: 0.985 }), "inOut"], [land + 100, REST]];
   const stageSteps = [
     [0, REST], ...LANDS.flatMap(([, , land], index) => thump(land, index % 2 ? 1 : -1)),
@@ -520,15 +539,16 @@ export function putTogether(parts, source, looseCartridge) {
     [TIGHT, REST, "out"], [TIGHT + 40, at({ y: 12, s: 0.975 }), "inOut"], [TIGHT + 100, REST], [duration, REST],
   ];
   // Parts are carried in from above the page, straight to their place.
-  const swungIn = (x, r, start, hover, land) => [
+  const swungIn = (x, r, start, hover, land, high = 56) => [
     [0, at({ x, y: above, r })], [start, at({ x, y: above, r }), "land"],
-    [hover, at({ x: x * 0.03, y: -56, r: r * 0.12, s: 1.05 }), "slam"], [land, REST], [duration, REST],
+    [hover, at({ x: x * 0.03, y: -high, r: r * 0.12, s: 1.05 }), "slam"], [land, REST], [duration, REST],
   ];
   // The right hand slams the faceplate shut and the left one sets the lens in it.
   const FACE = 1785;
   const faceSteps = swungIn(aside * 0.45, 58, FACE, 1950, SHUT_AT);
   const LENS = { start: 1900, hover: 2110, land: 2185 };
-  const lensSteps = swungIn(-aside * 0.45, -58, LENS.start, LENS.hover, LENS.land);
+  // Lower where a hand holds the top of the faceplate.
+  const lensSteps = swungIn(-aside * 0.45, -58, LENS.start, LENS.hover, LENS.land, isNarrow(parts.bounds, sizeOf(parts.scale)) ? 8 : 56);
   // The hands throw the LCD up, build the inside of the console while it turns
   // over, then catch it. The right one holds it clear of its ribbon, then presses it
   // home.
@@ -537,7 +557,7 @@ export function putTogether(parts, source, looseCartridge) {
   const CATCH = 1255;
   const HOME = 1640;
   const loose = shiftRect(plainRect(source), { y: -26 * scale, zoom: 0.98, roll: -5 });
-  const clear = (pull > 0 ? 46 : -20) * scale;
+  const clear = clearOfRibbon(parts);
   const caught = shiftRect(lcd, { y: clear, zoom: 1.08, roll: -360 });
   const toss = thrown(loose, caught, READY, TOSS, CATCH);
   const path = [
@@ -568,9 +588,9 @@ export function putTogether(parts, source, looseCartridge) {
   const [leftFace, rightFace] = [byFace(faceSteps, -1, isOn), byFace(faceSteps, 1, isOn)];
   const [leftScreen, rightScreen] = [screen(-1, TOSS, CATCH), screen(1, TOSS, CATCH)];
   const lensHand = byLens(lensSteps, -1);
-  const ribbonHand = byRibbon(ribbonSteps, -1);
+  const ribbonHand = byRibbon(ribbonSteps, -1, -Infinity, PLUGGED + 37);
   const brings = (side) => inside.filter((part) => part.side === side)
-    .map(({ node, steps, edge, start, land }) => [top(steps, side, edge, node), start, land, true]);
+    .map(({ node, steps, edge, start, land }) => [top(steps, side, edge, node, isWide(parts) ? APART : undefined), start, land, true]);
 
   const animations = parts.stages.map((stage) => animate(stage, duration, stageSteps));
   animations.push(

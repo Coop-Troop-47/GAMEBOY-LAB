@@ -294,8 +294,12 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
   them from the desk up, and each loose part is lifted until all of it is in front of every
   earlier part it overlaps. The view has no perspective, so lifting never shows. A new part
   needs only a place in `ORDER`. `tip` in a pose tumbles a loose part.
-- In the closed case only the LCD is loose (`LCD_SLACK` in `consoleMoves.js`), and the case's
-  walls stop it. Everything else is fixed to the case and moves with it.
+- In the closed case the LCD is loose (`LCD_SLACK` in `consoleMoves.js`), and the case's walls
+  stop it. The boards rattle by up to `SHAKE.room`, which is all the room they have. The buttons
+  fill their holes, so they move with the case.
+- A hand stays in front of the parts. Only its rear jaw goes behind the one it takes, once it is
+  `NEAR` (`robotArms.js`), and that part is lifted to make room. The LCD slides off its ribbon
+  before a hand reaches for it. The clipping tests in `arms.test.mjs` check parts and hands.
 - `tests/browser/clipping.mjs` looks through every solid and lists parts that fill the same
   space. The arms tests use it on both consoles and every layout, 20 ms at a time.
 - Prints are painted from SVG once, at the size they are seen. Those facing away wait until

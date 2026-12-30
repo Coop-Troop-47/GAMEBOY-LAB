@@ -72,7 +72,7 @@ function areaOn(part) {
 // has none of that, so they sit back until the console turns.
 function tuckOf(item, [width, height]) {
   const { part, seat } = item;
-  if (part.layer === "inside" || /^(case|lens)/.test(part.id) || part.group === "back" || part.id.startsWith("screw")) return null;
+  if (part.layer === "inside" || /^(case|lens)/.test(part.id) || (part.group === "back" && part.id !== "power-switch") || part.id.startsWith("screw")) return null;
   const { shape } = item;
   let [left, right, top, bottom] = [0, 0, 0, 0];
   for (let i = 0; i < shape.points.length; i += 3) {

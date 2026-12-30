@@ -123,6 +123,7 @@ function outside(form, shell) {
 const GROUPS = {
   "case-front": "face", "speaker-cloth": "face", infrared: "face", "case-back": "back", "battery-door": "back", "door-lip": "back", "door-latch": "back",
   "screen-surround": "main-board", lamp: "main-board", "lamp-leg-1": "main-board", "lamp-leg-2": "main-board", volume: "main-board",
-  "power-switch": "main-board", "phones-port": "main-board", "dc-port": "main-board", "link-port": "main-board", "link-tongue": "main-board",
+  // Its cap slides in the case.
+  "power-switch": "back", "phones-port": "main-board", "dc-port": "main-board", "link-port": "main-board", "link-tongue": "main-board",
 };
 export const cgbParts = ({ form = "real", shell = "grape" } = {}) => (form === "wide" ? wideParts("cgb", shell) : outside(form, shell)).map((part) => ({ group: GROUPS[part.id] ?? part.id, ...part }));

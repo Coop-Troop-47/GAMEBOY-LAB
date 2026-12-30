@@ -754,6 +754,8 @@ test("a console held sideways comes apart and goes back together too", async (t)
   assert.equal(await page.locator(".solid-console").count(), 1);
 });
 
+// When the LCD is off the hands, or they are throwing it.
+const IN_AIR = { "Screen only": [1405, 2200], "Show console": [330, 1255] };
 for (const [form, options] of [["desk", {}], ["upright phone", { viewport: { width: 390, height: 844 }, ...PHONE }], ["sideways phone", { viewport: { width: 844, height: 390 }, ...PHONE }]]) {
   test(`no two parts go through each other as the arms work, ${form}`, async (t) => {
     for (const model of ["dmg", "cgb"]) {
@@ -772,17 +774,19 @@ for (const [form, options] of [["desk", {}], ["upright phone", { viewport: { wid
         await page.getByRole("button", { name, exact: true }).first().click();
         await page.locator(".workshop").waitFor({ state: "attached" });
         // The console whole, at the start of one move and the end of the other.
-        await page.evaluate(async (time) => {
+        await page.evaluate(async ([time, inAir]) => {
           for (const animation of window.movingNow()) {
             animation.pause();
             animation.currentTime = time;
           }
           await window.twoFrames();
           window.takeHome();
-        }, name === "Screen only" ? 0 : LENGTH - 1);
-        const poses = await stepThrough(page, (time) => ({ time, ...window.clippingNow() }), 20);
+          window.inAir = inAir;
+        }, [name === "Screen only" ? 0 : LENGTH - 1, IN_AIR[name]]);
+        const poses = await stepThrough(page, (time) => ({ time, ...window.clippingNow(time > window.inAir[0] && time < window.inAir[1]) }), 20);
         const clips = poses.flatMap(({ time, pairs }) => pairs.map((pair) => `${time}: ${pair.parts}, ${pair.deep.toFixed(1)} deep at ${pair.at}`));
         assert.deepEqual(clips, [], `${model}, ${name}: parts go through each other`);
+        assert.deepEqual(poses.flatMap(({ time, hands }) => hands.map((hand) => `${time}: ${hand}`)), [], `${model}, ${name}: a hand goes through a part`);
         assert.deepEqual([...new Set(poses.flatMap(({ cut }) => cut))], [], `${model}, ${name}: parts come too near to be drawn`);
       }
       await page.close();

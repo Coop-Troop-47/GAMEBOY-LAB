@@ -31,6 +31,11 @@ const LOOSE = 12;
 // Moved this far, something has left its shadow.
 const DESK = 40;
 const DOOR = 1300;
+// The boards follow the case's jolts this many milliseconds late, as far as the case leaves
+// them room to: about a third of a millimetre. The buttons fill their holes, so they have none,
+// and the Color's cartridge socket lies against its shield, so its board can hardly go up.
+const SHAKE = { late: 38, room: 1.5, up: { dmg: 1.5, cgb: 0.4 } };
+const SHAKEN = /^(mat-|ribbon)|^(main|front)-board$/;
 const RESTING = { front: "top", back: "top" };
 const PLACE = { x: 0, y: 0, r: 0, s: 1, turn: 0, tip: 0 };
 function pieceOf(group, items, { width, height, bounds, scale }) {
@@ -116,6 +121,13 @@ export function openConsole(view, frame) {
   const room = { width, height, bounds, scale };
   const groups = Map.groupBy(items.filter(({ part }) => !part.live && part.id !== "screen-surround"), ({ part }) => part.group);
   const pieces = new Map([...groups].map(([group, list]) => [group, pieceOf(group, list, room)]));
+  function shakenBy(time) {
+    const now = stand.placeAt(time), then = stand.placeAt(Math.max(0, time - SHAKE.late));
+    const [x, y] = [then.x - now.x, then.y - now.y], by = Math.min(1, SHAKE.room / (Math.hypot(x, y) || 1));
+    // Across the case, however far it is turned.
+    const angle = -now.r * Math.PI / 180, [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return move((x * cos - y * sin) * by, Math.max(-SHAKE.up[model], (x * sin + y * cos) * by));
+  }
   const piece = (group) => {
     if (!pieces.has(group)) pieces.set(group, pieceOf(group, [], room));
     return pieces.get(group);
@@ -138,7 +150,7 @@ export function openConsole(view, frame) {
       from.className = hand < 0 ? "arm-left" : "arm-right";
       return Object.fromEntries(Object.entries(armPieces(length, k)).map(([name, { box, markup }]) => {
         const { canvas: sheet, area } = paintArt(from, markup, box, k * density, [0, 0], "arm-part");
-        return [name, { name, hand, texture: stage.picture(sheet), area }];
+        return [name, { name, hand, texture: stage.picture(sheet), area, sheet }];
       }));
     });
     from.className = "";
@@ -146,6 +158,8 @@ export function openConsole(view, frame) {
     shadow = { texture: stage.picture(sheet), area };
     from.remove();
   }
+
+  const frameAt = ({ tracks }, time) => Math.min(tracks.length - 1, Math.round(time / FRAME));
 
   // How far towards the player each piece has to come so that it is in front of whatever is
   // under it, and how near the LCD, the hands and the desk are then.
@@ -164,6 +178,8 @@ export function openConsole(view, frame) {
     const rows = [...pieces.values()].filter((each) => each.items.length && !each.isGone(time)).sort((a, b) => a.level - b.level);
     // The screws come out of the back, so they are behind everything.
     const boxes = new Map(rows.map((each) => [each, each.room(places.get(each))]));
+    // A hand gets room behind what it is about to hold, over whatever that lies on.
+    const held = new Set(arms.map((arm) => arm.poses[frameAt(arm, time)].layers?.back));
     const floor = Math.min(...rows.filter(({ level }) => level).map((each) => boxes.get(each)[2][0]));
     let desk = floor - GAP;
     for (const each of rows) {
@@ -176,7 +192,7 @@ export function openConsole(view, frame) {
       }
       if (each.level > LCD_LEVEL && screen === null) screen = lay(lcdBox, isLoose, isLoose);
       // The ribbon comes out over its board once the LCD is off it.
-      lifts.set(each, lay(box, each.group === "ribbon" ? isLoose : !each.isHome(time)));
+      lifts.set(each, lay(box, each.group === "ribbon" ? isLoose : held.has(each) || !each.isHome(time)));
     }
     screen ??= lay(lcdBox, isLoose, isLoose);
     const lcdAt = lcdBox[2][0] + screen, top = Math.max(...below.map((each) => each.top)) + GAP;
@@ -190,7 +206,7 @@ export function openConsole(view, frame) {
   // The pieces of both arms at one moment, what they hold with first.
   function handsAt(time, page, nearness) {
     const both = arms.map(({ side: hand, centre, size: k, poses, tracks }, i) => {
-      const n = Math.min(tracks.length - 1, Math.round(time / FRAME));
+      const n = frameAt(arms[i], time);
       const { upper, forearm, hand: palm, open } = tracks[n];
       const { front, back } = Object.fromEntries(Object.entries(poses[n].layers ?? RESTING).map(([key, name]) => [key, nearness(name)]));
       const art = textures[i], z = front;
@@ -223,7 +239,8 @@ export function openConsole(view, frame) {
     const seen = (view, by = 0) => times(sight, move(0, 0, by), view);
     const desk = times(page, move(bounds.left, bounds.top), size(scale, scale));
     const base = times(desk, stand.matrix(time), restOf(side));
-    const places = new Map([...pieces.values()].map((each) => [each, times(base, each.matrix(time))]));
+    const shaken = times(base, shakenBy(time));
+    const places = new Map([...pieces.values()].map((each) => [each, times(SHAKEN.test(each.group) ? shaken : base, each.matrix(time))]));
     const screen = valuesAt(path, time);
     // Nothing inside shows through a solid case until it is opened, or shaken so that the
     // LCD leaves a gap. It follows each jolt a little late.
