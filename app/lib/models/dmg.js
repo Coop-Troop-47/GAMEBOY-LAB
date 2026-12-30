@@ -40,11 +40,11 @@ const past = (x, y) => (x - 224) * 90 / 173 + y - 652;
 const FALL = .34;
 
 // Sockets and wheels in the sides: how far down, and how far behind the face.
-const LINK = [128, -84], VOLUME = [228, -76], CONTRAST = [200, -51], DC = [112, -86], SWITCH = [68, -33];
+const LINK = [128, -84], VOLUME = [228, -76], CONTRAST = [200, -51], DC = [118, -86], SWITCH = [68, -75.5];
 // The headphone socket is on the parting line, half in each half of the case.
 const PHONES = { x: 189, z: -SEAM, r: 12.5 };
 // The screws all sit at one depth, so the lower two are deeper in the thicker part.
-const SCREWS = [[24, 61], [373, 61], [24, 282], [373, 282]], WELL = { r: 11, sink: 10 };
+const SCREWS = [[33, 80], [360, 80], [33, 300], [360, 300]], WELL = { r: 11, sink: 10 };
 
 // The battery door and the finger notch over it.
 const HATCH = { x: [50, 347], y: [354, 632], notch: { x: [161, 236], y: [299, 354] } };
@@ -68,6 +68,7 @@ function outside(form, shell) {
       { wall: "right", path: mouth(LINK, 60, 31, 7) },
       { wall: "right", path: rect(VOLUME[0] - 27, -87.5, 54, 21, 2) },
       { wall: "left", path: circle(...DC, 10) },
+      { wall: "top", path: slotIn(SWITCH, 52, 18, 3) },
     ],
     sockets: [PHONES],
   });
@@ -82,7 +83,6 @@ function outside(form, shell) {
           ...at.slots.map(([x, y]) => plain(pill(x, y, at.slot[0], 8, 90 + at.slot[1])))],
         sideHoles: [
           { wall: "left", path: slotIn(CONTRAST, 54, 19) },
-          { wall: "top", path: slotIn(SWITCH, 52, 30, 3) },
         ],
         sockets: [PHONES],
       }),
@@ -124,8 +124,8 @@ function outside(form, shell) {
     { id: "contrast", layer: "outside", at: [30, CONTRAST[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[36, -59.5], [36, -41.5]] } },
     {
       id: "power-switch", layer: "outside", colour: "#36354a", sides: "#23212d",
-      mesh: blocks(facing.top, [{ path: rect(43, -47, 50, 28, 2), w: [-14, -8] },
-        ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(45 + i * 5, -45, 4.95, 24), w: [-8, i % 2 ? 1 : 3] }))]),
+      mesh: blocks(facing.top, [{ path: rect(43, -83, 50, 16, 2), w: [-14, -8] },
+        ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(45 + i * 5, -81, 4.95, 12), w: [-8, i % 2 ? 1 : 3] }))]),
     },
     {
       id: "link-port", layer: "outside", colour: "#a4a2a8", sides: "#1a1921",

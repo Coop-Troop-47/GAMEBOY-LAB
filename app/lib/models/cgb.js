@@ -11,7 +11,7 @@ import { casePath, CGB_LENS } from "../caseShape";
 const WIDTH = 358, HEIGHT = 612, SEAM = 30;
 const PROFILE = [[0, 59], [99, 59], [107, 83], [114, 90], [124, 92], [280, 92], [304, 94], [360, 108], [406, 120], [442, 125], [469, 126], [496, 124],
   [525, 118], [552, 109], [565, 103], [578, 94], [584, 85], [589, 75], [592.5, 67], [594, 59], [612, 59]];
-const LINK = [164, -45], VOLUME = [222, -42], POWER = [168, -40.5], EYES = [70, -11.5];
+const LINK = [155, -45], VOLUME = [222, -42], POWER = [168, -40.5], EYES = [78, -11.5];
 const GLASS = -11, LEAN = [0, 2.4];
 // In the underside, behind the parting line: headphones, then the 3 volt supply.
 const SOCKETS = [{ x: 199, z: -45, r: 9 }, { x: 146, z: -45, r: 6.5 }];

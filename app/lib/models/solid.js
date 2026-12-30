@@ -462,7 +462,9 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
   }
   // The top, with the notch cut out of it.
   const top = rows[0].slice(0, notch + 1).concat([[slot.from, 0, -slot.floor], [slot.to, 0, -slot.floor]], rows[0].slice(notch + 1));
-  for (const part of fill(top.map(([x, , z]) => [x, z]))) make.face(part.map(([x, z]) => [x, 0, z]), [0, -1, 0]);
+  const lid = top.map(([x, , z]) => [x, z]);
+  if (sideHoles.some((hole) => hole.wall === "top")) wall(make, "top", lid, sideHoles, width, height);
+  else for (const part of fill(lid)) make.face(part.map(([x, z]) => [x, 0, z]), [0, -1, 0]);
   // Below `foot`, or at the very bottom, the underside runs straight back from the parting
   // line to a flat back. It is made in bands, those that share a socket in one piece.
   const heel = rows[footed], rise = heel[0][1], deep = depth(rise);

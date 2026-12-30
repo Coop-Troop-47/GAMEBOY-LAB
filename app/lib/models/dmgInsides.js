@@ -54,6 +54,6 @@ export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, selec
     ...mat("mat-ab", [pill((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, between + 72, 72, slant)], [[...a, 18], [...b, 18]], [LCD, 39, 30], ["#e6dfcd", "#bbb29c"]),
     ...mat("mat-meta", [select, start].map(([x, y]) => pill(x, y, 65, 32, -25)), [[...select, 10], [...start, 10]], [LCD, 39, 30], ["#c9c6cf", "#8f8a98"]),
     ...cells(batteries.map((cell) => ({ ...cell, at: 101 }))),
-    ...boardPosts(posts.filter(([x, y]) => Math.hypot(x - 317, y - 584) > 70), "front-board", -6, LCD, 5.3), ...casePosts([[24, 61], [373, 61], [24, 282], [373, 282]], 66, 104),
+    ...boardPosts(posts.filter(([x, y]) => Math.hypot(x - 317, y - 584) > 70), "front-board", -6, LCD, 5.3), ...casePosts([[33, 80], [360, 80], [33, 300], [360, 300]], 66, 104),
   ];
 }

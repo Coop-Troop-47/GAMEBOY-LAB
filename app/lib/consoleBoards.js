@@ -199,7 +199,7 @@ const DMG_BACK_BASE = `
   ${dots("hole", 21, [[1586, 1204], [1582, 1332], [1580, 1460]])}`;
 const DMG_MAIN_BACK = fit({ x: -26, y: 3.2, sx: 0.2287, sy: 0.2347 }, boardSide(DMG_BACK_BASE, [
   tall(16, "metal", [496, 648, 92, 208], `${lifted("metal", 496, 648, 92, 208, 44)}${lines("shine", "M514 700V800", 9)}${upright(536, 752, 28, "4.194304", "stamp")}`),
-  tall(26, "metal", [1424, 46, 352, 202], `${lifted("metal", 1424, 90, 352, 158, 8)}${box("chip", 1536, 138, 166, 42, 4)}${box("rubber", 1620, 46, 72, 46, 6)}${box("rubber", 1622, 142, 78, 34, 4)}`),
+  tall(26, "metal", [1372, 46, 352, 202], `${lifted("metal", 1372, 90, 352, 158, 8)}${box("chip", 1484, 138, 166, 42, 4)}${box("rubber", 1568, 46, 72, 46, 6)}${box("rubber", 1570, 142, 78, 34, 4)}`),
   tall(18, "rubber", [636, 826, 156, 82], can(640, 826, 152, 82)), tall(18, "rubber", [636, 1000, 152, 80], can(636, 1000, 152, 80)),
   tall(7, "chip", [686, 445, 394, 280], `${chip(686, 445, 394, 280, "xy", 17.5, `${label(884, 566, 44, "DMG-CPU", "etch")}${label(884, 612, 40, "LR35902", "etch")}${label(884, 656, 36, "8907 D", "etch")}<circle class="facet" cx="732" cy="490" r="19" stroke-width="5"/>`, 62)}`),
   tall(30, "metal", [40, 388, 320, 266], `${lifted("metal", 40, 388, 320, 266, 14, 12)}${box("pcb-dark", 98, 494, 36, 34)}${lines("facet", "M300 392V650M230 430H248V452M230 582H248V600", 6)}`),
@@ -312,7 +312,7 @@ const CGB_BACK = fit({ x: -2, y: 15, sx: 0.3172, sy: 0.304 }, boardSide(CGB_BACK
   tall(22, "rubber", [850, 1692, 136, 136], `${dot("rubber", 918, 1760, 68)}${dot("ir-dark", 918, 1760, 46)}${lines("shine", "M880 1744A42 42 0 0 1 910 1720", 7)}`, true),
   tall(5, "chip", [420, 374, 282, 200], `${chip(420, 374, 282, 200, "xy", 10, `${label(560, 440, 32, "CPU CGB", "etch")}${label(560, 492, 24, "JAPAN", "etch")}${label(560, 526, 26, "9835 I", "etch")}<circle class="facet" cx="454" cy="406" r="12" stroke-width="4"/><circle class="facet" cx="670" cy="530" r="12" stroke-width="4"/>`, 26)}`),
   tall(20, "metal", [1016, 392, 122, 148], `${lifted("metal", 1016, 392, 122, 148, 6)}${lines("facet", "M1040 396V536M1060 430H1100M1060 500H1100", 5)}`),
-  tall(19, "slot", [62, 780, 1004, 270], `
+  tall(42, "slot", [62, 780, 1004, 270], `
   <path class="slot" d="M62 792H170L176 780H968L984 792H1066V950H1064V1040H966L960 1050H164V1040H66V950H62Z"/><path class="slot-face" d="M204 850H950V1010H204Z"/>
   ${lines("slot-edge", "M166 784V1044M204 850V1040M978 790V1044M204 850H978M66 900H166M66 976H166M978 900H1064M978 976H1064", 5)}${lines("shine", "M186 800H950", 7)}${dots("hole", 16, [[94, 842], [1034, 836]])}`),
   tall(18, "metal", [60, 1092, 84, 84], `${capacitor(102, 1134, 42)}`, true),
@@ -372,7 +372,7 @@ const DMG_LCD_BACK = {
 // case screws to them, in shell coordinates.
 const DMG_MAIN = { front: boardSide(DMG_MAIN_FRONT), back: DMG_MAIN_BACK };
 const DMG_JACK = { front: DMG_JACK_FRONT, back: DMG_JACK_REAR };
-const DMG_POSTS = [[40, 44], [357, 44], [40, 330], [357, 330], [44, 612], [292, 612]];
+const DMG_POSTS = [[33, 80], [360, 80], [33, 300], [360, 300], [315, 490]];
 const CGB_POSTS = [[36, 46], [322, 46], [30, 296], [328, 296], [40, 540], [318, 540]];
 const speakerWires = (path) => lines("wire-yellow", path);
 // Outside a phone the contacts sit where they do on the real boards, so the

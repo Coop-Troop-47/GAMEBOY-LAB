@@ -268,7 +268,7 @@ the DMG, 4.59 on the GBC. z is 0 at the front face and negative behind it.
 | Board behind the buttons, and its thickness | 9.7 \*, 1.2 | 7.2 \*, 1.0 |
 | Main board, and its thickness | 15.9, 1.0 | the same board |
 | Headphone socket | 15, on the seam | 9.8 \* |
-| Cartridge connector | 16.9 to 25.5 \* | 8.2 to 12.4 \* |
+| Cartridge connector | 16.9 to 25.5 \* | 8.2 to 17.4 \* |
 | Batteries | four AA, 14.5 across, 50 long | two AA, the same |
 
 A star marks an estimate. Outside sizes, board thicknesses and batteries are published
@@ -287,7 +287,9 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
 - A button, its rim, its hole, its rubber and its board pad share one centre: the spot its
   layout gives it. `settled` in `consoleBoards.js` moves the pads there from where the board's
   photograph has them, up to a millimetre away. The DMG's A and B are placed from its D-pad
-  by the DMGC-IPS-01 replacement board file and the front view of patent USD318884.
+  by the DMGC-IPS-01 replacement board file and the front view of patent USD318884. The same
+  file and the patents (USD416291 for the GBC) place the DMG's case screws, posts, power
+  switch and DC socket, and the GBC's link port, IR window and cartridge connector.
 - While the arms work, rubber lies on its board and rises with it, and buttons and boards lag
   the case's jolts (`RATTLE` in `render/workshop.js`). `tip` in a pose tumbles a loose part.
 - Prints are painted from SVG once, at the size they are seen. Those facing away wait until

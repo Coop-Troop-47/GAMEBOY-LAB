@@ -466,8 +466,13 @@ test("a turning console ends exactly as it lies, with its cartridge at the same 
       const [clock] = document.querySelector(".handheld").getAnimations().filter(({ effect }) => !effect.getKeyframes().length);
       clock.pause();
       clock.currentTime = clock.effect.getComputedTiming().endTime - 0.01;
-      await window.twoFrames();
-      const held = window.lying();
+      // The console may still be gliding aside for the drawer.
+      let held;
+      for (let still = 0, before; still < 5; before = String(held.console)) {
+        await window.twoFrames();
+        held = window.lying();
+        still = String(held.console) === before ? still + 1 : 0;
+      }
       clock.play();
       return held;
     });
