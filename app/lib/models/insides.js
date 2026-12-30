@@ -1,4 +1,5 @@
 import { batteryArt } from "../batteries";
+import { meeting } from "./controls";
 import { circle, polygon, rect, rings } from "./solid";
 
 // What the insides of both consoles are made of. The flat drawing of each board, with its
@@ -107,9 +108,9 @@ export const boardPosts = (points, group, near, at, thick) => points.flatMap(([x
     art: [{ face: "back", box: [-7, -7, 14, 14], markup: '<path d="M-4 0H4M0 -4V4" stroke="#2b2937" stroke-width="2"/>' }] },
 ]);
 // The two halves of the case meet inside its screws.
-export const casePosts = (points, seam, floor) => points.flatMap(([x, y], i) => [
-  { id: `case-post-${i + 1}`, group: "face", layer: "inside", at: [x, y, 0], colour: "var(--deep, var(--film, var(--case)))", clear: true, lathe: { axis: "z", profile: [[8, -seam], [8, -4]] } },
-  { id: `back-post-${i + 1}`, group: "back", layer: "inside", at: [x, y, 0], colour: "var(--back-deep, var(--back-film, var(--back, var(--case))))", clear: true, lathe: { axis: "z", profile: [[9.5, -floor], [9.5, -seam]] } },
+export const casePosts = (screws, seam, mm) => screws.map((at) => [...at, meeting(at[2], seam, mm)]).flatMap(([x, y, floor, meet], i) => [
+  { id: `case-post-${i + 1}`, group: "face", layer: "inside", at: [x, y, 0], colour: "var(--deep, var(--film, var(--case)))", clear: true, lathe: { axis: "z", profile: [[8, -meet], [8, -4]] } },
+  { id: `back-post-${i + 1}`, group: "back", layer: "inside", at: [x, y, 0], colour: "var(--back-deep, var(--back-film, var(--back, var(--case))))", clear: true, lathe: { axis: "z", profile: [[9.5, -floor + .5], [9.5, -meet]] } },
 ]);
 
 // The paper cone on the front of a speaker.

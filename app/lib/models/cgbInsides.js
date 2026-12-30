@@ -1,5 +1,6 @@
 import { BATTERY_CONTACTS, CGB_FRONT_TRACE, CGB_GUIDES, CGB_PADS, consoleInsides, halfway, REAL_CGB_TRACE, settled } from "../consoleBoards";
 import { bitten, board, boardPosts, casePosts, cells, cone, mat, place } from "./insides";
+import { CASE_SCREWS, MM } from "./controls";
 import { circle, rect } from "./solid";
 
 const WIDTH = 358, HEIGHT = 612, AT = 33, THICK = 4.6;
@@ -53,6 +54,6 @@ export function cgbInsides(form, { window: [sx, sy], picture: [across, down], dp
     ...mat("mat-meta", [guide(2)], [[...pads[3], 9], [...pads[4], 9]], depths, black),
     ...pegs.map(([x, y], i) => inside(`mat-peg-${i + 1}`, ["mat-dpad", "mat-ab", "mat-meta"][i >> 1], (i >> 1 === 2 ? black : colours)[1], { lathe: { axis: "z", profile: [[4, -AT - .5], [4, -29]] } }, { at: [x, y, 0] })),
     ...cells(batteries.map((cell, i) => ({ ...cell, at: [77, 86][i] })), (start) => (start ? "back" : "main-board")),
-    ...boardPosts(posts.filter(([x, y]) => Math.hypot(x - speaker[0], y - speaker[1]) > 60), "main-board", -6, AT, THICK), ...casePosts([[26, 66], [332, 66], [26, 267], [332, 267]], 30, 38.5),
+    ...boardPosts(posts.filter(([x, y]) => Math.hypot(x - speaker[0], y - speaker[1]) > 60), "main-board", -6, AT, THICK), ...casePosts(CASE_SCREWS.cgb, 30, MM.cgb),
   ];
 }

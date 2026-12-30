@@ -2,14 +2,13 @@ import { consoleInsides } from "../consoleBoards";
 import { flush, moulded, onSide, reversed, rim, word } from "./art";
 import { collar as cgbCollar, frontArt as cgbFront, LAMP_ON_BALL, lensArt as cgbLens } from "./cgbPrints";
 import { collar as dmgCollar, bar, DOOR, frontArt as dmgFront, lensArt as dmgLens, scoop, seam, well } from "./dmgPrints";
-import { button, CGB_PAD, CGB_TONES, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, rubber, screw } from "./controls";
+import { button, CASE_SCREWS, CGB_PAD, CGB_TONES, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, MM, rubber, screw, wellsOf } from "./controls";
 import { board, boardPosts, casePosts, cells, mat } from "./insides";
 import { blocks, caseBack, caseFront, circle, cross, facing, lensPath, mouth, panel, pill, rect, slotIn } from "./solid";
 
 // Both consoles in the sideways case of a phone held flat. No real console has this
 // shape, so its depths are our own: half as deep as a Game Boy, with the seam half way.
 const WIDTH = 700, HEIGHT = 300, SIDE = 78, SEAM = 39, GLASS = -13, DEEP = 17;
-const SCREWS = [[30, 34], [670, 34], [44, 260], [656, 260]], WELL = { r: 11, sink: 10 };
 const HATCH = { x: [220, 480], y: [156, 268], notch: { x: [332, 368], y: [144, 156] } };
 const SLOT = { from: 223, to: 477, foot: 109, floor: 48 };
 // The front board, the Game Boy's second one behind it, and the batteries.
@@ -64,7 +63,7 @@ function insides(model, at) {
     ...mat("mat-ab", [pill((at.a[0] + at.b[0]) / 2, (at.a[1] + at.b[1]) / 2, between + 66, 66, slant)], [[...at.a, 20], [...at.b, 20]], depths, colours[1]),
     ...mat("mat-meta", [SELECT, START].map((spot) => pill(...spot, 62, 34, at.tilt)), [[...SELECT, 11], [...START, 11]], depths, colours[2]),
     ...cells(batteries.map((cell) => ({ ...cell, at: CELLS }))),
-    ...boardPosts(POSTS, back, -6, FRONT, THICK), ...casePosts(SCREWS, SEAM, SIDE - WELL.sink),
+    ...boardPosts(POSTS, back, -6, FRONT, THICK), ...casePosts(CASE_SCREWS.wide, SEAM, MM.dmg),
   ];
 }
 
@@ -80,7 +79,7 @@ function backArt(model) {
       ${word("GAME BOY", -128, 21, "16px/1 'Lab Color'", ink)}${word("COLOR", -55, 21, "16px/1 'Lab Playful'", ink)}
       ${line("MODEL NO. CGB-001", 40, 21)}${line("RATING : DC3V 0.6W", -128, 40)}${line("© 1998 Nintendo", 40, 40)}${line("BATTERY : LR6 (AA) ×2", -128, 51)}${line("MADE IN JAPAN   CGB-JPN", -128, 110)}
       <path fill="none" stroke="#a9a6b8" d="M-128 26H128M-128 60H126M-128 67H121M-128 74H128M-128 81H124M-128 88H127M-128 95H62"/>`;
-  return reversed(WIDTH, `<g transform="translate(108 92) scale(${size})">${plate}</g>${seam("M216 14V116M484 14V116")}${SCREWS.map(well).join("")}`);
+  return reversed(WIDTH, `<g transform="translate(108 92) scale(${size})">${plate}</g>${seam("M216 14V116M484 14V116")}${CASE_SCREWS.wide.map(well).join("")}`);
 }
 
 export function wideParts(model, shell) {
@@ -95,7 +94,7 @@ export function wideParts(model, shell) {
   const [linkY, long, high, cut] = sockets.link, link = [linkY, -54], volume = [sockets.volume, -48], contrast = [sockets.contrast, -48], dc = [sockets.dc, -53], power = [sockets.power, -50];
   const linkSide = dmg ? "right" : "left", linkView = dmg ? facing.right(WIDTH) : facing.left, volumeView = linkSide;
   const back = caseBack({
-    path: outline, profile: [[0, SIDE], [HEIGHT, SIDE]], seam: SEAM, round: 9, slot: SLOT, door: HATCH, wells: SCREWS.map(([x, y]) => ({ x, y, ...WELL })), width: WIDTH, height: HEIGHT,
+    path: outline, profile: [[0, SIDE], [HEIGHT, SIDE]], seam: SEAM, round: 9, slot: SLOT, door: HATCH, wells: wellsOf(CASE_SCREWS.wide), width: WIDTH, height: HEIGHT,
     sideHoles: [
       { wall: linkSide, path: mouth(link, long, high, cut) }, { wall: volumeView, path: slotIn(volume, 36, 15) },
       ...(dmg ? [{ wall: "left", path: slotIn(contrast, 36, 15) }, { wall: "left", path: circle(...dc, 8) }] : [{ wall: "right", path: slotIn(power, 46, 16, 3) }]),
@@ -164,6 +163,6 @@ export function wideParts(model, shell) {
       { id: "dc-port", group: main, layer: "outside", colour: "var(--shade)", sides: "#23212d", mesh: blocks(facing.left, [{ path: circle(...dc, 10), holes: [circle(...dc, 6)], w: [-20, -4] }, { path: circle(...dc, 10), w: [-22, -20.05] }]) },
       { id: "dc-pin", group: main, layer: "outside", colour: "#b2a082", mesh: blocks(facing.left, [{ path: circle(...dc, 2), w: [-20, -5] }]) },
     ] : [{ id: "infrared", group: "face", layer: "outside", colour: "#4f2238", mesh: blocks(facing.top, [{ path: slotIn([70, -12], 70, 17, 4), w: [-6, -3] }]) }]),
-    ...SCREWS.map(([x, y], i) => screw(i + 1, x, y, SIDE - WELL.sink, 20)), ...doorScrews([[234, 258], [466, 258]], SIDE - 16, 40),
+    ...CASE_SCREWS.wide.map(([x, y, floor], i) => screw(i + 1, x, y, floor, MM.dmg)), ...doorScrews([[234, 258], [466, 258]], SIDE - 16, MM.dmg),
   ].map((part) => ({ group: part.id, ...part }));
 }

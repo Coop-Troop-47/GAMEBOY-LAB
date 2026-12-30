@@ -354,7 +354,7 @@ function depthOf(profile) {
 // The back half of a case: walls from the parting line, rounded shoulders, and a back
 // that follows `profile`, a list of [height, depth]. `slot` is the notch the cartridge
 // drops into: its two sides, its foot, and how deep its floor is. `wells` are the holes
-// the screws sit at the bottom of: {x, y, r, sink}, `sink` being how deep. `door` is the opening for the battery door and the finger
+// the screws sit at the bottom of: {x, y, r, floor}, `floor` being how far behind the face they end. `door` is the opening for the battery door and the finger
 // notch beside it, each {x: [from, to], y: [from, to]}. Below the height `foot` a rounded
 // underside is flat from front to back.
 export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [], sockets = [], foot, wells = [], door, width, height }) {
@@ -432,8 +432,8 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
       wall(make, name, [...on.map((row) => [row[a][1], row[a][2]]), ...on.map((row) => [row[b][1], row[b][2]]).reverse()], holes, width, height);
     }
   }
-  for (const { x, y, r, sink, from, to, column } of sunk) {
-    const band = rows.slice(from, to + 1), z = -depth(y), floor = z + sink;
+  for (const { x, y, r, floor: down, from, to, column } of sunk) {
+    const band = rows.slice(from, to + 1), z = -depth(y), floor = -down;
     const round = rings(circle(x, y, r))[0];
     const edge = [...band.map((row) => row[column]), ...band.map((row) => row[column + 1]).reverse()].map(([u, v]) => [u, v]);
     for (const part of fill(edge, [round])) make.face(part.map((p) => [...p, z]), [0, 0, -1]);
@@ -569,7 +569,7 @@ export function panel(depth, { x, y, inner, outer, cut }) {
 }
 
 // One outline carried through a list of steps [z, x, y], back to front, so that it can
-// lean. Its ends are filled in.
+// lean. Its ends are filled in. What is `plain` only has ink while the part is loose.
 export function carried(list) {
   const make = builder();
   for (const { path, steps, plain } of list) {
@@ -584,7 +584,7 @@ export function carried(list) {
       make.face([at(steps[k - 1], a), at(steps[k - 1], b), at(steps[k], b), at(steps[k], a)], [way * (b[1] - a[1]), way * (a[0] - b[0]), 0], plain);
     });
   }
-  return make.mesh();
+  return { ...make.mesh(), loose: true };
 }
 
 export { polygon, turned };

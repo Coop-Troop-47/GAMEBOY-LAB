@@ -1,5 +1,6 @@
 // Runs in the page, after installDrawing. Looks straight through the console every few pixels
-// and lists the parts that fill the same space there, hidden or not.
+// and lists the parts that fill the same space there, hidden or not. It also lists the parts that
+// look wrong: hidden while they fly, or there one moment and gone the next.
 export function installClipping() {
   const REACH = 1500, SPOT = 3;
   // Closer than this is touching. Deeper is one part inside another.
@@ -12,27 +13,66 @@ export function installClipping() {
   // The boards rattle by up to this much in the closed case. A post in its hole, or a screw, then
   // shares about as much space with them as it does at rest, and no more.
   const RATTLE = 4;
+  // The buttons and their rubber, which lie on the first board.
+  const SMALL = /^(dpad|a|b|select|start|mat-.*)$/;
+  const bed = (views) => ["front-board", "main-board"].find((group) => views.has(group));
   const CONTACT = /battery-\d-(spring|plate)/;
   const viewsOf = ({ parts }) => new Map(parts.map(({ group, view }) => [group, new window.DOMMatrix(view)]));
   const between = (views, one, other) => {
     const from = views.get(one).inverse().multiply(views.get(other));
     return CORNERS.map((corner) => from.transformPoint(new window.DOMPoint(...corner))).map(({ x, y, z, w }) => [x / w, y / w, z / w]);
   };
-  const apart = (views, one, other) => {
+  const apart = (views, one, other, onPage = false) => {
     if (![views, home].every((all) => all?.has(one) && all.has(other))) return Infinity;
     const [now, then] = [views, home].map((all) => between(all, one, other));
-    return Math.max(...now.map((spot, i) => Math.hypot(...spot.map((value, axis) => value - then[i][axis]))));
+    return Math.max(...now.map((spot, i) => Math.hypot(...spot.map((value, axis) => (onPage && axis > 1 ? 0 : value - then[i][axis])))));
   };
   const isNested = (name, away, { spots, deep }) => {
-    // Wires that only touch at rest may press in a hair.
+    // Wires that only touch at rest may press in a hair, and a board may catch the edge of a post.
     const rest = nested.get(name)?.spots ?? 0;
-    return away < RATTLE && spots <= rest * 1.7 + 12 && (rest > 0 || deep < TOUCH * 2);
+    return away < RATTLE && spots <= rest * 1.7 + 12 && (rest > 0 || deep < TOUCH * 2 || spots < 5);
   };
   window.takeHome = () => {
     [home, nested] = [null, new Map()];
     nested = new Map(window.clippingNow(false, true).pairs.map((pair) => [pair.name, pair]));
     home = viewsOf(window.drawingIn());
+    [before, sizes] = [null, sizesOf(window.drawingIn())];
   };
+
+  // Parts come and go over the edge of the page or from behind others, and keep their size.
+  let before = null, sizes = new Map();
+  const EDGE = 40, MANY = 12;
+  // How large a part is drawn, whichever way it is turned: the cube root of its view's volume.
+  const volume = (m) => {
+    const minor = (rows, columns) => (rows.length < 1 ? 1 : columns.reduce((sum, column, i) =>
+      sum + (i % 2 ? -1 : 1) * m[column * 4 + rows[0]] * minor(rows.slice(1), columns.filter((each) => each !== column)), 0));
+    return minor([0, 1, 2, 3], [0, 1, 2, 3]);
+  };
+  const sizesOf = ({ parts, viewOf }) => new Map(parts.map((part) => [part.group, Math.cbrt(Math.abs(volume(viewOf(part))))]));
+  function popping(drawing, views, rays, columns) {
+    const now = new Map();
+    for (const [ray, list] of rays) {
+      const [group] = list.reduce((best, each) => (each[2] > best[2] ? each : best));
+      const [x, y] = [ray % columns * SPOT, Math.floor(ray / columns) * SPOT];
+      const seen = now.get(group) ?? { spots: 0, inside: 0 };
+      const isInside = x > EDGE && y > EDGE && x < window.innerWidth - EDGE && y < window.innerHeight - EDGE;
+      now.set(group, { spots: seen.spots + 1, inside: seen.inside + isInside });
+    }
+    // What is in place behind the front of the case is only left out once nobody can see it.
+    const isShutIn = (group) => apart(views, group, "face") < RATTLE;
+    const found = [], was = before;
+    // Drawn, so if it fills nothing it is off the page.
+    const drawn = new Set(drawing.parts.filter(({ item }) => !item.hidden).map(({ group }) => group));
+    before = { now, drawn };
+    for (const [one, other, how] of was ? [[was, before, "vanishes"], [before, was, "appears"]] : []) {
+      for (const [group, { inside }] of one.now) if (inside > MANY && group !== "lcd" && !isShutIn(group) && !other.drawn.has(group)) found.push(`${group} ${how}, ${inside} spots`);
+    }
+    for (const [group, size] of sizesOf(drawing)) {
+      const times = size / sizes.get(group);
+      if (now.has(group) && (times < 0.8 || times > 1.45)) found.push(`${group} is ${times.toFixed(2)} times its size`);
+    }
+    return found;
+  }
 
   function cross([a, b, c], columns, rows, hit) {
     const turn = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
@@ -123,6 +163,19 @@ export function installClipping() {
       const [a, b, c, d] = [[-w, -h], [w, -h], [w, h], [-w, h]].map((corner) => at(hole.view, corner));
       for (const half of [[a, b, c], [a, c, d]]) cross(half, columns, rows, (ray, depth) => fill(ray, ["lcd", depth, depth, "lcd"]));
     }
+    // A small part in flight is over everything, or it looks as if it cuts through whatever
+    // hides it. Clear of the hands, and of the LCD while that is in the air.
+    const flying = new Set([...views.keys()].filter((group) => SMALL.test(group) && !(apart(views, group, bed(views), true) < RATTLE)));
+    const covered = new Map();
+    for (const list of rays.values()) {
+      for (const [group, , near] of list) {
+        if (!flying.has(group)) continue;
+        for (const [other, from] of list) {
+          if (from < near - TOUCH || SMALL.test(other) || (other === "lcd" && isLcdInAir)) continue;
+          covered.set(`${group} behind ${other}`, (covered.get(`${group} behind ${other}`) ?? 0) + 1);
+        }
+      }
+    }
     const pairs = new Map(), rest = new Map();
     for (const [ray, list] of rays) {
       for (let i = 0; i < list.length; i += 1) {
@@ -145,6 +198,6 @@ export function installClipping() {
         }
       }
     }
-    return { hands: handClips(drawing, rays, [columns, rows], at, isLcdInAir), cut: [...cut], pairs: [...pairs].filter(([name, found]) => found.spots > 2 && !isNested(name, rest.get(name), found)).map(([name, found]) => ({ name, ...found })) };
+    return { pops: popping(drawing, views, rays, columns), covered: [...covered].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`), hands: handClips(drawing, rays, [columns, rows], at, isLcdInAir), cut: [...cut], pairs: [...pairs].filter(([name, found]) => (withHidden || found.spots > 2) && !isNested(name, rest.get(name), found)).map(([name, found]) => ({ name, ...found })) };
   };
 }

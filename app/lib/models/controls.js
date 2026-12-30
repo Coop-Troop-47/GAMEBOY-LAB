@@ -72,12 +72,27 @@ export const lampLegs = ([x, y], back) => [-2, 2].map((by, i) => ({
   id: `lamp-leg-${i + 1}`, layer: "inside", colour: "#b9b6b2", sweep: { points: [[x + by, y, -17], [x + by, y, back]], radius: .8 },
 }));
 
+// The case screws of both consoles are M2 and 8 mm long under the head, in shell units here.
+// See docs/workbench.md.
+export const MM = { dmg: 397 / 90, cgb: 358 / 78 };
+const LONG = 8, BITE = 14;
+// Where they are, and how deep the wells they sit at the bottom of are cut. The lower two are
+// behind the cartridge's socket.
+export const CASE_SCREWS = {
+  dmg: [[33, 80, 88], [360, 80, 88], [33, 300, 113], [360, 300, 113]],
+  cgb: [[26, 66, 49], [332, 66, 49], [26, 267, 82], [332, 267, 82]],
+  wide: [[30, 34, 68], [670, 34, 68], [44, 260, 68], [656, 260, 68]],
+};
+export const wellsOf = (screws) => screws.map(([x, y, floor]) => ({ x, y, r: 11, floor }));
+// Where the post from the front meets the one from the back, so that the screw holds both.
+export const meeting = (floor, seam, mm) => Math.max(seam, floor - LONG * mm + BITE);
+
 // A screw at the bottom of its well. The thread runs forward into the front half.
 export const HEAD = 6.5;
-export const screw = (number, x, y, floor, front) => ({
+export const screw = (number, x, y, floor, mm) => ({
   id: `screw-${number}`, layer: "outside", at: [x, y, -floor], colour: "#a3a0aa", sides: "#6d6a76",
-  lathe: { axis: "z", profile: [[HEAD - 1, -4], [HEAD, -3], [HEAD, -.2], [3.4, -.1], [3.4, floor - front]] },
+  lathe: { axis: "z", profile: [[HEAD - 1, -4], [HEAD, -3], [HEAD, -.2], [mm, -.1], [mm, LONG * mm]] },
   art: [{ face: "back", box: [-HEAD, -HEAD, 2 * HEAD, 2 * HEAD], markup: '<path d="M0 0V-4.6M0 0L-4 2.3M0 0L4 2.3" stroke="#23212d" stroke-width="2" fill="none"/>' }],
 });
 // The last two are inside the battery compartment, under the door.
-export const doorScrews = (points, floor, front) => points.map(([x, y], i) => ({ ...screw(i + 5, x, y, floor, front), layer: "inside" }));
+export const doorScrews = (points, floor, mm) => points.map(([x, y], i) => ({ ...screw(i + 5, x, y, floor, mm), layer: "inside" }));

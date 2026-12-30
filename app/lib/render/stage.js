@@ -159,7 +159,7 @@ in vec3 aFrom, aTo, aWayA, aWayB;
 in float aSharp;
 uniform mat4 uView, uTurn;
 uniform vec2 uHalf;
-uniform float uWidth, uCrease, uLip;
+uniform float uWidth, uCrease, uLip, uLoose;
 ${LEVEL}float slope(vec3 way) {
   // Whatever faces back leans further from the player as it is drawn in.
   if (way.z < 0.) way = normalize(vec3(way.xy, way.z / (1. - .999 * uLevel.y)));
@@ -171,10 +171,11 @@ void main() {
   float lean = slope(aWayA);
   bool a = lean < -.01, b = open ? !a : slope(aWayB) < -.01;
   float strength = a != b ? 1. : !a ? 0. : aSharp > 1.5 ? uLip : aSharp > 0. ? uCrease : 0.;
-  bool jog = abs(aSharp) > 3.5;
-  if (jog) strength = a != b ? 1. : 0.;
+  bool jog = abs(aSharp) > 3.5 && aSharp > -5.;
+  if (aSharp < -5.) strength = a != b ? uLoose : 0.;
+  else if (jog) strength = a != b ? 1. : 0.;
   else if (aSharp > 2.5) strength *= .5;
-  if (aSharp < 0.) strength *= 1. - (aSharp < -1.5 ? smoothstep(.9, 1., uLip) : uLip);
+  if (aSharp < 0. && aSharp > -5.) strength *= 1. - (aSharp < -1.5 ? smoothstep(.9, 1., uLip) : uLip);
   bool shown = strength > 0.;
   vec4 from = uView * vec4(level(aFrom), 1.), to = uView * vec4(level(aTo), 1.);
   if (!shown || from.w <= 0. || to.w <= 0.) {
@@ -517,6 +518,7 @@ export function createStage(canvas) {
       gl.uniform1f(at.uWidth, model.ink / 2 * item.ink);
       gl.uniform1f(at.uCrease, item.part.crease ?? 0);
       gl.uniform1f(at.uLip, item.lip ?? 0);
+      gl.uniform1f(at.uLoose, model.loose ?? 0);
       gl.uniform2fv(at.uLevel, item.level ?? AS_IS);
       gl.uniform1f(at.uThin, item.part.thin ?? THIN);
       gl.uniform4fv(at.uColour, colour);

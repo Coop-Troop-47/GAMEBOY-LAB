@@ -35,7 +35,7 @@ const DOOR = 1300;
 // them room to: about a third of a millimetre. The buttons fill their holes, so they have none,
 // and the Color's cartridge socket lies against its shield, so its board can hardly go up.
 const SHAKE = { late: 38, room: 1.5, up: { dmg: 1.5, cgb: 0.4 } };
-const SHAKEN = /^(mat-|ribbon)|^(main|front)-board$/;
+const SHAKEN = /^mat-|^(main|front)-board$/;
 const RESTING = { front: "top", back: "top" };
 const PLACE = { x: 0, y: 0, r: 0, s: 1, turn: 0, tip: 0 };
 function pieceOf(group, items, { width, height, bounds, scale }) {
@@ -159,6 +159,8 @@ export function openConsole(view, frame) {
     from.remove();
   }
 
+  // In the console the buttons have the finest line. Out of it, they have the same as any part.
+  const inkOf = (each, time) => (BUTTONS.includes(each.group) ? 1 + each.out(time) : 1);
   const frameAt = ({ tracks }, time) => Math.min(tracks.length - 1, Math.round(time / FRAME));
 
   // How far towards the player each piece has to come so that it is in front of whatever is
@@ -241,6 +243,9 @@ export function openConsole(view, frame) {
     const base = times(desk, stand.matrix(time), restOf(side));
     const shaken = times(base, shakenBy(time));
     const places = new Map([...pieces.values()].map((each) => [each, times(SHAKEN.test(each.group) && each.isHome(time) ? shaken : base, each.matrix(time))]));
+    // The ribbon is joined to the first board.
+    const joined = piece("ribbon"), board = pieces.get("front-board") ?? piece("main-board");
+    places.set(joined, times(places.get(board), joined.matrix(time)));
     const screen = valuesAt(path, time);
     // Nothing inside shows through a solid case until it is opened, or shaken so that the
     // LCD leaves a gap. It follows each jolt a little late.
@@ -248,7 +253,8 @@ export function openConsole(view, frame) {
       && stand.isHome(Math.max(0, time - 100));
     const apart = piece("face").out(time);
     for (const item of items) {
-      item.hidden = isShut && item.part.layer === "inside";
+      // The screws under the battery door may still be on their way.
+      item.hidden = isShut && item.part.layer === "inside" && pieces.get(item.part.group).isHome(time);
       // Open, each half of the case has an edge of its own, and the back is as deep as what
       // lies in it.
       if (item.part.layer === "case") Object.assign(item, { lip: (1 - apart) ** 6, level: [SHOULDER - side, 1 - apart] });
@@ -266,7 +272,7 @@ export function openConsole(view, frame) {
     const { lifts, screen: up, nearness, desk: deep } = stack(time, places, lcdBox, isLoose);
     stage.draw(
       [...pieces.values()].filter((each) => !each.isGone(time))
-        .map((each) => ({ parts: each.items, view: seen(places.get(each), lifts.get(each)), ink: scale * zoom * density, line, over: OVER.has(each.group) })),
+        .map((each) => ({ parts: each.items, view: seen(places.get(each), lifts.get(each)), ink: scale * zoom * density * inkOf(each, time), loose: each.out(time), line, over: OVER.has(each.group) })),
       [...shadowAt(time, desk, deep), ...handsAt(time, page, nearness)].map((card) => ({ ...card, view: seen(card.view) })),
       {
         view: seen(lcdAt, up),

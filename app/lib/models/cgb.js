@@ -2,7 +2,7 @@ import { flush, rim } from "./art";
 import { backArt, doorArt, frontArt, LAMP_ON_BALL, lensArt, sideArt } from "./cgbPrints";
 import { cgbInsides } from "./cgbInsides";
 import { DOOR } from "./dmgPrints";
-import { button, CGB_PAD, CGB_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, rubber, screw } from "./controls";
+import { button, CASE_SCREWS, CGB_PAD, CGB_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, MM, rubber, screw, wellsOf } from "./controls";
 import { blocks, caseBack, caseFront, circle, cross, facing, mouth, panel, pill, rect, slotIn } from "./solid";
 import { wideParts } from "./wide";
 import { casePath, CGB_LENS } from "../caseShape";
@@ -15,8 +15,6 @@ const LINK = [155, -45], VOLUME = [222, -42], POWER = [168, -40.5], EYES = [78, 
 const GLASS = -11, LEAN = [0, 2.4];
 // In the underside, behind the parting line: headphones, then the 3 volt supply.
 const SOCKETS = [{ x: 199, z: -45, r: 9 }, { x: 146, z: -45, r: 6.5 }];
-// How far down the screws sit is an estimate: deep enough to shade them, and still seen at an angle.
-const SCREWS = [[26, 66], [332, 66], [26, 267], [332, 267]], WELL = { r: 11, sink: 10 };
 const HATCH = { x: [27, 331], y: [334, 524], notch: { x: [146, 212], y: [524, 537] } };
 // The buttons reach back this far, to the rubber mats.
 const DEEP = 20;
@@ -59,7 +57,7 @@ function outside(form, shell) {
   const pad = cross(dx, dy, 90.2 * side, 29.4 * side, 2.8 * side, 2.8 * side), caps = [at.a, at.b].map(([x, y]) => circle(x + LEAN[0] / 2, y + LEAN[1] / 2, at.cap)), pills = [at.select, at.start].map((spot) => pill(...spot, ...size));
   const edges = flush(pad) + [...caps, ...pills].map((path) => flush(path)).join("");
   const back = caseBack({
-    path: outline, profile: PROFILE, seam: SEAM, round: 9, slot: { from: 52, to: 306, foot: 104, floor: 48 }, door: HATCH, wells: SCREWS.map(([x, y]) => ({ x, y, ...WELL })), width: WIDTH, height: HEIGHT,
+    path: outline, profile: PROFILE, seam: SEAM, round: 9, slot: { from: 52, to: 306, foot: 104, floor: 48 }, door: HATCH, wells: wellsOf(CASE_SCREWS.cgb), width: WIDTH, height: HEIGHT,
     sideHoles: [{ wall: "left", path: mouth(LINK, 48, 27, 6) }, { wall: "left", path: slotIn(VOLUME, 43, 13) }, { wall: "right", path: slotIn(POWER, 70, 18, 3) }],
     sockets: SOCKETS, foot: 594.4,
   });
@@ -75,7 +73,7 @@ function outside(form, shell) {
       }),
       art: [{ face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, form, edges, shell, cuts: [at.lens, pad, ...caps, ...pills], holes: open, blind }) }, ...sides],
     },
-    { id: "case-back", layer: "case", colour: "var(--back-film, var(--back, var(--case)))", clear: true, mesh: back.mesh, art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(SCREWS) }, ...sides] },
+    { id: "case-back", layer: "case", colour: "var(--back-film, var(--back, var(--case)))", clear: true, mesh: back.mesh, art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(CASE_SCREWS.cgb) }, ...sides] },
     // The battery door, with a finger notch in its lower edge and the latch in the notch.
     {
       id: "battery-door", layer: "case", colour: DOOR, clear: true, mesh: panel(back.depth, { x: [29, 329], y: [336, 522], inner: -6, outer: 0, cut: { x: [146, 212], y: [509, 522] } }),
@@ -116,7 +114,7 @@ function outside(form, shell) {
       mesh: blocks(facing.bottom(HEIGHT), [{ path: circle(x, z, r - .8), holes: [circle(x, z, r - 3.2)], w: [-18, -1.4] }, { path: circle(x, z, r - .8), w: [-18.4, -18.05] }, { path: rect(x - 12, z - 9.5, 24, 19, 2), w: [-44, -18.45] }]),
     })),
     { id: "infrared", layer: "outside", colour: "#4f2238", mesh: blocks(facing.top, [{ path: slotIn(EYES, 72, 17, 4), w: [-6, -3] }]) },
-    ...SCREWS.map(([x, y], i) => screw(i + 1, x, y, back.depth(y) - WELL.sink, 14)), ...doorScrews([[42, 508], [316, 508]], 98, 45),
+    ...CASE_SCREWS.cgb.map(([x, y, floor], i) => screw(i + 1, x, y, floor, MM.cgb)), ...doorScrews([[42, 508], [316, 508]], 98, MM.cgb),
   ];
 }
 

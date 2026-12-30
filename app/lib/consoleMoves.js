@@ -69,9 +69,10 @@ function ratchet(from, to, count, { loudness = 1, ...options }) {
 }
 
 const SCREW_PATHS = [[-190, -130], [190, -140], [-230, -40], [230, -50], [-190, 50], [200, 40]];
-const BUTTON_PATHS = [[-120, -120], [30, -170], [120, -140], [-60, -100], [50, -115]];
+// Outwards, so that none of them passes the LCD.
+const BUTTON_PATHS = [[-120, -120], [60, 60], [130, -30], [-60, -60], [50, -60]];
 // Those furthest from the side it swings to are free first.
-const BUTTON_JUMPS = [30, 110, 140, 60, 85];
+const BUTTON_JUMPS = [50, 110, 140, 60, 85];
 const MAT_PATHS = [[-170, -45], [140, 50], [60, -70]];
 // How far each tumbles, head over heels, on its way off the page.
 const BUTTON_TUMBLES = [260, -420, 480, 620, -560];
@@ -386,14 +387,13 @@ export function takeApart(parts, target) {
     [duration, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
   ];
   // The right hand slides the LCD clear of its ribbon and the left one unplugs it.
-  // It springs back behind the LCD.
+  // It stays on its board, and leaves with it.
   const HELD = 1255;
   const PINCH = 1300;
   const UNPLUGGED = 1400;
   const ribbonSteps = [
     [0, { r: 0, s: 1 }], [PINCH + 15, { r: 0, s: 1 }, "inOut"], [PINCH + 45, { r: 2 * pull, s: 0.99 }, "in"],
-    [UNPLUGGED, { r: -13 * pull, s: 0.88 }, "out"], [UNPLUGGED + 20, { r: -13 * pull, s: 0.88 }, "in"],
-    [UNPLUGGED + 120, { r: 0, s: 0 }], [duration, { r: 0, s: 0 }],
+    [UNPLUGGED, { r: -13 * pull, s: 0.88 }], [duration, { r: -13 * pull, s: 0.88 }],
   ];
   // Then the right hand swings the LCD down and throws it up. It turns over once,
   // both hands take its weight and stretch it out to full size.
@@ -472,15 +472,17 @@ export function takeApart(parts, target) {
     // Each side's screws go as that side is wrenched up.
     const start = WRENCH[x < 0 ? 1 : 0] - 50 + Math.floor(index / 2) * 22;
     animations.push(run(screw, [
-      [start, REST, "out"], [start + 260, at({ x: x * 1.1, y: y * 1.2, r: spun * 0.55, s: 1.7, tip: spun * 0.4 }), "fall"],
-      [start + 780, at({ x: x * 1.9, y: below, r: spun * 1.5, s: 1.7, tip: spun * 1.2 })],
+      [start, REST, "out"], [start + 260, at({ x: x * 1.1, y: y * 1.2, r: spun * 0.55, tip: spun * 0.4 }), "fall"],
+      [start + 780, at({ x: x * 1.9, y: below, r: spun * 1.5, tip: spun * 1.2 })],
     ]));
   });
   // Their rims are inside the front, so the buttons stay on their rubber until it swings
   // clear of them, and it flicks them off as it goes.
+  // On a sideways console the lens passes over the D-pad first.
+  const jumps = BUTTON_JUMPS.map((jump, index) => (isWide(parts) && !index ? 100 : jump));
   parts.buttons.forEach((button, index) => {
     const [x, y] = BUTTON_PATHS[index];
-    const start = DOOR + BUTTON_JUMPS[index];
+    const start = DOOR + jumps[index];
     const spun = Math.sign(x) * 110;
     animations.push(run(button, [
       [start, REST, "out"], [start + 250, at({ x: x * 0.8, y: y * 1.25, r: spun, s: 1.32, tip: BUTTON_TUMBLES[index] * 0.4 }), "fall"],
@@ -505,7 +507,7 @@ export function takeApart(parts, target) {
   playSound("land", { at: middle, delay: SLAM });
   whoosh(LENS_OFF - 40, LENS_OFF + 360, 0.75, { at: toLeft, loudness: 0.45 });
   whoosh(DOOR - 60, 1480, 1, { at: toRight });
-  for (const [index, jump] of BUTTON_JUMPS.entries()) playSound("notch", { at: middle, delay: DOOR + jump, note: index, loudness: 0.8 });
+  for (const [index, jump] of jumps.entries()) playSound("notch", { at: middle, delay: DOOR + jump, note: index, loudness: 0.8 });
   playSound("notch", { at: middle, delay: PINCH + 15, note: -4, loudness: 2 });
   playSound("unseat", { at: middle, delay: UNPLUGGED - 25, note: 3 });
   whoosh(TOSS, CATCH, 1, { at: middle, loudness: 0.75 });
@@ -569,12 +571,11 @@ export function putTogether(parts, source, looseCartridge) {
     ...seatedPath(parts, stageSteps, SHUT_AT, TIGHT + 100 + LCD_SLACK).slice(1).map(([time, { roll, ...rect }]) => [time, { ...rect, roll: roll - 360 }]),
     [duration, shiftRect(lcd, { roll: -360 })],
   ];
-  // The left hand pulls the ribbon out from behind it and plugs it in.
+  // The ribbon comes in on its board, and the left hand plugs it in.
   const PINCH = 1470;
   const PLUGGED = 1575;
   const ribbonSteps = [
-    [0, { r: 0, s: 0 }], [CATCH + 60, { r: 0, s: 0 }, "out"], [PINCH - 45, { r: -13 * pull, s: 0.88 }],
-    [PINCH + 10, { r: -13 * pull, s: 0.88 }, "inOut"], [PLUGGED - 30, { r: 0, s: 0.93 }, "in"], [PLUGGED, { r: 0, s: 1 }],
+    [0, { r: -13 * pull, s: 0.88 }], [PINCH + 10, { r: -13 * pull, s: 0.88 }, "inOut"], [PLUGGED - 30, { r: 0, s: 0.93 }, "in"], [PLUGGED, { r: 0, s: 1 }],
     [duration, { r: 0, s: 1 }],
   ];
   const inside = insideParts(parts).reverse().map((part, index) => {
@@ -623,13 +624,13 @@ export function putTogether(parts, source, looseCartridge) {
     ]));
   });
   parts.buttons.forEach((button, index) => {
-    const [x, y] = BUTTON_PATHS[index];
+    const [x] = BUTTON_PATHS[index];
     const spun = Math.sign(x) * 110;
     // Onto their mats, before the front goes over them.
     const land = 1490 + index * 45;
     animations.push(run(button, [
       [land - 430, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32, tip: BUTTON_TUMBLES[index] }), "land"],
-      [land - 90, at({ x: x * 0.2, y: y * 0.4, r: spun * 0.2, s: 1.36 }), "in"],
+      [land - 90, at({ x: x * 0.2, y: 10, r: spun * 0.2, s: 1.36 }), "in"],
       [land, at({ s: 0.88 }), "out"], [land + 55, at({ s: 1.08 }), "inOut"], [land + 110, REST],
     ]));
   });
@@ -638,8 +639,8 @@ export function putTogether(parts, source, looseCartridge) {
     const spun = Math.sign(x) * 900;
     const home = 2410 + index * 22;
     animations.push(run(screw, [
-      [home - 520, at({ x: x * 1.9, y: below, r: spun * 1.6, s: 1.7, tip: spun * 1.2 }), "land"],
-      [home - 160, at({ x: x * 0.8, y: y * 0.8, r: spun * 0.7, s: 1.7 }), "slam"], [home, REST],
+      [home - 520, at({ x: x * 1.9, y: below, r: spun * 1.6, tip: spun * 1.2 }), "land"],
+      [home - 160, at({ x: x * 0.8, y: y * 0.8, r: spun * 0.7 }), "slam"], [home, REST],
     ]));
   });
   // React replays the usual insertion once the console is whole.

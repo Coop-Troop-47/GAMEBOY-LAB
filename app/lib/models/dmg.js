@@ -1,7 +1,7 @@
 import { casePath, DMG_FACE } from "../caseShape";
 import { wideParts } from "./wide";
 import { flush, rim } from "./art";
-import { button, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, rubber, screw } from "./controls";
+import { button, CASE_SCREWS, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, MM, rubber, screw, wellsOf } from "./controls";
 import { dmgInsides } from "./dmgInsides";
 import { backArt, DOOR, doorArt, frontArt, lensArt, sideArt, slotArt } from "./dmgPrints";
 import { blocks, caseBack, caseFront, circle, cross, facing, lensPath, mouth, panel, pill, polygon, rect, slotIn, turned } from "./solid";
@@ -43,8 +43,6 @@ const FALL = .34;
 const LINK = [128, -84], VOLUME = [228, -76], CONTRAST = [200, -51], DC = [118, -86], SWITCH = [68, -75.5];
 // The headphone socket is on the parting line, half in each half of the case.
 const PHONES = { x: 189, z: -SEAM, r: 12.5 };
-// The screws all sit at one depth, so the lower two are deeper in the thicker part.
-const SCREWS = [[33, 80], [360, 80], [33, 300], [360, 300]], WELL = { r: 11, sink: 10 };
 
 // The battery door and the finger notch over it.
 const HATCH = { x: [50, 347], y: [354, 632], notch: { x: [161, 236], y: [299, 354] } };
@@ -63,7 +61,7 @@ function outside(form, shell) {
   const pad = cross(dx, dy, 98 * scale, 32 * scale, 3 * scale, 3 * scale), pills = [at.select, at.start].map(([x, y]) => pill(x, y, 53, 16, -25));
   const edges = flush(pad) + pills.map((path) => flush(path)).join("");
   const back = caseBack({
-    path: at.outline, nick: NICK, profile: PROFILE, seam: SEAM, round: 10, slot: SLOT, door: HATCH, wells: SCREWS.map(([x, y]) => ({ x, y, ...WELL })), width: WIDTH, height: HEIGHT,
+    path: at.outline, nick: NICK, profile: PROFILE, seam: SEAM, round: 10, slot: SLOT, door: HATCH, wells: wellsOf(CASE_SCREWS.dmg), width: WIDTH, height: HEIGHT,
     sideHoles: [
       { wall: "right", path: mouth(LINK, 60, 31, 7) },
       { wall: "right", path: rect(VOLUME[0] - 27, -87.5, 54, 21, 2) },
@@ -93,7 +91,7 @@ function outside(form, shell) {
     },
     {
       id: "case-back", layer: "case", colour: PLASTIC, clear: true, mesh: back.mesh,
-      art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(SCREWS) }, ...sides],
+      art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(CASE_SCREWS.dmg) }, ...sides],
     },
     // The door drops into its opening with a gap all round, on a lip that rests inside.
     { id: "battery-door", layer: "case", colour: DOOR, clear: true, mesh: panel(back.depth, { x: [52, 345], y: [356, 630], inner: -6, outer: 0 }), art: [{ face: "back", box: [50, 354, 297, 278], markup: doorArt() }] },
@@ -150,7 +148,7 @@ function outside(form, shell) {
         { path: rect(PHONES.x - 25, -80, 50, 24.8, 1.5), w: [-44, -18.45] },
       ]),
     },
-    ...SCREWS.map(([x, y], i) => screw(i + 1, x, y, back.depth(y) - WELL.sink, 34)), ...doorScrews([[44, 612], [292, 612]], 118, 60),
+    ...CASE_SCREWS.dmg.map(([x, y, floor], i) => screw(i + 1, x, y, floor, MM.dmg)), ...doorScrews([[44, 612], [292, 612]], 118, MM.dmg),
   ];
 }
 

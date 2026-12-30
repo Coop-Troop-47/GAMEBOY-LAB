@@ -192,8 +192,8 @@ function sweep({ points, radius, width, thick }) {
 // ink along any of their edges, and those in `level` none where they meet each other.
 // Those in `bare` take it off whatever they touch, too.
 // Those in `lip` are the walls of a case, which keep theirs.
-function mesh({ points, faces, ways, plain = [], level = [], lip = [], bare = [] }) {
-  const out = builder();
+function mesh({ points, faces, ways, plain = [], level = [], lip = [], bare = [], loose = false }) {
+  const out = Object.assign(builder(), { loose });
   const marks = [[new Set(plain), out.plain], [new Set(level), out.level], [new Set(lip), out.lip], [new Set(bare), out.bare]];
   faces.forEach((face, number) => {
     const from = out.points.length / 9;
@@ -214,8 +214,9 @@ const UNDER = 0.02;
 // Where two triangles meet, with the way each one faces. An edge is drawn when only one
 // of them is towards the player, or where the surface breaks and creases are wanted. Its
 // last number says which: 1 for a crease, 3 for the end of a groove, -1 for where the two
-// halves of a case meet or a socket opens in its underside, and 0 for the rest.
-function edgesOf({ points, normals, plain, level, lip, bare }) {
+// halves of a case meet or a socket opens in its underside, -6 for what only shows on a loose
+// part, and 0 for the rest.
+function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
   const known = new Map(), ids = new Map(), out = [], steps = [];
   const id = (i) => {
     const key = `${Math.round(points[i] * 500)},${Math.round(points[i + 1] * 500)},${Math.round(points[i + 2] * 500)}`;
@@ -244,7 +245,10 @@ function edgesOf({ points, normals, plain, level, lip, bare }) {
         if (mine.a[2] === mine.b[2]) steps.push(mine);
         continue;
       }
-      if ((mine.plain || other.plain) && !mine.lip && !other.lip) continue;
+      if ((mine.plain || other.plain) && !mine.lip && !other.lip) {
+        if (loose && dot(other.flat, flat) < 0.99999) out.push(...mine.a, ...mine.b, ...other.flat, ...flat, -6);
+        continue;
+      }
       const wall = mine.lip ? mine : other;
       const both = (mark) => mine[mark] && other[mark];
       if ((both("lip") || both("level") && wall.lip) && Math.max(flat[1], other.flat[1]) > .9 && dot(other.flat, flat) < .8) {

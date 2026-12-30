@@ -1970,16 +1970,16 @@ html[data-theme="dark"] body {
 }
 
 .cartridge-inserting .game-cartridge {
-  animation: cartridge-slide-in var(--insert-duration) var(--ease-insert) both;
+  animation: cartridge-slide-in var(--insert-duration) var(--ease-insert) var(--insert-delay, 0ms) both;
 }
 
 .cartridge-inserting .handheld {
-  animation: cartridge-shell-knockback var(--insert-duration) var(--ease-glide) both;
+  animation: cartridge-shell-knockback var(--insert-duration) var(--ease-glide) var(--insert-delay, 0ms) both;
 }
 
 @keyframes cartridge-slide-in {
   0% {
-    transform: translate(-50%, max(var(--cart-insert-start), var(--cart-return-limit, -100%))) rotate(-3deg);
+    transform: translate(-50%, var(--cart-insert-start)) rotate(-3deg);
   }
   48% {
     transform: translate(-50%, var(--cart-insert-impact)) rotate(1.5deg);

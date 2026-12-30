@@ -301,7 +301,16 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
   `NEAR` (`robotArms.js`), and that part is lifted to make room. The LCD slides off its ribbon
   before a hand reaches for it. The clipping tests in `arms.test.mjs` check parts and hands.
 - `tests/browser/clipping.mjs` looks through every solid and lists parts that fill the same
-  space. The arms tests use it on both consoles and every layout, 20 ms at a time.
+  space. It also lists what only looks wrong: a loose button or pad that something hides, and a
+  part that appears, vanishes or changes its size on the page. The arms tests use it on both
+  consoles and every layout, 20 ms at a time. After any change to a path, run all three.
+- Parts come and go over the edge of the page. The ribbon stays on its board. After either move
+  the cartridge flies in from above the page (`ARRIVAL_MS` in `seatImpact.js`), then slides home.
+- Buttons have the finest line in the console and the same as other parts once loose. A loose
+  button's back rim has ink too (`loose` in `render/solids.js`), which fades as it lands.
+- The case screws are M2 by 8 mm (`screw` in `models/controls.js`), from the replacement kits of
+  Hand Held Legend and ZedLabz. The size of their heads isn't published, so it is a guess. Each
+  post is cut to where its screw reaches both halves (`meeting`). They keep their size in the air.
 - Prints are painted from SVG once, at the size they are seen. Those facing away wait until
   nothing else is going on, or until they come into view.
 - Nothing is drawn unless something changes. The live LCD has its own canvas over the console,

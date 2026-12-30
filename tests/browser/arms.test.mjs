@@ -481,7 +481,7 @@ test("every big part is carried by a claw with one jaw on each side of it", asyn
 
 async function seatCartridge(page) {
   await (await addCart(page, { title: "ZOOM", program: PROGRAMS.flicker })).click();
-  await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
+  await page.locator('.desk-status[data-live="true"]').waitFor({ state: "attached", timeout: 20000 });
   await waitForControls(page);
 }
 
@@ -743,6 +743,54 @@ test("the cartridge flies right off the page before the console is rebuilt", asy
   assert.ok(bottom < 0, `no corner is left on the page at ${bottom}`);
 });
 
+test("the cartridge comes back from off the page, never from nowhere", async (t) => {
+  for (const options of [undefined, { ...PHONE, viewport: { width: 390, height: 844 } }, { ...PHONE, viewport: { width: 844, height: 390 } }]) {
+    const page = await openDesk(t, options);
+    await seatCartridge(page);
+    await page.evaluate(() => {
+      // Once out, it must not be seen again until its way back in begins.
+      window.strays = [];
+      const watch = () => {
+        window.requestAnimationFrame(watch);
+        const cart = document.querySelector(".game-cartridge");
+        if (document.querySelector(".workshop, .console-parts")) window.isOut = window.isAway;
+        else if (window.isOut && cart) {
+          const moves = document.getAnimations().filter(({ effect }) => effect.target === cart || cart.contains(effect.target));
+          if (!moves.some(({ animationName }) => animationName === "cartridge-slide-in")) {
+            const { width, bottom } = cart.getBoundingClientRect();
+            if (width && bottom > 0 && window.getComputedStyle(cart).visibility === "visible") window.strays.push(bottom);
+            return;
+          }
+          window.isOut = window.isAway = false;
+          window.path = [];
+          for (let time = 0; time <= 900; time += 20) {
+            for (const move of moves) {
+              move.pause();
+              move.currentTime = time;
+            }
+            window.path.push(cart.getBoundingClientRect().bottom);
+          }
+          for (const move of moves) move.play();
+        }
+      };
+      watch();
+    });
+    for (const name of ["Screen only", "Show console"]) {
+      await page.evaluate(() => { window.isAway = true; window.path = null; });
+      await page.getByRole("button", { name, exact: true }).first().click();
+      await page.waitForFunction(() => window.path);
+      const { path, strays } = await page.evaluate(() => ({ path: window.path, strays: window.strays }));
+      assert.deepEqual(strays, [], `${name}: the cartridge shows before it flies in`);
+      assert.ok(path[0] <= 0, `${name}: the cartridge starts ${path[0]}px down the page`);
+      assert.ok(path.at(-1) > 0, `${name}: it never lands`);
+      const leaps = path.slice(1).map((bottom, i) => Math.abs(bottom - path[i]));
+      assert.ok(Math.max(...leaps) < 120, `${name}: the cartridge leaps ${Math.max(...leaps)}px in 20 ms`);
+      await page.waitForFunction(() => !document.querySelector(".cartridge-inserting"));
+    }
+    await page.close();
+  }
+});
+
 test("a console held sideways comes apart and goes back together too", async (t) => {
   const page = await openDesk(t, { viewport: { width: 844, height: 390 }, ...PHONE });
   for (const name of ["Screen only", "Show console"]) {
@@ -787,6 +835,8 @@ for (const [form, options] of [["desk", {}], ["upright phone", { viewport: { wid
         const clips = poses.flatMap(({ time, pairs }) => pairs.map((pair) => `${time}: ${pair.parts}, ${pair.deep.toFixed(1)} deep at ${pair.at}`));
         assert.deepEqual(clips, [], `${model}, ${name}: parts go through each other`);
         assert.deepEqual(poses.flatMap(({ time, hands }) => hands.map((hand) => `${time}: ${hand}`)), [], `${model}, ${name}: a hand goes through a part`);
+        assert.deepEqual(poses.flatMap(({ time, covered }) => covered.map((part) => `${time}: ${part}`)), [], `${model}, ${name}: a loose part is cut off by another`);
+        assert.deepEqual(poses.flatMap(({ time, pops }) => pops.map((part) => `${time}: ${part}`)), [], `${model}, ${name}: a part comes from nowhere, or changes its size`);
         assert.deepEqual([...new Set(poses.flatMap(({ cut }) => cut))], [], `${model}, ${name}: parts come too near to be drawn`);
       }
       await page.close();
