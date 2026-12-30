@@ -12,10 +12,10 @@ const SLACK = 4;
 // when something is waiting for it. Each is a spring that never overshoots.
 const FOLLOW = 22;
 const HOME = 6.5;
-const HURRY = 13;
+const HURRY = 16;
 // Under these it has stopped, in degrees and degrees a second.
-const STILL = .04;
-const RESTING = .6;
+const STILL = .1;
+const RESTING = 1.5;
 const CONTROLS = "button, a, input, summary, .dpad";
 
 let tilt = null;

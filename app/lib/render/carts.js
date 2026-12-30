@@ -16,8 +16,9 @@ export const PERSPECTIVE = 1200;
 // From a cartridge's own units to a box `width` wide about its middle.
 export const cartIn = (width) => times(size(width / WIDTH, width / WIDTH, width / WIDTH), move(-WIDTH / 2, -HEIGHT / 2, DEPTH / 2));
 
-// How square on it is, turned this far round and tipped this far over.
-export const facing = (yaw, pitch = 0) => (Math.cos(yaw * Math.PI / 180) * Math.cos(pitch * Math.PI / 180)) ** 2;
+// How square on it is, turned this far round and tipped this far over. A quarter of the way
+// to its side it has all of its perspective back.
+export const facing = (yaw, pitch = 0) => (Math.cos(yaw * Math.PI / 180) * Math.cos(pitch * Math.PI / 180)) ** 40;
 
 const SHEEN = `<linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="28" y1="292" x2="544" y2="532">
   <stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/>
