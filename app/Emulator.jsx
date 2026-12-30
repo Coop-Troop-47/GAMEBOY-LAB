@@ -423,6 +423,8 @@ export default function Emulator() {
 
         {touch && (viewMode === "screen" || (viewModeTransition === "zoom-out" && preferences.touchControls)) && (
           <TouchDeck
+            // A new pair for each way up, so that they fly in when the phone is turned.
+            key={controlsBeside ? "beside" : "below"}
             model={model}
             shellColour={wornShell}
             beside={controlsBeside}

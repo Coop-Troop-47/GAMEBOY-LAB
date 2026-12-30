@@ -425,30 +425,44 @@
   }
 }
 
-/* The arms finish with the screen, then the plates land one after the other. */
-.touch-deck[data-state="arriving"] .touch-plate {
-  animation: plate-land 520ms 2150ms backwards;
+/* The plates fly in one after the other whenever they appear: up from below, or in from
+   either side of a sideways screen. With the arms, they wait until the screen is down. */
+.touch-plate {
+  --from: calc(var(--away) * 60px), 100vh;
+  --past: 0px, -14px;
+  --squash: 1.02, .965;
 }
-.touch-deck[data-state="arriving"] .plate-right {
-  animation-delay: 2250ms;
+.beside .touch-plate {
+  --from: calc(var(--away) * 340px), 30px;
+  --past: calc(var(--away) * -14px), 0px;
+  --squash: .965, 1.02;
+}
+.touch-deck:is([data-state="arriving"], [data-state="ready"]) .touch-plate {
+  animation: plate-land 520ms var(--wait, 120ms) backwards;
+}
+.touch-deck:is([data-state="arriving"], [data-state="ready"]) .plate-right {
+  animation-delay: calc(var(--wait, 120ms) + 100ms);
+}
+.touch-deck[data-state="arriving"] {
+  --wait: 2150ms;
 }
 .touch-deck[data-state="leaving"] .touch-plate {
   animation: plate-leave 340ms cubic-bezier(.55, 0, .9, .55) forwards;
 }
 .touch-deck[data-state="away"] .touch-plate {
-  transform: translateY(110vh);
+  transform: translate(var(--from));
 }
 @keyframes plate-land {
   0% {
-    transform: translate(calc(var(--away) * 60px), 100vh) rotate(calc(var(--away) * 14deg));
+    transform: translate(var(--from)) rotate(calc(var(--away) * 14deg));
     animation-timing-function: cubic-bezier(.2, .7, .3, 1);
   }
   58% {
-    transform: translateY(-14px) rotate(calc(var(--away) * -1.5deg));
+    transform: translate(var(--past)) rotate(calc(var(--away) * -1.5deg));
     animation-timing-function: cubic-bezier(.5, 0, .9, .6);
   }
   78% {
-    transform: scale(1.02, .965);
+    transform: scale(var(--squash));
     animation-timing-function: ease-out;
   }
   100% {
@@ -457,10 +471,10 @@
 }
 @keyframes plate-leave {
   25% {
-    transform: translateY(-10px);
+    transform: translate(var(--past));
   }
   100% {
-    transform: translate(calc(var(--away) * 60px), 100vh) rotate(calc(var(--away) * 14deg));
+    transform: translate(var(--from)) rotate(calc(var(--away) * 14deg));
   }
 }
 
