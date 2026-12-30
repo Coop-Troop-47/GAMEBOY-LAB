@@ -286,7 +286,8 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
   `onLedge` in `models/solid.js` marks the notch's two short sides for that.
 - A button, its rim, its hole, its rubber and its board pad share one centre: the spot its
   layout gives it. `settled` in `consoleBoards.js` moves the pads there from where the board's
-  photograph has them, up to a millimetre away.
+  photograph has them, up to a millimetre away. The DMG's A and B are placed from its D-pad
+  by the DMGC-IPS-01 replacement board file and the front view of patent USD318884.
 - While the arms work, rubber lies on its board and rises with it, and buttons and boards lag
   the case's jolts (`RATTLE` in `render/workshop.js`). `tip` in a pose tumbles a loose part.
 - Prints are painted from SVG once, at the size they are seen. Those facing away wait until

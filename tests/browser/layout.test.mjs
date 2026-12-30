@@ -129,9 +129,11 @@ test("the scale slider and the wheel resize the console, but not under whole-num
   assert.equal(await width(), fixed);
 });
 
-// Measured from photographs of real consoles, as shares of the case.
+// Measured from photographs of real consoles, as shares of the case. The Game Boy's A and B
+// come from MouseBiteLabs' DMGC-IPS-01 board file, which fits the real case, and agree with
+// the front view in Nintendo's design patent (USD318884).
 const REAL_CENTRES = {
-  dmg: { dpad: [0.204, 0.681], b: [0.706, 0.697], a: [0.869, 0.652], select: [0.363, 0.83], start: [0.534, 0.83], "speaker-cloth": [0.796, 0.894] },
+  dmg: { dpad: [0.204, 0.681], b: [0.7, 0.694], a: [0.861, 0.648], select: [0.363, 0.83], start: [0.534, 0.83], "speaker-cloth": [0.796, 0.894] },
   cgb: { dpad: [0.203, 0.668], b: [0.672, 0.684], a: [0.853, 0.65], select: [0.427, 0.838], start: [0.578, 0.838], "speaker-cloth": [0.839, 0.892] },
 };
 
