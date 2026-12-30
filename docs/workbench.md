@@ -290,8 +290,14 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
   by the DMGC-IPS-01 replacement board file and the front view of patent USD318884. The same
   file and the patents (USD416291 for the GBC) place the DMG's case screws, posts, power
   switch and DC socket, and the GBC's link port, IR window and cartridge connector.
-- While the arms work, rubber lies on its board and rises with it, and buttons and boards lag
-  the case's jolts (`RATTLE` in `render/workshop.js`). `tip` in a pose tumbles a loose part.
+- While the arms work, `stack` in `render/workshop.js` keeps loose parts apart. `ORDER` lists
+  them from the desk up, and each loose part is lifted until all of it is in front of every
+  earlier part it overlaps. The view has no perspective, so lifting never shows. A new part
+  needs only a place in `ORDER`. `tip` in a pose tumbles a loose part.
+- In the closed case only the LCD is loose (`LCD_SLACK` in `consoleMoves.js`), and the case's
+  walls stop it. Everything else is fixed to the case and moves with it.
+- `tests/browser/clipping.mjs` looks through every solid and lists parts that fill the same
+  space. The arms tests use it on both consoles and every layout, 20 ms at a time.
 - Prints are painted from SVG once, at the size they are seen. Those facing away wait until
   nothing else is going on, or until they come into view.
 - Nothing is drawn unless something changes. The live LCD has its own canvas over the console,

@@ -89,7 +89,8 @@ function outside(form, shell) {
       art: [{ face: "front", box: at.lensBox, markup: lensArt({ form, box: at.lensBox, path: at.lens, shell, lamp: light, window: glass }) }, lampGlow(light)],
     },
     { id: "screen", layer: "outside", live: true, colour: "#0d0f13", plate: { path: middle([glass[0], glass[1], ...at.picture]), z: [GLASS - .4, GLASS] } },
-    { id: "screen-surround", layer: "outside", colour: "#0d0f13", plate: { path: middle([glass[0], glass[1], 230, 210]), z: [GLASS - 3, GLASS - .4] } },
+    // It runs on behind the lens, so nothing inside the case shows past the picture as the console turns.
+    { id: "screen-surround", layer: "outside", colour: "#0d0f13", plate: { path: rect(at.lensBox[0] + 7, glass[1] - 105, at.lensBox[2] - 14, 210), z: [GLASS - 3, GLASS - .4], holes: [circle(...light, 7)] } },
     lamp(light), ...lampLegs(light, -33), ...cgbInsides(form, at),
     {
       id: "speaker-cloth", layer: "outside", colour: "var(--cloth, var(--hole, #24194f))", clear: true, ink: false, plate: { path: circle(...at.speaker, 50), z: [-12, -11] },

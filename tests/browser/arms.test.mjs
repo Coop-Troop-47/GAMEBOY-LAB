@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PHONE, PROGRAMS, addCart, ejectGame, geometry, openDesk, resizeWindow, waitForControls } from "./helpers.mjs";
+import { installClipping } from "./clipping.mjs";
 import { settledView } from "./drawing.mjs";
 
 // The LCD's true size and turn. Its bounding box grows as it turns.
@@ -752,3 +753,39 @@ test("a console held sideways comes apart and goes back together too", async (t)
   }
   assert.equal(await page.locator(".solid-console").count(), 1);
 });
+
+for (const [form, options] of [["desk", {}], ["upright phone", { viewport: { width: 390, height: 844 }, ...PHONE }], ["sideways phone", { viewport: { width: 844, height: 390 }, ...PHONE }]]) {
+  test(`no two parts go through each other as the arms work, ${form}`, async (t) => {
+    for (const model of ["dmg", "cgb"]) {
+      const page = await openDesk(t, options);
+      await allowMoreTime(page);
+      if (model === "cgb") {
+        await page.getByLabel("Options", { exact: true }).click();
+        await page.locator(".model-switch button:last-child").click();
+        await page.locator(".device-rig .handheld.cgb").waitFor();
+        await waitForControls(page);
+        await page.keyboard.press("Escape");
+      }
+      await page.evaluate(installClipping);
+      for (const name of ["Screen only", "Show console"]) {
+        await settledView(page);
+        await page.getByRole("button", { name, exact: true }).first().click();
+        await page.locator(".workshop").waitFor({ state: "attached" });
+        // The console whole, at the start of one move and the end of the other.
+        await page.evaluate(async (time) => {
+          for (const animation of window.movingNow()) {
+            animation.pause();
+            animation.currentTime = time;
+          }
+          await window.twoFrames();
+          window.takeHome();
+        }, name === "Screen only" ? 0 : LENGTH - 1);
+        const poses = await stepThrough(page, (time) => ({ time, ...window.clippingNow() }), 20);
+        const clips = poses.flatMap(({ time, pairs }) => pairs.map((pair) => `${time}: ${pair.parts}, ${pair.deep.toFixed(1)} deep at ${pair.at}`));
+        assert.deepEqual(clips, [], `${model}, ${name}: parts go through each other`);
+        assert.deepEqual([...new Set(poses.flatMap(({ cut }) => cut))], [], `${model}, ${name}: parts come too near to be drawn`);
+      }
+      await page.close();
+    }
+  });
+}

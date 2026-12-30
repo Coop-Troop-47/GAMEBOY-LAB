@@ -2,7 +2,6 @@ import { BACK, turnCartridge } from "./turnCartridge";
 import { playAlong, playSound } from "./deskSounds";
 import { swing } from "./mover";
 import { HAND_LENGTH, restGrip } from "./robotArms";
-import { HANDS, UNDER_LCD } from "./render/workshop";
 import { keyframes, valuesAt } from "./timeline";
 
 export const TAKE_APART_DURATION = 2850;
@@ -192,11 +191,11 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       angle: Math.atan2(dy, -side * dx) * 180 / Math.PI, open,
     };
   }
-  // Where a hand works among the parts. The rear jaw is right behind the held part, `back`
-  // from the front. Inside the console, the rest of the arm passes under the LCD while it
-  // is in the air.
-  const overAll = (back = UNDER_LCD - 1) => ({ front: HANDS, back });
-  const underLcd = (back = UNDER_LCD - 1) => ({ front: UNDER_LCD, back });
+  // Where a hand works among the parts, which render/workshop.js finds the depth of. The
+  // rear jaw is right behind the held part, `back`. Inside the console, the rest of the arm
+  // passes under the LCD while it is in the air.
+  const overAll = (back = "lcd") => ({ front: "top", back });
+  const underLcd = (back = "lcd") => ({ front: "lcd", back });
   const holdAt = (side, place, edge, inside, layers) => (fingers, moment) => (time) => ({
     ...grip(side, place(edge, moment ?? time), place(inside, moment ?? time), fingers),
     layers: typeof layers === "function" ? layers(time) : layers,
@@ -208,18 +207,18 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       ? [[side * width * 0.35, height * -0.5], [side * width * 0.35, 0]]
       : [[side * width * 0.5, height * -0.13], [0, height * -0.13]];
     return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside,
-      (time) => isOn(time) ? overAll(parts.deep) : overAll(parts.face.behind(edge, time)));
+      (time) => isOn(time) ? overAll("deep") : overAll(parts.face));
   };
   const lens = (steps, side) => {
     const { left, right, top, bottom } = parts.lens.getBoundingClientRect();
     const [x, y] = [((side < 0 ? left : right) - centre.x) / scale, (top - centre.y) / scale];
     const middle = ((top + bottom) / 2 - centre.y) / scale;
     const [edge, inside] = faceFromAbove ? [[x * 0.6, y], [x * 0.6, middle]] : [[x, middle], [0, middle]];
-    return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, (time) => overAll(parts.lens.behind(edge, time)));
+    return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, overAll(parts.lens));
   };
   const top = (steps, side, edge, node) => {
     const x = side * width * 0.2;
-    return holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], (time) => underLcd(node.behind([x, edge], time)));
+    return holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], underLcd(node));
   };
   // The LCD, which flies between its `toss` and its `caught` time.
   const screen = (side, toss, caught) => {
@@ -240,7 +239,7 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       return onPart([[0, REST], [1, REST]], [root[0] + x, root[1] + y], time);
     };
     const along = down * (offsetHeight - 20);
-    return holdAt(side, place, [side * offsetWidth / 2, along], [0, along], () => overAll(parts.ribbon.behind([root[0], root[1] + along], 0)));
+    return holdAt(side, place, [side * offsetWidth / 2, along], [0, along], underLcd(parts.ribbon));
   };
   const reach = {
     centre: centre.x,
@@ -255,18 +254,29 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
 // milliseconds late and the boards show around it. Cooper likes the shake, so it stays.
 const LCD_SLACK = 65;
 
-// Where the LCD goes while it is still in a moving console.
+// Where the LCD goes while it is still in a moving console. The walls of the case stop
+// it, and below it the edge that the lens sits in.
+const WALL = 13, SILL = 20;
 function seatedPath({ lcd, bounds, scale }, stageSteps, from, to) {
   const middle = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+  const centre = [lcd.left + lcd.width / 2 - middle.x, lcd.top + lcd.height / 2 - middle.y];
   return trace(from, to, Math.round((to - from) / 10), (t) => {
-    const { x, y, r, s } = valuesAt(stageSteps, from + (to - from) * t - LCD_SLACK);
-    const [across, down] = rotated([
-      (lcd.left + lcd.width / 2 - middle.x) * s, (lcd.top + lcd.height / 2 - middle.y) * s,
-    ], r);
-    const [width, height] = [lcd.width * s, lcd.height * s];
+    const time = from + (to - from) * t;
+    const lcdAt = valuesAt(stageSteps, time - LCD_SLACK), caseAt = valuesAt(stageSteps, time);
+    const zoom = caseAt.s, [width, height] = [lcd.width * zoom, lcd.height * zoom];
+    // Across the case itself, however far it is turned.
+    const late = rotated(centre.map((along) => along * lcdAt.s), lcdAt.r);
+    const inside = rotated([late[0] + (lcdAt.x - caseAt.x) * scale, late[1] + (lcdAt.y - caseAt.y) * scale], -caseAt.r).map((along) => along / zoom);
+    const lean = Math.abs(lcdAt.r - caseAt.r) * Math.PI / 180;
+    const reach = [lcd.width * Math.cos(lean) + lcd.height * Math.sin(lean), lcd.height * Math.cos(lean) + lcd.width * Math.sin(lean)];
+    const stopped = inside.map((along, axis) => {
+      const most = Math.max(0, ([bounds.width, bounds.height][axis] - reach[axis]) / 2 - (WALL + lcd.rim * lcd.width / scale) * scale);
+      return Math.max(-most, Math.min(axis ? centre[1] + SILL * scale - (reach[1] - lcd.height) / 2 : most, along));
+    });
+    const [across, down] = rotated(stopped.map((along) => along * zoom), caseAt.r);
     return {
-      width, height, roll: r, rim: lcd.rim,
-      left: middle.x + across + x * scale - width / 2, top: middle.y + down + y * scale - height / 2,
+      width, height, roll: lcdAt.r, rim: lcd.rim,
+      left: middle.x + across + caseAt.x * scale - width / 2, top: middle.y + down + caseAt.y * scale - height / 2,
     };
   });
 }
@@ -486,7 +496,7 @@ export function takeApart(parts, target) {
   }
   playSound("slap", { at: middle, delay: CATCH, note: 4, loudness: 0.4 });
   playSound("fit", { at: middle, delay: STRETCHED, note: -5 });
-  animations.push(parts.play(duration, path, { freed: HELD }));
+  animations.push(parts.play(duration, path, { freed: PEEL }));
   return { animations: animations.filter(Boolean), duration, path };
 }
 
@@ -651,6 +661,6 @@ export function putTogether(parts, source, looseCartridge) {
   whoosh(LENS.start, LENS.hover, 0.5, { at: { x: window.innerWidth * 0.25 }, loudness: 0.45 });
   ratchet(2380, TIGHT - 5, 8, { at: middle, loudness: 1.8 });
   playSound("slap", { at: middle, delay: TIGHT, note: 1, loudness: 0.45 });
-  animations.push(parts.play(duration, path, { seated: HOME }));
+  animations.push(parts.play(duration, path, { seated: SHUT_AT }));
   return { animations: animations.filter(Boolean), duration, path };
 }

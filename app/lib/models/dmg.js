@@ -110,7 +110,8 @@ function outside(form, shell) {
     },
     // The running game goes on the front of this, and the glass round it is black.
     { id: "screen", layer: "outside", live: true, colour: "#121719", plate: { path: middle([at.window[0], at.window[1], ...PICTURE]), z: [GLASS - .4, GLASS] } },
-    { id: "screen-surround", layer: "outside", colour: "#121719", plate: { path: middle([at.window[0], at.window[1], 243, 222]), z: [GLASS - 3, GLASS - .4] } },
+    // It runs on behind the lens, so nothing inside the case shows past the picture as the console turns.
+    { id: "screen-surround", layer: "outside", colour: "#121719", plate: { path: rect(at.lens.box[0] + 5, at.window[1] - 111, at.lens.box[2] - 10, 222), z: [GLASS - 3, GLASS - .4], holes: [circle(...at.lamp, 7)] } },
     // The battery light, right behind its hole and standing on the board by two legs.
     lamp(at.lamp),
     ...lampLegs(at.lamp, -43), ...dmgInsides(form === "upright" ? form : "real", at),
