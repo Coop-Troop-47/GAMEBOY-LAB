@@ -466,6 +466,8 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
   const heel = rows[footed], rise = heel[0][1], deep = depth(rise);
   const line = [heel[0], ...ring.filter(([, y]) => y > rise + .01).sort(([a], [b]) => a - b), heel[last]].map(([x, y]) => [x, y]);
   const [near, far] = [heel[steps + 1][0], heel[last - steps - 1][0]];
+  // The case above has a point wherever the battery door starts or ends, and so must this, or neither edge is the other's.
+  const between = heel.slice(steps + 2, last - steps - 1);
   const corner = (x, z) => z < -seam - .01 && (x < near + .01 || x > far - .01);
   const under = (x, z) => {
     if (corner(x, z)) return rise;
@@ -478,13 +480,13 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
     const mine = sockets.filter(({ x }) => x > low && x < high), split = mine.filter(({ z }) => Math.abs(z + seam) < .01), whole = mine.filter((socket) => !split.includes(socket));
     const arcs = split.map((socket) => halfRing(socket, -1));
     const front = [...line.slice(from, to + 1).map(([x]) => [x, -seam]), ...arcs.flat()].sort(([a], [b]) => b - a);
-    const back = [...(from ? [] : heel.slice(1, steps + 2)), ...line.slice(from, to + 1).filter(([x]) => !corner(x, -deep)).map(([x, y]) => [x, y, -deep]), ...(to < line.length - 1 ? [] : heel.slice(-steps - 2, -1))].map(([x, , z]) => [x, z]);
+    const back = [...(from ? [] : heel.slice(1, steps + 2)), ...line.slice(from, to + 1).filter(([x]) => !corner(x, -deep)).map(([x, y]) => [x, y, -deep]), ...(line.length > 2 ? [] : between), ...(to < line.length - 1 ? [] : heel.slice(-steps - 2, -1))].map(([x, , z]) => [x, z]);
     for (const part of fill([...back, ...front], whole.map(socketRing))) make.face(part.map(([x, z]) => [x, under(x, z), z]), [0, 1, 0], mine.length > 0 && "level");
     split.forEach((socket, k) => lineSocket(make, arcs[k], socket, under));
     whole.forEach((socket) => lineSocket(make, socketRing(socket), socket, under, true));
   });
   if (line.length > 2) {
-    const flat = [[near, rise], ...line.filter(([x]) => !corner(x, -deep)), [far, rise]];
+    const flat = [[near, rise], ...line.filter(([x]) => !corner(x, -deep)), [far, rise], ...between.toReversed()];
     for (const part of fill(flat)) make.face(part.map(([x, y]) => [x, y, -deep]), [0, 0, -1]);
   }
   // The notch: two sides, its foot and its floor.
