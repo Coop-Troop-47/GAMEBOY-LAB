@@ -240,7 +240,7 @@ export function openConsole(view, frame) {
     const desk = times(page, move(bounds.left, bounds.top), size(scale, scale));
     const base = times(desk, stand.matrix(time), restOf(side));
     const shaken = times(base, shakenBy(time));
-    const places = new Map([...pieces.values()].map((each) => [each, times(SHAKEN.test(each.group) ? shaken : base, each.matrix(time))]));
+    const places = new Map([...pieces.values()].map((each) => [each, times(SHAKEN.test(each.group) && each.isHome(time) ? shaken : base, each.matrix(time))]));
     const screen = valuesAt(path, time);
     // Nothing inside shows through a solid case until it is opened, or shaken so that the
     // LCD leaves a gap. It follows each jolt a little late.

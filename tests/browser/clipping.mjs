@@ -79,7 +79,7 @@ export function installClipping() {
       hand, new Set((rays.get(rayAt(land(view, [46, 0]))) ?? []).map(([group]) => group)),
     ]));
     for (const { name, hand, view, area, sheet } of cards) {
-      if (!sheet) continue;
+      if (!hand) continue;
       const ink = inkOf(sheet), [x, y, w, h] = area;
       const [a, b, c, d] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((corner) => at(view, corner));
       const check = (place) => (ray, depth, _, uv) => {

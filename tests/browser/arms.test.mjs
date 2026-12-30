@@ -425,7 +425,7 @@ test("every big part is carried by a claw with one jaw on each side of it", asyn
   // [the part, the hand, from, to]
   const carried = {
     "Screen only": [
-      ["lens", 0, 865, 1000], ["face", 1, 210, 1080], ["ribbon", 0, 1285, 1400], ["lcd", 1, 1235, 1510],
+      ["lens", 0, 865, 1000], ["face", 1, 210, 1080], ["ribbon", 0, 1300, 1400], ["lcd", 1, 1255, 1510],
       ["front-board", 0, 1550, 1685], ["main-board", 1, 1690, 1825], ["back", 0, 1855, 1990],
     ],
     "Show console": [
@@ -445,8 +445,8 @@ test("every big part is carried by a claw with one jaw on each side of it", asyn
         for (let i = 0; i <= 6; i += 1) {
           for (const animation of moving) {
             animation.pause();
-            // The arms are posed every 5 ms.
-            animation.currentTime = Math.round((from + (to - from) * i / 6) / 5) * 5;
+            // The arms are posed every 5 ms, and the claw starts to open at `to`.
+            animation.currentTime = Math.round((from + (to - 5 - from) * i / 6) / 5) * 5;
           }
           await window.twoFrames();
           const { cards, hole, land, stops, angleOf, under } = window.drawingIn();
