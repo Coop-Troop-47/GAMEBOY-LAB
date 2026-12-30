@@ -4,7 +4,7 @@
 const dmg = (right = "", left = "") => `M8 0H389A8 8 0 0 1 397 8${right}V560A110 92 0 0 1 287 652H8A8 8 0 0 1 0 644${left}V8A8 8 0 0 1 8 0Z`;
 export const DMG_FACE = dmg();
 const CASES = {
-  dmg: dmg("V26A2 2 0 0 1 395 28V32A2 2 0 0 1 397 34", "V34A2 2 0 0 1 2 32V28A2 2 0 0 1 0 26"),
+  dmg: dmg("V26L394 26.5V33.5L397 34", "V34L3 33.5V26.5L0 26"),
   cgb: "M14 0H344A14 14 0 0 1 358 14V561.5A34 34 0 0 1 332 594.5A677 677 0 0 1 26 594.5A34 34 0 0 1 0 561.5V14A14 14 0 0 1 14 0Z",
 };
 export const casePath = (model) => CASES[model];

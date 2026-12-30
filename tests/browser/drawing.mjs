@@ -47,6 +47,19 @@ export function installDrawing() {
         const [[left, right], [upper, lower]] = ends;
         return { left, right, top: upper, bottom: lower, x: left, y: upper, width: right - left, height: lower - upper };
       },
+      // How near the player a part's surface is at a spot on the page, or nothing if it misses it.
+      nearness(part, [x, y]) {
+        const view = viewOf(part), { points } = part.item.shape;
+        let best = -Infinity;
+        for (let i = 0; i < points.length; i += 9) {
+          const [a, b, c] = [0, 3, 6].map((k) => land(view, [points[i + k], points[i + k + 1], points[i + k + 2]]));
+          const all = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+          const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / all;
+          const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / all;
+          if (u >= 0 && v >= 0 && u + v <= 1) best = Math.max(best, u * a[2] + v * b[2] + (1 - u - v) * c[2]);
+        }
+        return best;
+      },
       // The middle of the hole in the lens for the LCD, on the page.
       opening() {
         const [lens] = find("lens");

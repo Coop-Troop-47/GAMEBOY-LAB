@@ -1,4 +1,4 @@
-import { BATTERY_CONTACTS, CGB_FRONT_TRACE, CGB_GUIDES, consoleInsides, REAL_CGB_TRACE } from "../consoleBoards";
+import { BATTERY_CONTACTS, CGB_FRONT_TRACE, CGB_GUIDES, CGB_PADS, consoleInsides, halfway, REAL_CGB_TRACE, settled } from "../consoleBoards";
 import { bitten, board, boardPosts, casePosts, cells, cone, mat, place } from "./insides";
 import { circle, rect } from "./solid";
 
@@ -10,14 +10,17 @@ const pressing = '<g fill="none" stroke-width="2"><path stroke="#f2f0f5" d="M80 
 const inside = (id, group, colour, shape, more = {}) => ({ id, group, layer: "inside", colour, ...shape, ...more });
 
 export function cgbInsides(form, { window: [sx, sy], picture: [across, down], dpad: [px, py], a, b, select, start, speaker: [cx, cy] }) {
+  const controls = { dpad: [px, py], a, b, select, start };
   const real = form !== "upright", screen = { x: sx - across / 2, y: sy - down / 2, width: across, height: down }, speaker = [cx - 1, cy];
-  const { boards: [main], batteries, posts } = consoleInsides("cgb", real ? "real" : form, screen);
+  const { boards: [main], batteries, posts } = consoleInsides("cgb", real ? "real" : form, screen, controls);
   const traces = real ? [CGB_FRONT_TRACE, REAL_CGB_TRACE] : [CGB_FRONT_TRACE];
   const spot = ([x, y]) => traces.reduce(([u, v], { x: dx, y: dy, sx, sy = sx }) => [u * sx + dx, v * sy + dy], [x, y]);
   const pads = [[px, py], b, a, select, start];
-  const cross = [[0, -28], [28, 0], [0, 28], [-28, 0]].map(([x, y]) => [pads[0][0] + x, pads[0][1] + y, 11]);
-  const pegs = [[434, 1444], [100, 1124], [834, 1192], [918, 1386], [438, 1568], [758, 1568]].map(spot);
-  const guide = (i) => place(`${CGB_GUIDES[i]}Z`, ...traces);
+  const cross = [[0, -37], [37, 0], [0, 37], [-37, 0]].map(([x, y]) => [pads[0][0] + x, pads[0][1] + y, 11]);
+  // Each mat lies where the board has its outline printed, and moves with its pads.
+  const move = settled(CGB_PADS, traces, controls), by = [move.dpad, halfway(move.b, move.a), halfway(move.select, move.start)];
+  const pegs = [[434, 1444], [100, 1124], [834, 1192], [918, 1386], [438, 1568], [758, 1568]].map((at, i) => spot(at.map((n, axis) => n + by[i >> 1][axis])));
+  const guide = (i) => place(`${CGB_GUIDES[i]}Z`, { x: by[i][0], y: by[i][1], sx: 1 }, ...traces);
   // SELECT and START are one piece of black rubber with theirs.
   const colours = ["#b5e2d2", "#7dbda9"], black = ["#45414f", "#2b2937"], depths = [AT, 29, 20];
   // Its back is drawn without the speaker, which sits in a bite out of the board.

@@ -1,3 +1,4 @@
+import { SHOULDER } from "./camera";
 import { facing, fill, inset, loopsOf } from "./outline";
 
 // Every solid is a list of triangles: nine numbers for the corners and nine for the
@@ -11,7 +12,7 @@ const unit = (a) => {
 };
 
 function builder() {
-  const points = [], normals = [], plain = new Set(), level = new Set(), lip = new Set();
+  const points = [], normals = [], plain = new Set(), level = new Set(), lip = new Set(), bare = new Set();
   // Corners are put in order by the way they face, so callers needn't mind the winding.
   function triangle(a, b, c, na, nb, nc) {
     const flat = crossed(minus(b, a), minus(c, a));
@@ -25,7 +26,7 @@ function builder() {
     }
   }
   return {
-    points, normals, plain, level, lip, triangle,
+    points, normals, plain, level, lip, bare, triangle,
     quad(a, b, c, d, na, nb, nc, nd) {
       triangle(a, b, c, na, nb, nc);
       triangle(a, c, d, na, nc, nd);
@@ -189,10 +190,11 @@ function sweep({ points, radius, width, thick }) {
 // Faces are lists of points, wound clockwise as seen from outside. `ways` gives each
 // point its own facing where the surface is curved. The faces numbered in `plain` get no
 // ink along any of their edges, and those in `level` none where they meet each other.
+// Those in `bare` take it off whatever they touch, too.
 // Those in `lip` are the walls of a case, which keep theirs.
-function mesh({ points, faces, ways, plain = [], level = [], lip = [] }) {
+function mesh({ points, faces, ways, plain = [], level = [], lip = [], bare = [] }) {
   const out = builder();
-  const marks = [[new Set(plain), out.plain], [new Set(level), out.level], [new Set(lip), out.lip]];
+  const marks = [[new Set(plain), out.plain], [new Set(level), out.level], [new Set(lip), out.lip], [new Set(bare), out.bare]];
   faces.forEach((face, number) => {
     const from = out.points.length / 9;
     for (let i = 2; i < face.length; i++) {
@@ -213,8 +215,8 @@ const UNDER = 0.02;
 // of them is towards the player, or where the surface breaks and creases are wanted. Its
 // last number says which: 1 for a crease, 3 for the end of a groove, -1 for where the two
 // halves of a case meet or a socket opens in its underside, and 0 for the rest.
-function edgesOf({ points, normals, plain, level, lip }) {
-  const known = new Map(), ids = new Map(), out = [];
+function edgesOf({ points, normals, plain, level, lip, bare }) {
+  const known = new Map(), ids = new Map(), out = [], steps = [];
   const id = (i) => {
     const key = `${Math.round(points[i] * 500)},${Math.round(points[i + 1] * 500)},${Math.round(points[i + 2] * 500)}`;
     if (!ids.has(key)) ids.set(key, ids.size);
@@ -231,13 +233,17 @@ function edgesOf({ points, normals, plain, level, lip }) {
       const forward = names[e] < names[f];
       const [p, q] = forward ? [corners[e], corners[f]] : [corners[f], corners[e]];
       const key = Math.min(names[e], names[f]) * 1e6 + Math.max(names[e], names[f]);
-      const mine = { a: take(points, p), b: take(points, q), flat, na: take(normals, p), nb: take(normals, q), plain: plain.has(t / 9), level: level.has(t / 9), lip: lip.has(t / 9) };
+      const mine = { a: take(points, p), b: take(points, q), flat, na: take(normals, p), nb: take(normals, q), plain: plain.has(t / 9), level: level.has(t / 9), lip: lip.has(t / 9), bare: bare.has(t / 9) };
       const other = known.get(key);
       if (!other) {
         known.set(key, mine);
         continue;
       }
       known.delete(key);
+      if (mine.bare || other.bare) {
+        if (mine.a[2] === mine.b[2]) steps.push(mine);
+        continue;
+      }
       if ((mine.plain || other.plain) && !mine.lip && !other.lip) continue;
       const wall = mine.lip ? mine : other;
       const both = (mark) => mine[mark] && other[mark];
@@ -255,8 +261,22 @@ function edgesOf({ points, normals, plain, level, lip }) {
     }
   }
   // An edge with nothing on its other side always shows.
-  for (const { a, b, flat, plain: bare, level: groove, lip: wall } of known.values()) {
-    if (!bare) out.push(...a, ...b, ...flat, ...flat.map((n) => -n), (wall && groove) || (lip.size && flat[1] > UNDER) ? -1 : 0);
+  for (const { a, b, flat, plain: unlined, bare: ledge, level: groove, lip: wall } of known.values()) {
+    if (ledge) steps.push({ a, b });
+    else if (!unlined) out.push(...a, ...b, ...flat, ...flat.map((n) => -n), (wall && groove) || (lip.size && flat[1] > UNDER) ? -1 : 0);
+  }
+  // The short side of a nick shows whenever the outline it joins does. Square on, only the
+  // front of a nick has ink: the camera sees a little of its upper side, right to the back.
+  const met = (p, i) => Math.hypot(p[0] - out[i], p[1] - out[i + 1], p[2] - out[i + 2]) < .01;
+  for (let end = out.length, k = 0; k < steps.length; k++) {
+    const { a, b } = steps[k], behind = a[2] < -SHOULDER;
+    let joined = false;
+    for (let i = 0; i < end; i += EDGE_SIZE) {
+      if (![i, i + 3].some((at) => met(a, at) || met(b, at)) || ![0, 1, -2].includes(out[i + 12])) continue;
+      if (!joined) out.push(...a, ...b, ...out.slice(i + 6, i + 12), behind ? -4 : 4);
+      joined = true;
+      if (behind && !out[i + 12]) out[i + 12] = -2;
+    }
   }
   return out;
 }

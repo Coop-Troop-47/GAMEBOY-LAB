@@ -8,7 +8,8 @@ import { keyframes, valuesAt } from "./timeline";
 export const TAKE_APART_DURATION = 2850;
 export const REBUILD_DURATION = 2900;
 
-const REST = { x: 0, y: 0, r: 0, s: 1, turn: 0 };
+// `turn` and `tip` swing a part about its upright and its level middle line.
+const REST = { x: 0, y: 0, r: 0, s: 1, turn: 0, tip: 0 };
 const at = (values) => ({ ...REST, ...values });
 const pose = ({ x, y, r, s }) => ({ translate: `${x}px ${y}px`, rotate: `${r}deg`, scale: `${s}` });
 // The faceplate also swings open towards you, like a door.
@@ -70,7 +71,12 @@ function ratchet(from, to, count, { loudness = 1, ...options }) {
 
 const SCREW_PATHS = [[-190, -130], [190, -140], [-230, -40], [230, -50], [-190, 50], [200, 40]];
 const BUTTON_PATHS = [[-120, -120], [30, -170], [120, -140], [-60, -100], [50, -115]];
+// Those furthest from the side it swings to are free first.
+const BUTTON_JUMPS = [30, 110, 140, 60, 85];
 const MAT_PATHS = [[-170, -45], [140, 50], [60, -70]];
+// How far each tumbles, head over heels, on its way off the page.
+const BUTTON_TUMBLES = [260, -420, 480, 620, -560];
+const MAT_TUMBLES = [220, -300, 460];
 // `rim` is the width of the LCD's surround, as a share of its picture.
 const plainRect = ({ left, top, width, height, rim }) => ({ left, top, width, height, rim, roll: 0 });
 function shiftRect(rect, { x = 0, y = 0, zoom = 1, roll = 0 }) {
@@ -324,16 +330,16 @@ export function takeApart(parts, target) {
   const lcd = plainRect(parts.lcd);
 
   // Both hands clamp on and wrench the console one way and the other, which
-  // shakes the screws out. It slams down and the buttons jump off.
+  // shakes the screws out. It slams down, which cracks the front open.
   const HOLD = 210;
   const WRENCH = [385, 515];
   const SLAM = 670;
   const SETTLED = 800;
   const stageSteps = [
-    [0, REST], [HOLD + 10, REST, "out"], [285, at({ y: 13, s: 0.985 }), "in"],
-    [WRENCH[0], at({ y: -22, r: -8 }), "inOut"], [WRENCH[1], at({ y: -30, r: 9 }), "inOut"],
-    [600, at({ y: -34, r: -3 }), "slam"], [SLAM, REST, "out"], [SLAM + 45, at({ y: 10, r: 0.8 }), "inOut"],
-    [SETTLED, REST], [duration, REST],
+    [0, REST], [HOLD + 10, REST, "out"], [285, at({ y: 17, s: 0.97 }), "in"],
+    [WRENCH[0], at({ x: -10, y: -30, r: -11, s: 1.04 }), "inOut"], [WRENCH[1], at({ x: 12, y: -42, r: 11, s: 1.07 }), "inOut"],
+    [600, at({ y: -52, r: -4, s: 1.09 }), "slam"], [SLAM, REST, "out"], [SLAM + 40, at({ y: 14, r: 1.4, s: 0.97 }), "inOut"],
+    [SLAM + 85, at({ y: -5, r: -0.7, s: 1.006 }), "inOut"], [SETTLED, REST], [duration, REST],
   ];
   // The left hand peels the lens off and throws it. The right one has not let go
   // of the faceplate, and swings it open like a door.
@@ -341,15 +347,15 @@ export function takeApart(parts, target) {
   const LENS_OFF = 1000;
   const lensSteps = [
     [0, REST], [PEEL, REST, "in"], [LENS_OFF, at({ x: -70, y: -34, r: -9, s: 1.07 }), "linear"],
-    [LENS_OFF + 400, at({ x: -aside, y: 60, r: -96, s: 1.2 })], [duration, at({ x: -aside, y: 60, r: -96, s: 1.2 })],
+    [LENS_OFF + 400, at({ x: -aside, y: 60, r: -140, s: 1.2, tip: 150 })], [duration, at({ x: -aside, y: 60, r: -140, s: 1.2, tip: 150 })],
   ];
   const OPEN = 880;
   const DOOR = 1080;
   const faceSteps = [
     [0, REST], [OPEN, REST, "in"], [1000, at({ x: 26, y: -34, r: 3, s: 1.06, turn: -36 }), "linear"],
     [DOOR, at({ x: 110, y: -84, r: 13, s: 1.1, turn: -52 }), "linear"],
-    [1480, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20 })],
-    [duration, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20 })],
+    [1480, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
+    [duration, at({ x: aside, y: -420, r: 130, s: 1.16, turn: -20, tip: 55 })],
   ];
   // The right hand slides the LCD clear of its ribbon and the left one unplugs it.
   // It springs back behind the LCD.
@@ -386,7 +392,7 @@ export function takeApart(parts, target) {
     const side = index % 2 ? 1 : -1;
     const start = RIPS[index];
     const release = start + RIP_TIME;
-    const gone = at({ x: side * aside, y: -60, r: side * 85, s: 1.12 });
+    const gone = at({ x: side * aside, y: -60, r: side * 100, s: 1.12, tip: side * 38 });
     return { ...part, side, start, release, steps: [
       [0, REST], [start, REST, "in"], [release, at({ x: side * 120, y: -72, r: side * 14, s: 1.05 }), "linear"],
       [release + 420, gone], [duration, gone],
@@ -428,8 +434,8 @@ export function takeApart(parts, target) {
     const [x, r] = MAT_PATHS[index];
     const start = RIPS[0] + 20 + index * 25;
     animations.push(run(mat, [
-      [start, REST, "out"], [start + 190, at({ x: x * 0.6, y: -110, r, s: 1.18 }), "fall"],
-      [start + 620, at({ x: x * 1.8, y: below, r: r * 4, s: 1.18 })],
+      [start, REST, "out"], [start + 200, at({ x: x * 0.8, y: -135, r, s: 1.18, tip: MAT_TUMBLES[index] * 0.35 }), "fall"],
+      [start + 620, at({ x: x * 2, y: below, r: r * 4, s: 1.18, tip: MAT_TUMBLES[index] })],
     ]));
   });
   parts.screws.forEach((screw, index) => {
@@ -438,17 +444,19 @@ export function takeApart(parts, target) {
     // Each side's screws go as that side is wrenched up.
     const start = WRENCH[x < 0 ? 1 : 0] - 50 + Math.floor(index / 2) * 22;
     animations.push(run(screw, [
-      [start, REST, "out"], [start + 260, at({ x, y, r: spun * 0.55, s: 1.7 }), "fall"],
-      [start + 780, at({ x: x * 1.9, y: below, r: spun * 1.5, s: 1.7 })],
+      [start, REST, "out"], [start + 260, at({ x: x * 1.1, y: y * 1.2, r: spun * 0.55, s: 1.7, tip: spun * 0.4 }), "fall"],
+      [start + 780, at({ x: x * 1.9, y: below, r: spun * 1.5, s: 1.7, tip: spun * 1.2 })],
     ]));
   });
+  // Their rims are inside the front, so the buttons stay on their rubber until it swings
+  // clear of them, and it flicks them off as it goes.
   parts.buttons.forEach((button, index) => {
     const [x, y] = BUTTON_PATHS[index];
-    const start = SLAM + index * 20;
+    const start = DOOR + BUTTON_JUMPS[index];
     const spun = Math.sign(x) * 110;
     animations.push(run(button, [
-      [start, REST, "out"], [start + 250, at({ x: x * 0.8, y, r: spun, s: 1.32 }), "fall"],
-      [start + 730, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32 })],
+      [start, REST, "out"], [start + 250, at({ x: x * 0.8, y: y * 1.25, r: spun, s: 1.32, tip: BUTTON_TUMBLES[index] * 0.4 }), "fall"],
+      [start + 730, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32, tip: BUTTON_TUMBLES[index] })],
     ]));
   });
   // The hands jerk the console down, and the cartridge stays up and flies out.
@@ -469,6 +477,7 @@ export function takeApart(parts, target) {
   playSound("land", { at: middle, delay: SLAM });
   whoosh(LENS_OFF - 40, LENS_OFF + 360, 0.75, { at: toLeft, loudness: 0.45 });
   whoosh(DOOR - 60, 1480, 1, { at: toRight });
+  for (const [index, jump] of BUTTON_JUMPS.entries()) playSound("notch", { at: middle, delay: DOOR + jump, note: index, loudness: 0.8 });
   playSound("notch", { at: middle, delay: PINCH + 15, note: -4, loudness: 2 });
   playSound("unseat", { at: middle, delay: UNPLUGGED - 25, note: 3 });
   whoosh(TOSS, CATCH, 1, { at: middle, loudness: 0.75 });
@@ -491,10 +500,14 @@ export function putTogether(parts, source, looseCartridge) {
   // Last of all, both hands wring the closed console tight.
   const SHUT_AT = 2025;
   const TIGHT = 2610;
+  // The hands take turns to bring in the back shell and the boards, and each lands with a thump.
+  const LANDS = [[475, 655, 720], [605, 785, 850], [865, 1020, 1085]].slice(0, insideParts(parts).length);
+  const thump = (land, side) => [[land, REST, "out"], [land + 30, at({ y: 7, r: side * 0.7, s: 0.985 }), "inOut"], [land + 100, REST]];
   const stageSteps = [
-    [0, REST], [SHUT_AT, REST, "out"], [SHUT_AT + 50, at({ y: 13, r: 1.4 }), "inOut"], [SHUT_AT + 110, at({ y: -5, r: -0.8 }), "inOut"],
-    [SHUT_AT + 165, REST, "inOut"], [2360, REST, "inOut"], [2440, at({ y: -12, r: -4.5 }), "inOut"], [2540, at({ y: -14, r: 4.5 }), "inOut"],
-    [TIGHT, REST, "out"], [TIGHT + 40, at({ y: 8 }), "inOut"], [TIGHT + 100, REST], [duration, REST],
+    [0, REST], ...LANDS.flatMap(([, , land], index) => thump(land, index % 2 ? 1 : -1)),
+    [SHUT_AT, REST, "out"], [SHUT_AT + 45, at({ y: 18, r: 1.8, s: 0.97 }), "inOut"], [SHUT_AT + 105, at({ y: -8, r: -1.1, s: 1.012 }), "inOut"],
+    [SHUT_AT + 165, REST, "inOut"], [2360, REST, "inOut"], [2440, at({ x: -6, y: -18, r: -7.5, s: 1.03 }), "inOut"], [2540, at({ x: 6, y: -24, r: 7.5, s: 1.05 }), "slam"],
+    [TIGHT, REST, "out"], [TIGHT + 40, at({ y: 12, s: 0.975 }), "inOut"], [TIGHT + 100, REST], [duration, REST],
   ];
   // Parts are carried in from above the page, straight to their place.
   const swungIn = (x, r, start, hover, land) => [
@@ -534,8 +547,6 @@ export function putTogether(parts, source, looseCartridge) {
     [PINCH + 10, { r: -13 * pull, s: 0.88 }, "inOut"], [PLUGGED - 30, { r: 0, s: 0.93 }, "in"], [PLUGGED, { r: 0, s: 1 }],
     [duration, { r: 0, s: 1 }],
   ];
-  // The hands take turns to bring in the back shell and the boards.
-  const LANDS = [[475, 655, 720], [605, 785, 850], [865, 1020, 1085]];
   const inside = insideParts(parts).reverse().map((part, index) => {
     const side = index % 2 ? 1 : -1;
     const [start, hover, land] = LANDS[index];
@@ -577,16 +588,17 @@ export function putTogether(parts, source, looseCartridge) {
     const [x, r] = MAT_PATHS[index];
     const land = built + 150 + index * 50;
     animations.push(run(mat, [
-      [land - 330, at({ x: x * 1.8, y: below, r: r * 4, s: 1.18 }), "land"], [land - 65, at({ y: -40, r: r * 0.15, s: 1.18 }), "slam"],
+      [land - 330, at({ x: x * 1.8, y: below, r: r * 4, s: 1.18, tip: MAT_TUMBLES[index] }), "land"], [land - 65, at({ y: -40, r: r * 0.15, s: 1.18 }), "slam"],
       [land, at({ s: 0.94 }), "out"], [land + 50, REST],
     ]));
   });
   parts.buttons.forEach((button, index) => {
     const [x, y] = BUTTON_PATHS[index];
     const spun = Math.sign(x) * 110;
-    const land = 2110 + index * 40;
+    // Onto their mats, before the front goes over them.
+    const land = 1490 + index * 45;
     animations.push(run(button, [
-      [land - 430, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32 }), "land"],
+      [land - 430, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32, tip: BUTTON_TUMBLES[index] }), "land"],
       [land - 90, at({ x: x * 0.2, y: y * 0.4, r: spun * 0.2, s: 1.36 }), "in"],
       [land, at({ s: 0.88 }), "out"], [land + 55, at({ s: 1.08 }), "inOut"], [land + 110, REST],
     ]));
@@ -596,7 +608,7 @@ export function putTogether(parts, source, looseCartridge) {
     const spun = Math.sign(x) * 900;
     const home = 2410 + index * 22;
     animations.push(run(screw, [
-      [home - 520, at({ x: x * 1.9, y: below, r: spun * 1.6, s: 1.7 }), "land"],
+      [home - 520, at({ x: x * 1.9, y: below, r: spun * 1.6, s: 1.7, tip: spun * 1.2 }), "land"],
       [home - 160, at({ x: x * 0.8, y: y * 0.8, r: spun * 0.7, s: 1.7 }), "slam"], [home, REST],
     ]));
   });

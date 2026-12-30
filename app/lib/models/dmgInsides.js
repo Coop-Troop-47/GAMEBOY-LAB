@@ -1,4 +1,4 @@
-import { consoleInsides, COPPER_SHIELD, DMG_FRONT_TRACE, DMG_JACK_OUTLINE, DMG_LCD_OUTLINE, DMG_LCD_TRACE, flexMarkup, flexOf } from "../consoleBoards";
+import { consoleInsides, COPPER_SHIELD, DMG_FRONT_TRACE, DMG_JACK_OUTLINE, DMG_LCD_OUTLINE, DMG_LCD_TRACE, flexMarkup, flexOf, REAL_DMG_TRACE } from "../consoleBoards";
 import { board, boardPosts, casePosts, cells, cone, mat, place } from "./insides";
 import { circle, pill, rect } from "./solid";
 
@@ -9,9 +9,9 @@ const inside = (id, group, colour, shape, more = {}) => ({ id, group, layer: "in
 
 export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, select, start }) {
   const screen = { x: sx - 108.5, y: sy - 98, width: 217, height: 196 };
-  const { boards: [jack, main, lcd], batteries, posts } = consoleInsides("dmg", form, screen);
+  const { boards: [jack, main, lcd], batteries, posts } = consoleInsides("dmg", form, screen, { dpad: [px, py], a, b, select, start });
   const flex = flexOf(screen);
-  const nudge = form === "real" ? [{ x: 1.5, y: -2.2, sx: 1.0073 }] : [];
+  const nudge = form === "real" ? [REAL_DMG_TRACE] : [];
   // The main board is drawn as seen from behind.
   const mainPath = place(MAIN, { x: -26, y: 3.2, sx: 0.2287, sy: 0.2347 }, { x: WIDTH, y: 0, sx: -1, sy: 1 });
   const slant = Math.atan2(a[1] - b[1], a[0] - b[0]) * 180 / Math.PI, between = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -50,7 +50,7 @@ export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, selec
     ...[["#23202c", 0], ["#23202c", 5], ["#23202c", 10], ["#f4f1e8", 15]].map(([colour, by], i) => inside(`jack-wire-${i + 1}`, "main-board", colour,
       { sweep: { points: [[60 + by, 340, -69], [58 + by, 352, -63], [57 + by, 390, -58], [58 + by, 470, -57], [65 + by, 510, -56], [98 + by * 1.8, 542, -55], [124 + by * 2.3, 566, -52], [124 + by * 2.3, 582, -50]], radius: 1.6 } })),
     ...[[598, 11.5], [624, 10]].map(([y, r], i) => inside(`jack-cap-${i + 1}`, "jack-board", "#2b2937", { lathe: { axis: "x", profile: [[r - 1.5, 24], [r, 26], [r, 61], [r - 1.5, 63]] } }, { at: [0, y, -JACK - 4 - r] })),
-    ...mat("mat-dpad", [circle(px, py, 57)], [[px, py - 28, 12], [px + 28, py, 12], [px, py + 28, 12], [px - 28, py, 12], [px, py, 7]], [LCD, 39, 30], ["#a9cfc3", "#7aa99b"]),
+    ...mat("mat-dpad", [circle(px, py, 57)], [[px, py - 41, 12], [px + 44, py, 12], [px, py + 41, 12], [px - 44, py, 12], [px, py, 7]], [LCD, 39, 30], ["#a9cfc3", "#7aa99b"]),
     ...mat("mat-ab", [pill((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, between + 72, 72, slant)], [[...a, 18], [...b, 18]], [LCD, 39, 30], ["#e6dfcd", "#bbb29c"]),
     ...mat("mat-meta", [select, start].map(([x, y]) => pill(x, y, 65, 32, -25)), [[...select, 10], [...start, 10]], [LCD, 39, 30], ["#c9c6cf", "#8f8a98"]),
     ...cells(batteries.map((cell) => ({ ...cell, at: 101 }))),

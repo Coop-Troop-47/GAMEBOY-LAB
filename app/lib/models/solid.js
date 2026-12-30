@@ -162,7 +162,7 @@ export function fill(outline, holes = []) {
 // Collects faces, sharing every point. Each face is turned so that (b - a) x (c - a),
 // in these axes, points along `out`, which is a direction or a function of the middle.
 export function builder() {
-  const points = [], faces = [], plain = [], level = [], lip = [], index = new Map();
+  const points = [], faces = [], plain = [], level = [], lip = [], bare = [], index = new Map();
   const add = (p) => {
     const key = p.map((v) => Math.round(v * 500)).join();
     if (!index.has(key)) {
@@ -171,7 +171,8 @@ export function builder() {
     }
     return index.get(key);
   };
-  // `unlined` leaves out all its ink, or with "level" only the lines that run back. The top
+  // `unlined` leaves out all its ink, or with "level" only the lines that run back,
+  // and with "bare" those of everything it touches as well. The top
   // edge of a `wall` is inked along the underside of a console lying square on.
   function face(corners, out, unlined = false, wall = false) {
     const at = corners.map(add).filter((v, i, all) => v !== all[(i + 1) % all.length]);
@@ -184,11 +185,11 @@ export function builder() {
       normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
     });
     if (Math.hypot(...normal) < 1e-6) return;
-    if (unlined) (unlined === "level" ? level : plain).push(faces.length);
+    if (unlined) ({ level, bare }[unlined] ?? plain).push(faces.length);
     if (wall) lip.push(faces.length);
     faces.push(normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] < 0 ? [at[0], ...at.slice(1).reverse()] : at);
   }
-  return { face, mesh: () => ({ points, faces, plain, level, lip }) };
+  return { face, mesh: () => ({ points, faces, plain, level, lip, bare }) };
 }
 
 const middleOf = (corners) => [0, 1, 2].map((axis) => corners.reduce((sum, p) => sum + p[axis], 0) / corners.length);
@@ -270,8 +271,9 @@ function lineSocket(make, points, { x, z }, height, closed) {
   });
 }
 
-// The groove round the case at `nick`, two heights, is shaded, with ink only on its ends.
-const inNick = (nick, corners) => !!nick && corners.every(([, y]) => y > nick[0] - .01 && y < nick[1] + .01) && "level";
+// The outline follows the groove round the case at `nick`, two heights: in, along its floor
+// and back out. Its two ledges are only shaded, as their lines would fill it in.
+const onLedge = (nick, corners) => !!nick && nick.some((y) => corners.every((p) => Math.abs(p[1] - y) < .51)) && "bare";
 
 // The front half of a case: its face, with a rounded edge and holes, and the walls back
 // to the parting line. `past` is how far a point is beyond a crease, and `fall` how much
@@ -285,7 +287,7 @@ export function caseFront({ path, holes, sideHoles = [], sockets = [], nick, sea
   const steps = 3;
   const edges = Array.from({ length: steps + 1 }, (_, i) => {
     const t = i / steps * Math.PI / 2;
-    const at = i === steps ? ring : inset(ring, round * (1 - Math.sin(t)), (p) => inNick(nick, [p]));
+    const at = i === steps ? ring : inset(ring, round * (1 - Math.sin(t)), (p) => onLedge(nick, [p]));
     // Moved in, the ends of the crease slide along it.
     if (past && i < steps) ring.forEach((p, k) => {
       if (Math.abs(past(...p)) > 1e-6) return;
@@ -304,7 +306,7 @@ export function caseFront({ path, holes, sideHoles = [], sockets = [], nick, sea
     const j = (i + 1) % ring.length;
     for (let k = 1; k <= steps; k++) {
       const corners = [edges[k - 1][i], edges[k - 1][j], edges[k][j], edges[k][i]];
-      make.face(corners, minus(middleOf(corners), centre), Boolean(inNick(nick, corners)));
+      make.face(corners, minus(middleOf(corners), centre), onLedge(nick, corners));
     }
     const [a, b] = [edges[steps][i], edges[steps][j]];
     const name = Object.keys(WALLS).find((key) => WALLS[key].on(a, width, height) && WALLS[key].on(b, width, height));
@@ -318,7 +320,7 @@ export function caseFront({ path, holes, sideHoles = [], sockets = [], nick, sea
     } else if (mine.length) wall(make, name, [[a[u], a[2]], [b[u], b[2]], [b[u], -seam], [a[u], -seam]], mine, width, height);
     else {
       const corners = [a, b, [b[0], b[1], -seam], [a[0], a[1], -seam]];
-      make.face(corners, [...minus(middleOf(corners), centre).slice(0, 2), 0], inNick(nick, corners), true);
+      make.face(corners, [...minus(middleOf(corners), centre).slice(0, 2), 0], onLedge(nick, corners), true);
     }
   });
   cuts.forEach((cut, which) => {
@@ -418,7 +420,7 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
       const whole = k === 0 ? straight[0] : k === last - 1 ? straight[1] : [];
       if (whole.includes(i) && whole.includes(i + 1)) continue;
       const corners = [above[k], above[k + 1], row[k + 1], row[k]];
-      make.face(corners, minus(middleOf(corners), centre), (k === 0 || k === last - 1) && inNick(nick, corners));
+      make.face(corners, minus(middleOf(corners), centre), onLedge(nick, corners));
     }
   });
   for (const [name, which, a, b] of [["left", straight[0], 0, 1], ["right", straight[1], last, last - 1]]) {

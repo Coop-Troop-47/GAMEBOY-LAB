@@ -231,14 +231,15 @@ reduced-motion setting, and the system preference is ignored.
 Screen-only mode takes the console apart. Two robotic arms clamp on and wrench
 it one way and the other, which shakes out six tri-wing screws, two of them from
 under the battery door, then slam it
-down so the buttons jump off. One hand peels the lens off while the other swings
-the faceplate open like a door. One slides the LCD clear of its ribbon while the
+down hard. One hand peels the lens off while the other swings
+the faceplate open like a door, which flicks the buttons off their rubber. One slides the LCD clear of its ribbon while the
 other unplugs it, then tosses the LCD up. It turns over once while the hands
 take turns to lift out the circuit boards and the back shell, then both catch it
 and stretch it to full size. On the way back the hands throw the LCD up and
-build the inside of the console before it comes down, plug the ribbon in, press
-the LCD home, slam the faceplate shut, set the lens and wring the case tight. It
-takes 2.9 seconds each way.
+build the inside of the console before it comes down, press the LCD home, plug
+the ribbon in and drop the buttons onto their rubber. Then they slam the faceplate
+shut over the buttons, set the lens and wring the case tight. Loose parts tumble
+over as they fly. It takes 2.9 seconds each way.
 
 A claw carries every part except the small ones, which shake loose. Each closes
 one jaw in front of the part and one behind it, with a rubber stop against the
@@ -281,6 +282,13 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
 - Ink is drawn as lines of a fixed width on the outside of each shape, wherever its outline is
   from that angle, and on edges marked as creases. The kinds of edge are listed in
   `render/solids.js`, and the weights in `render/ink.js`. Don't draw outlines into prints.
+- The groove round the DMG cuts a notch into its outline, and the ink follows it in and out.
+  `onLedge` in `models/solid.js` marks the notch's two short sides for that.
+- A button, its rim, its hole, its rubber and its board pad share one centre: the spot its
+  layout gives it. `settled` in `consoleBoards.js` moves the pads there from where the board's
+  photograph has them, up to a millimetre away.
+- While the arms work, rubber lies on its board and rises with it, and buttons and boards lag
+  the case's jolts (`RATTLE` in `render/workshop.js`). `tip` in a pose tumbles a loose part.
 - Prints are painted from SVG once, at the size they are seen. Those facing away wait until
   nothing else is going on, or until they come into view.
 - Nothing is drawn unless something changes. The live LCD has its own canvas over the console,

@@ -114,6 +114,20 @@ const actionPad = (x, y, width, height) => box("pad-rim", x - width * 0.6, y - h
 const gridPad = (kind, x, y, width, height) => box("pad-rim", x - 4, y - 4, width + 8, height + 8, 2) + box(kind, x, y, width, height)
   + lines("split", `M${x + width / 4} ${y}v${height}M${x + width / 2} ${y}v${height}M${x + width * 3 / 4} ${y}v${height}M${x} ${y + height / 2}h${width}`, width * 0.035);
 
+// Every pad lies right under the middle of its button. The boards are drawn from their own
+// photographs, a millimetre out against the case's, so `settled` says how far each control's
+// contacts move, in the board drawing's units: `home` is where the photograph has them.
+export function settled(home, traces, controls) {
+  return Object.fromEntries(Object.entries(home).map(([name, from]) => {
+    const at = [...traces].reverse().reduce(([x, y], { x: dx, y: dy, sx, sy = sx }) => [(x - dx) / sx, (y - dy) / sy], controls[name]);
+    return [name, at.map((n, i) => n - from[i])];
+  }));
+}
+export const halfway = (a, b) => a.map((n, i) => (n + b[i]) / 2);
+const shifted = ([x, y], markup) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${markup}</g>`;
+const DMG_PADS = { dpad: [228, 606.5], b: [517, 612], a: [610, 570], select: [320, 738], start: [421, 737] };
+export const CGB_PADS = { dpad: [257.5, 1282], b: [790, 1312], a: [996, 1246], select: [506, 1621], start: [678, 1621] };
+
 export const DMG_LCD_OUTLINE = "M172 15H678V715H520Q478 722 470 790H256L250 720 182 698 130 640 150 330 158 130 172 110Z";
 export const DMG_LCD_TRACE = { x: -77, y: 32.6, sx: 0.684 };
 // The D-pad presses on four domes of carbon and the action buttons on an hourglass of
@@ -122,14 +136,14 @@ const dome = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})
 const hourglass = (x, y) => `<g transform="translate(${x} ${y})">${box("pad-rim", -26, -29, 52, 58, 2)}<path class="gold" d="M-19 -26H-6L4 0 -3 27H-17L-8 0ZM19 26H6L-4 0 3 -27H17L8 0Z"/>
   <path class="carbon" d="M-24 -14A13 14 0 0 1 -24 14ZM24 -14A13 14 0 0 0 24 14Z"/>${lines("fingers", "M9 -28Q2 -14 5 8M-9 28Q-2 14 -5 -8", 5)}</g>`;
 const squares = (x, y) => `<g transform="translate(${x} ${y}) rotate(-27)">${lines("carbon-dot", grid(-25, -6, 2, 2, 13).concat(grid(12, -6, 2, 2, 13)).map(([u, v]) => `M${u - 5.4} ${v - 5.4}h10.8v10.8h-10.8Z`).join(""), 0.6).replace("carbon-dot", "carbon")}</g>`;
-const DMG_LCD_BOARD = traced(DMG_LCD_TRACE, `
+const dmgLcdBoard = (by) => traced(DMG_LCD_TRACE, `
   ${slab("pcb-lit", DMG_LCD_OUTLINE, 5)}
   ${lines("pour-dark", DMG_LCD_COPPER.pour)}${lines("tracks", DMG_LCD_COPPER.lines, 1.9)}
   ${specks("carbon-dot", 6.5, DMG_LCD_COPPER.dots)}${joints(7, DMG_LCD_COPPER.joints)}${dots("hole", 6.5, DMG_LCD_COPPER.holes)}${dots("hole", 14, DMG_LCD_COPPER.big)}
   ${can(174, 104, 46, 28)}${can(640, 190, 32, 54)}
   ${box("pcb-dark", 401, 551, 44, 62)}${can(406, 556, 34, 44)}${box("smd-end", 619, 452, 20, 16, 2)}${box("smd-end", 615, 482, 20, 16, 2)}
-  ${dome(228, 547, 0)}${dome(228, 666, 180)}${dome(161, 607, -90)}${dome(295, 607, 90)}
-  ${hourglass(517, 612)}${hourglass(610, 570)}${squares(320, 738)}${squares(421, 737)}`);
+  ${shifted(by.dpad, dome(228, 547, 0) + dome(228, 666, 180) + dome(161, 607, -90) + dome(295, 607, 90))}
+  ${shifted(by.b, hourglass(517, 612))}${shifted(by.a, hourglass(610, 570))}${shifted(by.select, squares(320, 738))}${shifted(by.start, squares(421, 737))}`);
 export const COPPER_SHIELD = "M540 470Q540 430 580 430H700Q732 430 732 460V574L1050 746H1220L1262 690 1252 640Q1262 608 1306 608 1376 612 1376 680V760L1294 860V1170Q1300 1204 1330 1204H1590Q1628 1200 1628 1160V980Q1630 938 1670 936H1770Q1806 938 1806 980V1050Q1800 1078 1746 1084V1290L1646 1470H260Q230 1468 230 1440V1236Q232 1202 262 1200H310V880Q314 856 340 854H650Q696 850 698 812 692 768 650 766H580Q540 764 540 730Z";
 export const DMG_FRONT_TRACE = { x: -4.7, y: 12, sx: 0.2111 };
 const DMG_MAIN_FRONT = traced(DMG_FRONT_TRACE, `
@@ -220,7 +234,7 @@ const CGB_NAMES = [[221, 150, "D3K"], [471, 153, "P2VSS"], [444, 243, "VEE"], [4
 const CGB_RISING = [[520, 162, "LDR3"], [544, 144, "LDG1"], [583, 142, "LDG2"], [606, 142, "LDG5"], [670, 430, "LDB5"], [440, 615, "HPLBC"], [474, 674, "U3LOUT"], [362, 697, "SPKBC"], [387, 697, "HPRBC"], [279, 921, "VIN"], [299, 936, "RES"]];
 const CGB_PINS = ["D7", "D6", "D5", "D4", "D3", "D2", "D1", "D0", "A15", "A14", "A13", "A12", "A11", "A10", "A9", "A8", "A7", "A6", "A5", "A4", "A3", "A2", "A1", "A0", "CS", "RD", "WR", "Ø"];
 const CGB_TEST_POINTS = [[190, 139], [475, 188], [535, 199], [558, 198], [576, 176], [471, 216], [494, 216], [547, 221], [587, 216], [338, 265], [380, 256], [284, 276], [417, 290], [346, 306], [117, 307], [146, 307], [308, 381], [330, 381], [464, 387], [529, 380], [547, 395], [399, 416], [465, 416], [496, 414], [524, 411], [547, 417], [399, 439], [484, 432], [507, 432], [530, 432], [552, 442], [204, 508], [603, 176], [597, 197], [611, 214], [639, 194], [661, 179], [686, 179], [668, 205], [641, 272], [750, 272], [772, 269], [746, 293], [771, 299], [723, 305], [854, 292], [877, 292], [847, 316], [872, 316], [895, 325], [846, 346], [841, 175], [900, 175], [1011, 356], [976, 495], [631, 385], [622, 435], [639, 423], [469, 618], [503, 615], [437, 656], [444, 677], [367, 656], [388, 656], [235, 648], [235, 677], [235, 706], [235, 736], [137, 692], [416, 730], [341, 750], [359, 792], [394, 817], [458, 792], [699, 564], [951, 550], [983, 560], [871, 656], [916, 647], [933, 673], [964, 723], [827, 744]];
-const CGB_FRONT = traced(CGB_FRONT_TRACE, `
+const cgbFront = (by) => traced(CGB_FRONT_TRACE, `
   ${lifted("metal", 40, 418, 60, 150)}${box("resistor", 1032, 530, 32, 32, 3)}
   ${box("ir-dark", 210, 44, 48, 74, 22)}${box("ir-blue", 284, 44, 48, 74, 22)}${lines("shine", "M224 62V96M298 62V96", 7)}
   ${slab("pcb", "M118 115H1090V330H1035V585H1098V740H1108V990H76V150H118Z", 9)}
@@ -238,10 +252,10 @@ const CGB_FRONT = traced(CGB_FRONT_TRACE, `
   
   ${[[180, 1106, "P02"], [146, 1178, "P01"], [310, 1258, "P00"], [202, 1316, "P03"], [812, 1242, "P11"], [936, 1160, "P10"], [1046, 1182, "U10E"], [550, 1572, "P12"], [754, 1484, "P13"], [568, 1508, "VR22"], [342, 1538, "U5"], [900, 1064, "BT+"], [508, 1746, "P4"], [668, 1732, "P5"], [586, 1722, "P5LOUT"], [246, 1022, "31"], [294, 1032, "30"], [404, 1048, "25"], [512, 1038, "20"], [622, 1048, "15"], [730, 1034, "10"], [840, 1048, "5"], [982, 1018, "1"], [219, 980, "32"], [929, 977, "2"], [923, 1547, "BT-"], [1060, 1236, "U9D"], [753, 1725, "P5ROUT"], [768, 1796, "SP1"], [642, 1838, "P5GND"], [394, 1678, "7"], [384, 1860, "4"], [474, 1779, "1"], [481, 1849, "2"], [533, 1843, "3"], [490, 1879, "4"], [514, 1879, "5"], [602, 1813, "2"], [697, 1807, "3"], [728, 1808, "5"], [679, 1904, "4"], [632, 1896, "1"]].map(([x, y, text]) => label(x, y, 18, text, "ink-text")).join("")}
   ${lifted("solder", 844, 1076, 70, 66, 12)}${lifted("solder", 908, 1446, 70, 68, 12)}
-  ${lines("ink", CGB_GUIDES.join("") + "M114 1570L134 1552H356L380 1574V1680", 5)}
-  ${goldPad(260, 1162, 0)}${goldPad(256, 1402, 180)}${goldPad(140, 1284, -90)}${goldPad(374, 1280, 90)}
-  ${actionPad(790, 1312, 80, 112)}${actionPad(996, 1246, 80, 112)}
-  ${gridPad("gold", 450, 1594, 112, 54)}${gridPad("gold", 622, 1594, 112, 54)}
+  ${lines("ink", "M114 1570L134 1552H356L380 1574V1680", 5)}
+  ${shifted(by.dpad, lines("ink", CGB_GUIDES[0], 5) + goldPad(260, 1162, 0) + goldPad(256, 1402, 180) + goldPad(140, 1284, -90) + goldPad(374, 1280, 90))}
+  ${shifted(halfway(by.b, by.a), lines("ink", CGB_GUIDES[1], 5))}${shifted(by.b, actionPad(790, 1312, 80, 112))}${shifted(by.a, actionPad(996, 1246, 80, 112))}
+  ${shifted(halfway(by.select, by.start), lines("ink", CGB_GUIDES[2], 5))}${shifted(by.select, gridPad("gold", 450, 1594, 112, 54))}${shifted(by.start, gridPad("gold", 622, 1594, 112, 54))}
   ${label(262, 1106, 30, "UP", "ink-text")}${label(178, 1228, 30, "LEFT", "ink-text")}${label(376, 1226, 30, "RIGHT", "ink-text")}${label(256, 1474, 30, "DOWN", "ink-text")}
   ${label(988, 1330, 30, "A", "ink-text")}${label(796, 1408, 30, "B", "ink-text")}${label(478, 1538, 30, "SELECT", "ink-text")}${label(662, 1538, 30, "START", "ink-text")}
   ${dots("hole", 16, [[508, 1304], [428, 1428], [400, 1518], [796, 1532], [832, 1202], [1076, 1412], [104, 1488], [90, 1136]])}${dots("hole", 22, [[916, 1370]])}${dots("hole", 18, [[112, 222], [1060, 204], [116, 846], [1064, 844]])}
@@ -311,16 +325,15 @@ const CGB_BACK = fit({ x: -2, y: 15, sx: 0.3172, sy: 0.304 }, boardSide(CGB_BACK
 
 // A phone held sideways has no real counterpart, so its contacts sit on a board
 // cut to the wide case. The real mainboards still fit behind it.
-function wideBoard(screen, { pad: [px, py], buttons, meta }, colour) {
-  const [b, a] = buttons;
+function wideBoard(screen, { dpad: [px, py], b, a, select, start }, colour) {
   return `
     ${slab(colour, WIDE_OUTLINE, 3)}
     ${copper(1.6, bus([[px, py - 50], [px + 50, 40], [screen.x + 20, 40]], 4, 4), bus([[px + 40, py + 50], [screen.x - 8, py + 74], [screen.x + 10, py + 74]], 5, 4),
-      bus([[b[0], b[1] - 30], [b[0] - 30, 52], [screen.x + screen.width - 10, 52]], 5, 4), bus([[a[0], a[1] + 30], [a[0], 200], [a[0] - 40, 246], [screen.x + screen.width - 10, 246]], 5, 4), `M${meta[0][0]} ${meta[0][1]}H${screen.x}M${meta[1][0]} ${meta[1][1]}H${screen.x + screen.width}`)}
+      bus([[b[0], b[1] - 30], [b[0] - 30, 52], [screen.x + screen.width - 10, 52]], 5, 4), bus([[a[0], a[1] + 30], [a[0], 200], [a[0] - 40, 246], [screen.x + screen.width - 10, 246]], 5, 4), `M${select[0]} ${select[1]}H${screen.x}M${start[0]} ${start[1]}H${screen.x + screen.width}`)}
     ${dots("hole", 6, [[44, 48], [656, 48], [60, 262], [640, 262]])}
-    ${splitPad(px, py - 34, 15, true)}${splitPad(px, py + 34, 15, true)}${splitPad(px - 34, py, 15)}${splitPad(px + 34, py, 15)}
-    ${buttons.map(([x, y]) => actionPad(x, y, 34, 42)).join("")}
-    ${meta.map(([x, y]) => gridPad("carbon", x - 20, y - 10, 40, 20)).join("")}`;
+    ${splitPad(px, py - 41, 15, true)}${splitPad(px, py + 41, 15, true)}${splitPad(px - 41, py, 15)}${splitPad(px + 41, py, 15)}
+    ${[b, a].map(([x, y]) => actionPad(x, y, 34, 42)).join("")}
+    ${[select, start].map(([x, y]) => gridPad("carbon", x - 20, y - 10, 40, 20)).join("")}`;
 }
 
 // The parts are on the far side of the LCD board, drawn as seen from behind from
@@ -364,38 +377,39 @@ const CGB_POSTS = [[36, 46], [322, 46], [30, 296], [328, 296], [40, 540], [318, 
 const speakerWires = (path) => lines("wire-yellow", path);
 // Outside a phone the contacts sit where they do on the real boards, so the
 // photographs need only a small stretch to line up.
+export const REAL_DMG_TRACE = { x: 1.5, y: -2.2, sx: 1.0073 };
 export const REAL_CGB_TRACE = { x: -3.8, y: -3.1, sx: 1.0303, sy: 1.0099 };
 const WIDE_OUTLINE = "M22 40L40 22H660L678 40V240L640 280H60L22 240Z";
 const WIDE_DMG_MAIN = { x: 191, y: -4, sx: 0.8, lift: 0.7 };
 
 const CONSOLES = {
   real: {
-    dmg: { posts: DMG_POSTS, boards: () => [DMG_JACK, DMG_MAIN, {
-      front: boardSide(traced({ x: 1.5, y: -2.2, sx: 1.0073 }, DMG_LCD_BOARD) + speakerWires("M338 515Q384 520 360 553M322 515Q376 530 350 563")), back: DMG_LCD_BACK,
+    dmg: { posts: DMG_POSTS, boards: (screen, controls) => [DMG_JACK, DMG_MAIN, {
+      front: boardSide(traced(REAL_DMG_TRACE, dmgLcdBoard(settled(DMG_PADS, [DMG_LCD_TRACE, REAL_DMG_TRACE], controls))) + speakerWires("M338 515Q384 520 360 553M322 515Q376 530 350 563")), back: DMG_LCD_BACK,
     }] },
-    cgb: { posts: CGB_POSTS, boards: () => [{ front: boardSide(traced(REAL_CGB_TRACE, CGB_FRONT)), back: fit(REAL_CGB_TRACE, CGB_BACK) }] },
+    cgb: { posts: CGB_POSTS, boards: (screen, controls) => [{ front: boardSide(traced(REAL_CGB_TRACE, cgbFront(settled(CGB_PADS, [CGB_FRONT_TRACE, REAL_CGB_TRACE], controls)))), back: fit(REAL_CGB_TRACE, CGB_BACK) }] },
   },
   upright: {
-    dmg: { posts: DMG_POSTS, boards: () => [DMG_JACK, DMG_MAIN, {
-      front: boardSide(DMG_LCD_BOARD + speakerWires("M338 515Q384 520 366 556M322 515Q376 530 356 566")), back: DMG_LCD_BACK,
+    dmg: { posts: DMG_POSTS, boards: (screen, controls) => [DMG_JACK, DMG_MAIN, {
+      front: boardSide(dmgLcdBoard(settled(DMG_PADS, [DMG_LCD_TRACE], controls)) + speakerWires("M338 515Q384 520 366 556M322 515Q376 530 356 566")), back: DMG_LCD_BACK,
     }] },
-    cgb: { posts: CGB_POSTS, boards: () => [{ front: boardSide(CGB_FRONT), back: CGB_BACK }] },
+    cgb: { posts: CGB_POSTS, boards: (screen, controls) => [{ front: boardSide(cgbFront(settled(CGB_PADS, [CGB_FRONT_TRACE], controls))), back: CGB_BACK }] },
   },
   wide: {
-    dmg: { boards: (screen) => [
+    dmg: { boards: (screen, controls) => [
       { front: fit(WIDE_DMG_MAIN, boardSide(DMG_MAIN_FRONT)), back: fit(WIDE_DMG_MAIN, DMG_MAIN_BACK) },
-      { front: boardSide(wideBoard(screen, { pad: [96, 142], buttons: [[575, 162], [644, 127]], meta: [[96, 253], [604, 253]] }, "pcb")), back: boardSide("") },
+      { front: boardSide(wideBoard(screen, controls, "pcb")), back: boardSide("") },
     ] },
-    cgb: { boards: (screen) => [{
-      front: boardSide(wideBoard(screen, { pad: [96, 142], buttons: [[577, 155], [648, 130]], meta: [[96, 253], [604, 253]] }, "pcb-white")),
+    cgb: { boards: (screen, controls) => [{
+      front: boardSide(wideBoard(screen, controls, "pcb-white")),
       back: fit({ x: 76, y: 304, sx: 0.85, quarter: true }, CGB_BACK),
     }] },
   },
 };
 
-export function consoleInsides(model, form, screen) {
+export function consoleInsides(model, form, screen, controls) {
   const { posts, boards } = CONSOLES[form][model];
-  return { posts, boards: boards(screen), batteries: batteriesFor(model, form) };
+  return { posts, boards: boards(screen, controls), batteries: batteriesFor(model, form) };
 }
 
 // The dark flex that the original Game Boy's LCD hangs from.

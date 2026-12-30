@@ -36,7 +36,7 @@ const inside = (id, group, colour, shape, more = {}) => ({ id, group, layer: "in
 
 function insides(model, at) {
   const [x, y] = at.window, [width, height] = at.picture;
-  const { boards, batteries } = consoleInsides(model, "wide", { x: x - width / 2, y: y - height / 2, width, height });
+  const { boards, batteries } = consoleInsides(model, "wide", { x: x - width / 2, y: y - height / 2, width, height }, { dpad: PAD, a: at.a, b: at.b, select: SELECT, start: START });
   const front = boards.at(-1), rear = boards.length > 1 ? boards[0] : null;
   // What stands up behind stops short of the cartridge and the batteries.
   const over = (box, area) => box.x < area[2] && box.x + box.width > area[0] && box.y < area[3] && box.y + box.height > area[1];
@@ -89,7 +89,7 @@ export function wideParts(model, shell) {
   const light = LAMP_ON_BALL.includes(shell) ? [195.6, 105.3] : at.lamp;
   const [dx, dy, size] = PAD, k = size / 100;
   const pad = cross(dx, dy, 98 * k, 32 * k, 3 * k, 3 * k), pills = [SELECT, START].map((spot) => pill(...spot, ...RUBBER, at.tilt));
-  const caps = [at.b, at.a].map(([x, y]) => circle(x + lean[0], y + lean[1], at.cap)), tray = at.tray && pill(...at.tray);
+  const caps = [at.b, at.a].map(([x, y]) => circle(x + lean[0] / 2, y + lean[1] / 2, at.cap)), tray = at.tray && pill(...at.tray);
   const capLines = caps.map((path) => flush(path)).join("");
   const edges = flush(pad) + pills.map((path) => flush(path)).join("") + (tray ? "" : capLines);
   const [linkY, long, high, cut] = sockets.link, link = [linkY, -54], volume = [sockets.volume, -48], contrast = [sockets.contrast, -48], dc = [sockets.dc, -53], power = [sockets.power, -50];

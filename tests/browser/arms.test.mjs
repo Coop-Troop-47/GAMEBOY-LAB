@@ -18,16 +18,36 @@ const installLcdPose = (page) => page.evaluate(() => {
 
 // Holding every pose to look at it takes longer than the page allows a move that got stuck.
 const allowMoreTime = (page) => page.evaluate(() => {
+  if (window.moreTime) return;
+  window.moreTime = true;
   const wait = window.setTimeout;
   window.setTimeout = (act, ms, ...rest) => wait(act, ms > 2800 ? ms * 20 : ms, ...rest);
 });
 
-// Records every frame from the click until the parts have been cleared away.
+// Holds each pose of the move in turn and runs `look` in the page at every one.
+const LENGTH = 2900;
+const stepThrough = (page, look, step = 40) => page.evaluate(async ([source, length, by]) => {
+  const act = (0, eval)(`(${source})`), moving = window.movingNow(), seen = [];
+  for (let time = 0; time < length; time += by) {
+    for (const animation of moving) {
+      animation.pause();
+      animation.currentTime = time;
+    }
+    await window.twoFrames();
+    seen.push(act(time));
+  }
+  for (const animation of moving) animation.finish();
+  return seen;
+}, [look.toString(), LENGTH, step]);
+
+// Records the whole move, pose by pose, and the view before and after it. Measuring every
+// part takes longer than a frame, so the move waits for each one.
 async function recordTeardown(page, name) {
   await installLcdPose(page);
+  await allowMoreTime(page);
   await page.evaluate(() => {
     window.teardownFrames = [];
-    const sample = () => {
+    window.sampleTeardown = () => {
       const lcd = document.querySelector(".device-rig .lcd-output");
       const workshop = document.querySelector(".workshop");
       const drawing = workshop && window.drawingIn();
@@ -46,15 +66,16 @@ async function recordTeardown(page, name) {
         fits: document.scrollingElement.scrollHeight <= window.innerHeight
           && document.scrollingElement.scrollWidth <= window.innerWidth,
       });
-      window.teardownSampler = window.requestAnimationFrame(sample);
     };
-    sample();
+    window.sampleTeardown();
   });
   await page.getByRole("button", { name, exact: true }).first().click();
   await page.locator(name === "Screen only" ? ".screen-only" : ".app-shell:not(.screen-only)").waitFor();
+  await page.locator(".workshop").waitFor({ state: "attached" });
+  await stepThrough(page, () => window.sampleTeardown());
   await settledView(page);
   const frames = await page.evaluate(() => {
-    window.cancelAnimationFrame(window.teardownSampler);
+    window.sampleTeardown();
     return window.teardownFrames;
   });
   assert.ok(frames.every((frame) => frame.lcdVisible && frame.fits), "the live LCD never disappears");
@@ -109,6 +130,64 @@ test("robotic arms take the console apart for screen-only mode and rebuild it", 
     }
     await geometry(page, model, model === "cgb" ? 0.564 : 0.542, model === "cgb" ? 0.891 : 0.851);
     assert.equal(await page.locator(".handheld .dpad").isVisible(), true);
+  }
+});
+
+test("every button, its rubber and its board stay in order, and the front goes on last and comes off first", async (t) => {
+  for (const model of ["dmg", "cgb"]) {
+    const page = await openDesk(t);
+    await allowMoreTime(page);
+    if (model === "cgb") {
+      await page.getByLabel("Options", { exact: true }).click();
+      await page.locator(".model-switch button:last-child").click();
+      await page.locator(".device-rig .handheld.cgb").waitFor();
+      await waitForControls(page);
+      await page.locator("#options-drawer .drawer-heading button").click();
+    }
+    for (const name of ["Screen only", "Show console"]) {
+      await settledView(page);
+      await page.getByRole("button", { name, exact: true }).first().click();
+      await page.locator(".workshop").waitFor({ state: "attached" });
+      const poses = await stepThrough(page, (time) => {
+        const drawing = window.drawingIn(), { parts, land, viewOf, nearness } = drawing;
+        const middle = (part, keep = () => true) => {
+          const { points } = part.item.shape, sum = [0, 0, 0];
+          const rear = Math.min(...points.filter((_, i) => i % 3 === 2));
+          const spots = Array.from({ length: points.length / 3 }, (_, i) => points.slice(i * 3, i * 3 + 3)).filter((p) => keep(p, rear));
+          for (const axis of [0, 1, 2]) {
+            const along = spots.map((p) => p[axis]);
+            sum[axis] = (Math.min(...along) + Math.max(...along)) / 2;
+          }
+          return land(viewOf(part), sum);
+        };
+        const domes = parts.filter(({ id }) => /^mat-.+-dome-/.test(id));
+        const boards = parts.filter(({ id, group }) => /-board$/.test(group) && id === group);
+        const sunk = domes.filter((dome) => {
+          const at = middle(dome);
+          return boards.some((board) => nearness(board, at) > nearness(dome, at));
+        }).map(({ id }) => id);
+        const mats = { a: "ab", b: "ab", select: "meta", start: "meta", dpad: "dpad" };
+        const apart = Object.entries(mats).map(([id, mat]) => {
+          const from = middle(parts.find((part) => part.id === id), ([, , z], rear) => z < rear + 0.1);
+          const near = domes.filter(({ group }) => group === `mat-${mat}`).map((dome) => middle(dome));
+          return Math.min(...near.map((at) => Math.hypot(from[0] - at[0], from[1] - at[1])));
+        });
+        const [front, back] = ["case-front", "case-back"].map((id) => middle(parts.find((part) => part.id === id)));
+        return { time, sunk, apart: Math.max(...apart), open: Math.hypot(front[0] - back[0], front[1] - back[1]) };
+      });
+      const sunk = poses.filter((pose) => pose.sunk.length);
+      assert.deepEqual(sunk.map(({ time, sunk: which }) => `${time}: ${which}`), [], `${model}, ${name}: no rubber goes through a board`);
+      // Together, a button and its rubber share one middle.
+      const together = name === "Screen only" ? poses[0] : poses.at(-1);
+      assert.ok(together.apart < 2.5, `${model}, ${name}: a button is ${together.apart} pixels from its contact`);
+      if (name === "Show console") {
+        const home = poses.findLast(({ apart }) => apart > 12).time, shut = poses.findLast(({ open }) => open > 30).time;
+        assert.ok(home < shut, `${model}: the buttons are in at ${home} and the front at ${shut}`);
+      } else {
+        const off = poses.find(({ apart }) => apart > 12).time, open = poses.find((pose) => pose.open > 30).time;
+        assert.ok(open < off, `${model}: the front opens at ${open} and the buttons leave at ${off}`);
+      }
+    }
   }
 });
 

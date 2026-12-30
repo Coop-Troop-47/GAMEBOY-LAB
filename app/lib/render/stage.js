@@ -171,8 +171,10 @@ void main() {
   float lean = slope(aWayA);
   bool a = lean < -.01, b = open ? !a : slope(aWayB) < -.01;
   float strength = a != b ? 1. : !a ? 0. : aSharp > 1.5 ? uLip : aSharp > 0. ? uCrease : 0.;
-  if (aSharp > 2.5) strength *= .5;
-  if (aSharp < 0.) strength *= 1. - uLip;
+  bool jog = abs(aSharp) > 3.5;
+  if (jog) strength = a != b ? 1. : 0.;
+  else if (aSharp > 2.5) strength *= .5;
+  if (aSharp < 0.) strength *= 1. - (aSharp < -1.5 ? smoothstep(.9, 1., uLip) : uLip);
   bool shown = strength > 0.;
   vec4 from = uView * vec4(level(aFrom), 1.), to = uView * vec4(level(aTo), 1.);
   if (!shown || from.w <= 0. || to.w <= 0.) {
@@ -192,6 +194,8 @@ void main() {
     vec4 past = uView * vec4(level(aFrom) + aWayA + (open ? vec3(0.) : aWayB), 1.);
     float way = dot(across, normalize(past.xy / past.w * uHalf - p + 1e-5));
     aside = across * clamp(way * 4., -1., 1.) * width * .5;
+    // The side of a nick joins the line before it to the one along the floor.
+    if (jog) aside = along * sign(dot(along, past.xy / past.w * uHalf - p)) * width * .5;
     // The end of a wall is only the outside of it from edge on.
     if (open) aside *= 1. - smoothstep(.05, .3, abs(lean));
     width *= .62;

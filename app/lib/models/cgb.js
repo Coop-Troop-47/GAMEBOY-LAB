@@ -56,7 +56,7 @@ function outside(form, shell) {
   const at = LAYOUTS[form] ?? LAYOUTS.real, { outline, window: glass, size } = at, [dx, dy, wide] = at.dpad;
   const light = LAMP_ON_BALL.includes(shell) ? at.ball : at.lamp, side = wide / 92;
   const open = at.holes.filter((hole) => !hole.blind).map((hole) => hole.at), blind = at.holes.filter((hole) => hole.blind).map((hole) => hole.at);
-  const pad = cross(dx, dy, 90.2 * side, 29.4 * side, 2.8 * side, 2.8 * side), caps = [at.a, at.b].map(([x, y]) => circle(x + LEAN[0], y + LEAN[1], at.cap)), pills = [at.select, at.start].map((spot) => pill(...spot, ...size));
+  const pad = cross(dx, dy, 90.2 * side, 29.4 * side, 2.8 * side, 2.8 * side), caps = [at.a, at.b].map(([x, y]) => circle(x + LEAN[0] / 2, y + LEAN[1] / 2, at.cap)), pills = [at.select, at.start].map((spot) => pill(...spot, ...size));
   const edges = flush(pad) + [...caps, ...pills].map((path) => flush(path)).join("");
   const back = caseBack({
     path: outline, profile: PROFILE, seam: SEAM, round: 9, slot: { from: 52, to: 306, foot: 104, floor: 48 }, door: HATCH, wells: SCREWS.map(([x, y]) => ({ x, y, ...WELL })), width: WIDTH, height: HEIGHT,

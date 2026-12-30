@@ -3,7 +3,7 @@ import { valuesAt } from "../timeline";
 import { paintArt } from "./art";
 import { LIP, lensOf, restOf, SHOULDER } from "./camera";
 import { tuck } from "./console";
-import { move, recede, size, still, times, turnY, turnZ } from "./matrix";
+import { move, recede, size, still, times, turnX, turnY, turnZ } from "./matrix";
 
 // How wide the LCD's surround is, as a share of its picture. Element sizes like
 // offsetWidth are whole numbers, which is too coarse for something this thin.
@@ -34,9 +34,17 @@ const RISING = 90;
 const DESK = 40;
 const DOOR = 1300;
 const RESTING = { front: HANDS, back: HANDS };
-const PLACE = { x: 0, y: 0, r: 0, s: 1, turn: 0 };
+const PLACE = { x: 0, y: 0, r: 0, s: 1, turn: 0, tip: 0 };
+// What is inside the console, and its buttons, follow each jolt this many milliseconds
+// late, and rattle this far at most: [when, units, degrees].
+const RATTLE = { board: [38, 6, 1.2], button: [22, 1.6, .5] };
+const rattleOf = (group) => (/^(mat-|ribbon)|-board$/.test(group) ? RATTLE.board : /^(dpad|a|b|select|start)$/.test(group) ? RATTLE.button : null);
 
-function pieceOf(group, items, { width, height, bounds, scale, side }, place = 0) {
+// The front goes over its buttons, so it lifts clear of them as soon as it moves.
+const SNUG = 2;
+
+// `under` says how far whatever a piece lies on has come up, and it comes up as far.
+function pieceOf(group, items, { width, height, bounds, scale, side }, { place = 0, under = () => 0, jolted = () => still() } = {}) {
   const x = [], y = [], z = [];
   for (const { shape, seat } of items) for (let i = 0; i < shape.points.length; i += 3) {
     const [px, py, pz] = [shape.points[i], shape.points[i + 1], shape.points[i + 2]];
@@ -55,30 +63,38 @@ function pieceOf(group, items, { width, height, bounds, scale, side }, place = 0
   let steps = [], turns = null;
   const placeAt = (time) => ({ ...PLACE, ...(steps.length ? valuesAt(steps, time) : {}) });
   // How far it is out of its place: not at all, or up to 1.
-  const out = ({ x, y, s, turn }) => Math.min(1, Math.hypot(x, y) / LOOSE + Math.abs(s - 1) * 8 + Math.abs(turn) / 20);
+  // Squashed as it lands, it is still in its place.
+  const slack = group === "face" ? SNUG : LOOSE;
+  const out = ({ x, y, s, turn }) => Math.min(1, Math.hypot(x, y) / slack + Math.max(0, s - 1) * 8 + Math.abs(turn) / 20);
+  const turnedAt = (time) => (turns ? valuesAt(turns, time).turn : 0);
+  // Whatever tumbles swings one side back, like an open door or a board turning over, so it
+  // stands that much further forward.
+  const half = whole ? [width / 2, height / 2] : [(right - left) / 2, (bottom - top) / 2];
+  const swung = (angle, reach) => Math.abs(Math.sin(angle * Math.PI / 180)) * reach;
+  const liftAt = (time) => {
+    const at = placeAt(time);
+    return out(at) * rise + under(time) + swung(at.turn, half[0]) + swung(turnedAt(time), half[0]) + swung(at.tip, half[1]);
+  };
   // Its place among the others, at one moment.
   function matrix(time) {
     const at = placeAt(time);
     const [px, py, pz] = pivot;
     if (root) return times(move(px, py), turnZ(at.r), size(1, Math.max(1e-3, at.s)), move(-px, -py));
-    // An open door swings one side back, and so does a board turning over, so it stands
-    // that much further forward.
-    const over = turns ? valuesAt(turns, time).turn : 0;
-    const lift = out(at) * rise + [at.turn, over].reduce((sum, angle) => sum + Math.abs(Math.sin(angle * Math.PI / 180)) * width / 2, 0);
+    const over = turnedAt(time), lift = liftAt(time);
     return times(
-      move(px + at.x, py + at.y + lift * LIP / side, pz + lift), turnZ(at.r), size(at.s, at.s, at.s),
-      at.turn ? times(recede(DOOR), turnY(at.turn)) : still(),
+      jolted(time, 1 - out(at)), move(px + at.x, py + at.y + lift * LIP / side, pz + lift), turnZ(at.r), size(at.s, at.s, at.s),
+      at.turn ? times(recede(DOOR), turnY(at.turn)) : still(), at.tip ? turnX(at.tip) : still(),
       turns ? times(move(0, 0, (rear + front) / 2 - pz), turnY(over), move(0, 0, pz - (rear + front) / 2)) : still(),
       move(-px, -py, -pz),
     );
   }
   // Whether it is in its place, or out of it.
   const isHome = (time) => {
-    const { x, y, r, s, turn } = placeAt(time);
-    return !(x || y || r || turn) && s === 1;
+    const { x, y, r, s, turn, tip } = placeAt(time);
+    return !(x || y || r || turn || tip) && s === 1;
   };
   return {
-    group, items, matrix, isHome, placeAt, front,
+    group, items, matrix, isHome, placeAt, liftAt, front,
     out: (time) => out(placeAt(time)),
     // Folded away, only its outline would be left.
     isGone: (time) => Boolean(root) && placeAt(time).s < .01,
@@ -114,7 +130,21 @@ export function openConsole(view, frame) {
   const { stage, canvas, items, home, line, giveBack } = view.lend(scale * density, [bounds.left * density, bounds.top * density]);
   const room = { width, height, bounds, scale, side };
   const groups = Map.groupBy(items.filter(({ part }) => !part.live && part.id !== "screen-surround"), ({ part }) => part.group);
-  const pieces = new Map([...groups].map(([group, list], i) => [group, pieceOf(group, list, room, i)]));
+  // The boards leave from under the rubber mats, so nothing of them may come up through one.
+  const boardsAt = (time) => Math.max(0, ...[...pieces.values()].filter(({ group }) => /^(front|main)-board$/.test(group)).map((each) => each.liftAt(time)));
+  // How far something loose in the console is behind it, for as long as it is in its place.
+  const joltOf = (rattle) => (time, share) => {
+    const [late, most, turned] = rattle;
+    const [now, then] = [time, Math.max(0, time - late)].map((moment) => stand.placeAt(moment));
+    const [x, y] = [then.x - now.x, then.y - now.y], far = Math.hypot(x, y);
+    const angle = -now.r * Math.PI / 180, by = share * Math.min(1, most / (far || 1));
+    const roll = share * Math.max(-turned, Math.min(turned, then.r - now.r));
+    if (!share || !(far || roll)) return still();
+    return times(move(width / 2 + (x * Math.cos(angle) - y * Math.sin(angle)) * by, height / 2 + (x * Math.sin(angle) + y * Math.cos(angle)) * by), turnZ(roll), move(-width / 2, -height / 2));
+  };
+  const pieces = new Map([...groups].map(([group, list], place) => [group, pieceOf(group, list, room, {
+    place, under: group.startsWith("mat-") ? boardsAt : undefined, jolted: rattleOf(group) ? joltOf(rattleOf(group)) : undefined,
+  })]));
   const piece = (group) => {
     if (!pieces.has(group)) pieces.set(group, pieceOf(group, [], room));
     return pieces.get(group);

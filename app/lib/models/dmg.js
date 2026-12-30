@@ -24,7 +24,8 @@ const LAYOUTS = {
     slots: [[266.4, 609], [286.3, 598.6], [306.3, 588.2], [326.2, 577.8], [346.2, 567.4], [366.1, 557]], slot: [66, -27.5],
   },
   upright: {
-    outline: "M15 0H382A15 15 0 0 1 397 15V566A85 86 0 0 1 312 652H10A10 10 0 0 1 0 642V15A15 15 0 0 1 15 0Z",
+    outline: "M15 0H382A15 15 0 0 1 397 15V26L394 26.5V33.5L397 34V566A85 86 0 0 1 312 652H10A10 10 0 0 1 0 642V34L3 33.5V26.5L0 26V15A15 15 0 0 1 15 0Z",
+    face: "M15 0H382A15 15 0 0 1 397 15V566A85 86 0 0 1 312 652H10A10 10 0 0 1 0 642V15A15 15 0 0 1 15 0Z",
     lens: { box: [30, 53, 337, 254], corners: [12, 12, 46, 12] },
     window: [198.5, 180, 217, 196], lamp: [58.5, 149],
     dpad: [79.5, 443.5, 99], tray: [309, 440, 140, 72, -25], b: [277.3, 454.8], a: [340.7, 425.2], cap: 21,
@@ -86,7 +87,7 @@ function outside(form, shell) {
         sockets: [PHONES],
       }),
       art: [
-        { face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, face: form === "upright" ? at.outline : DMG_FACE, edges, form, shell, lens, cuts: [lens, pad, tray, ...pills] }) },
+        { face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, face: at.face ?? DMG_FACE, edges, form, shell, lens, cuts: [lens, pad, tray, ...pills] }) },
         ...sides,
       ],
     },
@@ -100,8 +101,8 @@ function outside(form, shell) {
     { id: "door-latch", layer: "case", colour: DOOR, clear: true, mesh: panel(back.depth, { x: [184, 213], y: [326, 356], inner: -7, outer: -2 }) },
     {
       id: "button-tray", layer: "case", colour: "var(--recess, #c9c2c5)", clear: true, ink: false,
-      plate: { path: tray, z: [-10, -3], holes: [at.b, at.a].map(([x, y]) => circle(x + LEAN[0], y + LEAN[1], at.cap)) },
-      art: [{ face: "front", box: [230, 360, 167, 160], markup: `<g transform="translate(${at.tray[0]} ${at.tray[1]}) rotate(${at.tray[4]})">${rim(pill(0, 0, at.tray[2], at.tray[3]), ["var(--groove, #a59da6)", 2, 4], ["none", 0])}</g>${[at.b, at.a].map(([x, y]) => flush(circle(x + LEAN[0], y + LEAN[1], at.cap))).join("")}` }],
+      plate: { path: tray, z: [-10, -3], holes: [at.b, at.a].map(([x, y]) => circle(x + LEAN[0] / 2, y + LEAN[1] / 2, at.cap)) },
+      art: [{ face: "front", box: [230, 360, 167, 160], markup: `<g transform="translate(${at.tray[0]} ${at.tray[1]}) rotate(${at.tray[4]})">${rim(pill(0, 0, at.tray[2], at.tray[3]), ["var(--groove, #a59da6)", 2, 4], ["none", 0])}</g>${[at.b, at.a].map(([x, y]) => flush(circle(x + LEAN[0] / 2, y + LEAN[1] / 2, at.cap))).join("")}` }],
     },
     {
       id: "lens", layer: "outside", colour: "var(--lens, #6a6679)", plate: { path: lens, z: [-5, .4], holes: [middle(at.window), { path: circle(...at.lamp, 3.9), plain: true }] },
