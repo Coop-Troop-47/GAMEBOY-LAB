@@ -84,11 +84,15 @@ for (const face of Object.values(FACES)) {
 const printsOn = ({ prints, live, shine }) => [...prints, ...[live, shine].filter(Boolean).map((each) => ({ ...FACES.front, ...each }))];
 
 // The box round a shape: its least and greatest on each axis.
-function endsOf(shape) {
-  return shape.ends ??= [0, 1, 2].map((n) => {
-    const all = shape.points.filter((_, i) => i % 3 === n);
-    return [all.reduce((a, b) => Math.min(a, b)), all.reduce((a, b) => Math.max(a, b))];
-  });
+export function endsOf(shape) {
+  if (shape.ends) return shape.ends;
+  const { points } = shape, ends = [[Infinity, -Infinity], [Infinity, -Infinity], [Infinity, -Infinity]];
+  for (let i = 0; i < points.length; i++) {
+    const end = ends[i % 3], at = points[i];
+    if (at < end[0]) end[0] = at;
+    if (at > end[1]) end[1] = at;
+  }
+  return shape.ends = ends;
 }
 
 // Whether any of a shape can be on the canvas. Ink reaches a little past it.
@@ -106,18 +110,28 @@ function isInView(shape, view) {
   return !(left || right || above || below);
 }
 
+// Whether any of a flat drawing can be.
+function isOnCanvas({ area: [x, y, w, h], view }) {
+  const corners = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => [view[0] * a + view[4] * b + view[12], view[1] * a + view[5] * b + view[13], view[3] * a + view[7] * b + view[15]]);
+  return !corners.every(([a, , far]) => a < -far) && !corners.every(([a, , far]) => a > far) && !corners.every(([, b, far]) => b < -far) && !corners.every(([, b, far]) => b > far);
+}
+
 // The triangles of a shape that a print can land on.
 function under(shape, { way, across, down }, [x, y, w, h]) {
   const { points, normals } = shape, axis = way.findIndex(Boolean);
-  const keep = [];
+  const keep = [], sign = way[axis];
   for (let i = 0; i < points.length; i += 9) {
-    const corners = [i, i + 3, i + 6];
-    if (corners.every((k) => normals[k + axis] * way[axis] < .2)) continue;
-    const [u, v] = [corners.map((k) => points[k + across]), corners.map((k) => points[k + down])];
-    if (Math.max(...u) < x || Math.min(...u) > x + w || Math.max(...v) < y || Math.min(...v) > y + h) continue;
+    if (normals[i + axis] * sign < .2 && normals[i + 3 + axis] * sign < .2 && normals[i + 6 + axis] * sign < .2) continue;
+    const u = i + across, v = i + down;
+    if (Math.max(points[u], points[u + 3], points[u + 6]) < x || Math.min(points[u], points[u + 3], points[u + 6]) > x + w) continue;
+    if (Math.max(points[v], points[v + 3], points[v + 6]) < y || Math.min(points[v], points[v + 3], points[v + 6]) > y + h) continue;
     keep.push(i);
   }
-  const pick = (list) => Float32Array.from(keep.flatMap((i) => [...list.subarray(i, i + 9)]));
+  const pick = (list) => {
+    const picked = new Float32Array(keep.length * 9);
+    keep.forEach((i, n) => picked.set(list.subarray(i, i + 9), n * 9));
+    return picked;
+  };
   return { points: pick(points), normals: pick(normals) };
 }
 
@@ -231,6 +245,8 @@ void main() {
   colour = vec4(0.);
 }`];
 
+// Asks for a program without waiting for it. The browser compiles them side by side while
+// the page goes on, and only finish() waits for what isn't done yet.
 function programOf(gl, [vertex, fragment], names) {
   const program = gl.createProgram();
   for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -242,6 +258,9 @@ function programOf(gl, [vertex, fragment], names) {
   }
   names.forEach((name, i) => gl.bindAttribLocation(program, i, name));
   gl.linkProgram(program);
+  return program;
+}
+function finish(gl, program) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
     throw new Error(`Console shader: ${gl.getProgramInfoLog(program)} ${gl.getAttachedShaders(program).map((s) => gl.getShaderInfoLog(s))}`);
   }
@@ -263,10 +282,13 @@ const NO_AIR = [0, 0, 0, 0];
 function facesOf(points) {
   const out = new Float32Array(points.length);
   for (let i = 0; i < points.length; i += 9) {
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = points.subarray(i, i + 9);
-    const [ux, uy, uz, vx, vy, vz] = [bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az];
-    const way = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], long = Math.hypot(...way) || 1;
-    for (let k = 0; k < 9; k++) out[i + k] = way[k % 3] / long;
+    const ax = points[i], ay = points[i + 1], az = points[i + 2];
+    const ux = points[i + 3] - ax, uy = points[i + 4] - ay, uz = points[i + 5] - az;
+    const vx = points[i + 6] - ax, vy = points[i + 7] - ay, vz = points[i + 8] - az;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, long = Math.hypot(x, y, z) || 1;
+    out[i] = out[i + 3] = out[i + 6] = x / long;
+    out[i + 1] = out[i + 4] = out[i + 7] = y / long;
+    out[i + 2] = out[i + 5] = out[i + 8] = z / long;
   }
   return out;
 }
@@ -275,15 +297,45 @@ function facesOf(points) {
 const CAP = Array.from({ length: 5 }, (_, i) => (i / 4 - 0.5) * Math.PI);
 const STROKE = [...CAP.map((a) => [Math.max(1e-4, Math.cos(a)), Math.sin(a)]), ...CAP.map((a) => [Math.min(-1e-4, -Math.cos(a)), -Math.sin(a)])];
 
-export function createStage(canvas) {
+// Each change of width or height makes a whole new picture, so it goes by way of a thin one.
+export function sizeTo(canvas, width, height) {
+  if (canvas.width === width && canvas.height === height) return;
+  if (canvas.width !== width && canvas.height !== height && canvas.height > 1) canvas.height = 1;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+}
+
+// Outside every picture, so that what is drawn there leaves no mark.
+const NOWHERE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 1];
+
+function createStage(canvas) {
   // The drawing is kept, so a copy of the console can be made at any time.
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
   if (!gl) return null;
-  let kit = null, cover = null, coverSize = [0, 0];
-  const solids = new Map(), landings = new Map();
-  const crisp = () => gl.getExtension("EXT_texture_filter_anisotropic");
+  let kit = null, cover = null, coverSize = [0, 0], programs = null;
+  const solids = new Map(), landings = new Map(), pictures = new Set();
+  let unproven = null;
+  // Asked for once, as each question holds the page up.
+  let sharper;
+
+  // Each on its own, since the first picture needs only some of them.
+  function compile() {
+    const faces = ["aPoint", "aWay", "aFace"];
+    const making = {
+      solid: programOf(gl, SOLID, faces), print: programOf(gl, PRINT, faces),
+      ink: programOf(gl, INK, ["aCorner", "aFrom", "aTo", "aWayA", "aWayB", "aSharp"]),
+      card: programOf(gl, CARD, ["aCorner"]), hole: programOf(gl, HOLE, ["aCorner"]),
+    };
+    programs = {};
+    for (const [name, program] of Object.entries(making)) {
+      let made = null;
+      Object.defineProperty(programs, name, { enumerable: true, get: () => (made ??= finish(gl, program)) });
+    }
+  }
+  compile();
 
   function start() {
+    if (!programs) compile();
     const stroke = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, stroke);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(STROKE.flat()), gl.STATIC_DRAW);
@@ -294,10 +346,7 @@ export function createStage(canvas) {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    kit = {
-      stroke, square, card: programOf(gl, CARD, ["aCorner"]), hole: programOf(gl, HOLE, ["aCorner"]), solid: programOf(gl, SOLID, ["aPoint", "aWay", "aFace"]), print: programOf(gl, PRINT, ["aPoint", "aWay", "aFace"]),
-      ink: programOf(gl, INK, ["aCorner", "aFrom", "aTo", "aWayA", "aWayB", "aSharp"]),
-    };
+    kit = Object.defineProperties({ stroke, square }, Object.getOwnPropertyDescriptors(programs));
     solids.clear();
     landings.clear();
   }
@@ -363,6 +412,7 @@ export function createStage(canvas) {
   // `before` is a texture to fill again.
   function picture(source, before) {
     const texture = before ?? gl.createTexture();
+    pictures.add(texture);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -370,7 +420,7 @@ export function createStage(canvas) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const sharper = crisp();
+    sharper ??= gl.getExtension("EXT_texture_filter_anisotropic") ?? false;
     if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     return texture;
   }
@@ -381,6 +431,49 @@ export function createStage(canvas) {
     return { ...FACES[face], texture: picture(sheet, before?.texture), area };
   }
 
+  function discard(texture) {
+    pictures.delete(texture);
+    gl.deleteTexture(texture);
+  }
+  // Leaves the stage as good as new for the next scene, but with its programs and shapes.
+  function empty() {
+    pictures.forEach(discard);
+    canvas.drawn = null;
+    sizeTo(canvas, 1, 1);
+  }
+
+  // The graphics card gets a program ready for each way it is blended, and only when
+  // something is drawn that way. This does the next of them. False once all are ready.
+  function prove() {
+    if (gl.isContextLost()) return false;
+    if (!kit) start();
+    if (!unproven) {
+      const { body, lines } = load({ points: new Float32Array(9), normals: new Float32Array(9), edges: new Float32Array(EDGE_SIZE) });
+      const over = [gl.ONE, gl.ONE_MINUS_SRC_ALPHA], soak = [gl.ZERO, gl.SRC_COLOR];
+      unproven = [
+        ["solid", body], ["print", body, over], ["ink", lines], ["solid", body, over], ["solid", body, soak], ["solid", body, over, false], ["ink", lines, over],
+        ["card", kit.square, over], ["card", kit.square, null, false], ["hole", kit.square],
+      ];
+    }
+    const next = unproven.shift();
+    if (!next) return false;
+    const [name, shape, blend, isSeen = true] = next, { program, at } = kit[name];
+    gl.useProgram(program);
+    gl.uniformMatrix4fv(at.uView, false, NOWHERE);
+    if (blend) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(...blend);
+    }
+    gl.colorMask(isSeen, isSeen, isSeen, isSeen);
+    gl.bindVertexArray(shape);
+    if (name === "ink") gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, STROKE.length, 1);
+    else gl.drawArrays(shape === kit.square ? gl.TRIANGLE_STRIP : gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.colorMask(true, true, true, true);
+    gl.disable(gl.BLEND);
+    return true;
+  }
+
   // Art that waits is painted the first time it shows, or by warm().
   function ready(art) {
     const { make } = art;
@@ -389,8 +482,23 @@ export function createStage(canvas) {
     Object.assign(art, make());
     return true;
   }
-  // Paints one piece that is still waiting. False if there is none.
-  const warm = (list) => list.some(({ prints }) => prints.some(ready));
+  // Gets one thing in `list` ready that is still waiting. False if there is none.
+  function warm(list) {
+    if (gl.isContextLost()) return false;
+    if (!kit) start();
+    return list.some((item) => {
+      if (!solids.has(item.shape)) return Boolean(load(item.shape));
+      return item.prints.some((art) => {
+        if (!ready(art)) return false;
+        landing(item.shape, art);
+        return true;
+      });
+    });
+  }
+  // How many things warm() has still to do.
+  const waitingIn = (list) => list.reduce((sum, { shape, prints }) => sum + !solids.has(shape) + prints.filter(({ make }) => make).length, 0);
+  // A piece of art that waits to be painted.
+  const later = (art, home, scale, origin) => ({ ...FACES[art.face], art, light: art.light, make: () => print(art, home, scale, origin) });
 
   // Everything one part needs to be drawn, in the colours of the console `home` is in.
   function dress(part, home, scale, origin, waits = false) {
@@ -404,8 +512,7 @@ export function createStage(canvas) {
     // Art lines up with the pixels of a console at rest when its part isn't turned.
     for (const art of part.art ?? []) {
       const flat = art.face === "front" || art.face === "back";
-      const make = () => print(art, home, scale * k, flat ? [origin[0] + x * scale, origin[1] + y * scale] : [0, 0]);
-      const each = { ...FACES[art.face], light: art.light, make };
+      const each = later(art, home, scale * k, flat ? [origin[0] + x * scale, origin[1] + y * scale] : [0, 0]);
       if (!waits) ready(each);
       prints.push(each);
     }
@@ -423,7 +530,7 @@ export function createStage(canvas) {
   }
 
   function strip(dressed) {
-    for (const { texture } of dressed.prints) gl.deleteTexture(texture);
+    for (const { texture } of dressed.prints) if (texture) discard(texture);
   }
 
   // Cuts a rounded hole through everything drawn so far: { view, size, round }. What is
@@ -486,6 +593,7 @@ export function createStage(canvas) {
       gl.depthMask(false);
       for (const { item, model, view } of list) for (const print of printsOn(item)) {
         const { way, lay, fade = 1 } = print;
+        if (!fade) continue;
         if (!(item.part.clear && item.colour[3] < 1) && !isFacing(item.shape, way, view, item.part.thin)) continue;
         ready(print);
         const { texture, area } = print;
@@ -543,13 +651,16 @@ export function createStage(canvas) {
       inks();
       list.forEach((entry) => lines(entry));
     }
-    if (cards.length) {
+    const seen = cards.filter(isOnCanvas);
+    if (seen.length) {
       const { program, at } = kit.card;
       gl.useProgram(program);
       gl.bindVertexArray(kit.square);
       const each = (least) => {
         gl.uniform1f(at.uLeast, least);
-        for (const { texture, area, view, fade = 1 } of cards) {
+        for (const card of seen) {
+          ready(card.of ?? card);
+          const { area, view, fade = 1 } = card, { texture } = card.of ?? card;
           gl.uniformMatrix4fv(at.uView, false, view);
           gl.uniform4fv(at.uBox, area);
           gl.uniform1f(at.uFade, fade);
@@ -611,11 +722,42 @@ export function createStage(canvas) {
   const lost = (event) => event.preventDefault();
   canvas.addEventListener("webglcontextlost", lost);
   return {
-    gl, dress, warm, strip, print, draw, picture, paint,
-    restart() { kit = cover = null; },
+    gl, dress, later, ready, warm, waitingIn, prove, strip, print, draw, picture, paint, discard, empty,
+    restart() {
+      kit = cover = programs = unproven = null;
+      sharper = undefined;
+      pictures.clear();
+    },
     remove() {
       canvas.removeEventListener("webglcontextlost", lost);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };
+}
+
+// Starting a stage takes a while, so one is kept ready for the next scene.
+let spare = null;
+const newStage = () => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+  canvas.setAttribute("aria-hidden", "true");
+  return { canvas, stage: createStage(canvas) };
+};
+export function takeStage() {
+  const ready = spare;
+  spare = null;
+  return ready && !ready.stage.gl.isContextLost() ? ready : newStage();
+}
+export function returnStage(used) {
+  if (!used.stage) return;
+  if (spare || used.stage.gl.isContextLost()) return void used.stage.remove();
+  used.stage.empty();
+  used.canvas.removeAttribute("style");
+  spare = used;
+}
+// Does the next thing the spare stage needs. False once it is ready.
+export function readySpare() {
+  if (spare) return spare.stage.prove();
+  const made = newStage();
+  if (made.stage) spare = made;
+  return Boolean(spare);
 }

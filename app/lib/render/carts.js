@@ -2,11 +2,12 @@ import { backArt, flatCartridge, labelBox, saveArt } from "../cartArt";
 import { toneOf } from "../cartPlastic";
 import { shellPath } from "../cartShell";
 import { DEPTH, HEIGHT, WIDTH, backFace, cartridgeModel, classOf } from "../models/cartridge";
-import { colourOf, isLoaded, loadPicture, paintArt } from "./art";
+import { colourOf, isLoaded, loadPicture, onOnePalette, paintArt } from "./art";
 import { lensOf } from "./camera";
 import { INK } from "./ink";
 import { move, recede, size, squareOn, times, turnY } from "./matrix";
-import { createStage } from "./stage";
+import { solidOnce } from "./solids";
+import { returnStage, sizeTo, takeStage } from "./stage";
 
 // Solid cartridges away from the console: lying in its slot, in the save ring and being
 // put together. A cartridge's line is as heavy as in its flat drawing.
@@ -31,25 +32,28 @@ function sheenOn(plastic) {
 }
 
 // A cartridge's parts, dressed for `stage` in the page's colours. `scale` is device pixels
-// to one of its units. `home` is where the colours come from.
+// to one of its units. `home` is where the colours come from. Its art waits until it shows.
 export function wearCart(stage, home, look, scale, { sheen = false, ...options } = {}) {
   const at = document.createElement("span");
   at.className = classOf(look.kind);
   at.dataset.plastic = toneOf(look.plastic);
   home.append(at);
-  const items = cartridgeModel({ ...look, ...options }).map((part) => stage.dress(part, at, scale, [0, 0]));
+  const model = cartridgeModel({ ...look, ...options }).map((part) => solidOnce(part, `cartridge ${JSON.stringify([part.plate, part.lathe, part.mesh, part.ink])}`));
+  const items = onOnePalette(() => model.map((part) => stage.dress(part, at, scale, [0, 0], true)));
   const label = items.find(({ part }) => part.id === "label");
-  if (sheen) label.prints.push(Object.assign(stage.print(sheenOn(look.plastic), at, scale), { sheen: true }));
-  at.remove();
+  if (sheen) label.prints.push(Object.assign(stage.later(sheenOn(look.plastic), at, scale), { sheen: true }));
+  items.home = at;
   return items;
+}
+export function shedCart(stage, items) {
+  items.forEach(stage.strip);
+  items.home.remove();
 }
 
 // A stage for cartridges, whose canvas goes into `host`. Colours come from there too.
 export function openCarts(host, className) {
-  const canvas = document.createElement("canvas");
+  const { canvas, stage } = takeStage();
   canvas.className = className;
-  canvas.setAttribute("aria-hidden", "true");
-  const stage = createStage(canvas);
   const home = document.createElement("span");
   home.className = "solid-home";
   home.setAttribute("aria-hidden", "true");
@@ -80,7 +84,7 @@ export function openCarts(host, className) {
     remove() {
       home.remove();
       canvas.remove();
-      stage?.remove();
+      returnStage({ canvas, stage });
     },
   };
 }
@@ -89,6 +93,7 @@ export function openCarts(host, className) {
 // moves it, painted again only when the cartridge changes, or turns over. Label to the
 // player is 0 and turned away is 180.
 const MARGIN = .16;
+const SETS = 3;
 const worn = new WeakMap();
 let bench = null;
 const pictureIn = (node) => node.querySelector(".cart-view");
@@ -100,55 +105,75 @@ function scaleOf(node) {
 }
 
 function paint(node) {
-  const { look, angle } = worn.get(node);
+  const seen = worn.get(node), { look, angle } = seen;
   const scale = scaleOf(node), pixels = scale * node.clientWidth, k = pixels / WIDTH;
   if (!k) return;
   bench ??= openCarts(document.querySelector(".app-shell"), "");
   const tall = k * HEIGHT, room = Math.ceil(pixels * MARGIN);
   const [w, h] = [Math.ceil(pixels) + room * 2, Math.ceil(tall) + room * 2];
   const sheet = pictureIn(node);
-  if (sheet.width !== w || sheet.height !== h) Object.assign(sheet, { width: w, height: h });
+  const key = [look.plastic, look.kind, look.artwork, isLoaded(look.artwork), k.toFixed(4)].join();
+  const shown = [key, angle, pixels, w, h].join();
+  // It is asked for again whenever the console settles, and mostly nothing has changed.
+  if (seen.sheet === sheet && seen.shown === shown) return;
+  Object.assign(seen, { sheet, shown });
+  sizeTo(sheet, w, h);
   Object.assign(sheet.style, { left: `${-room / pixels * 100}%`, top: `${-room / tall * 100}%`, width: `${w / pixels * 100}%`, height: `${h / tall * 100}%` });
   const ink = sheet.getContext("2d");
   ink.clearRect(0, 0, w, h);
   const { stage, canvas, line } = bench;
   if (!stage) return void ink.drawImage(bench.flat(look, angle, k), room, room);
-  const key = [look.plastic, look.kind, look.artwork, isLoaded(look.artwork), k.toFixed(4)].join();
-  if (bench.key !== key) {
-    bench.items?.forEach(stage.strip);
-    Object.assign(bench, { key, items: bench.dress(look, k) });
+  // The console and the big screen each show it at a size of their own.
+  bench.sets ??= new Map();
+  const items = bench.sets.get(key) ?? bench.dress(look, k);
+  bench.sets.delete(key);
+  bench.sets.set(key, items);
+  if (bench.sets.size > SETS) {
+    const [oldest] = bench.sets.keys();
+    shedCart(stage, bench.sets.get(oldest));
+    bench.sets.delete(oldest);
   }
-  if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+  sizeTo(canvas, w, h);
   // Turned either way, its face lies in the page at the size it is drawn.
   stage.draw([{
-    parts: bench.items, ink: bench.ink(pixels), line,
+    parts: items, ink: bench.ink(pixels), line,
     view: times(lensOf(1, [room, room], w, h), move(pixels / 2, tall / 2), recede(PERSPECTIVE * scale), move(0, 0, -DEPTH / 2 * k),
       squareOn(facing(angle), DEPTH / 2 * k, PERSPECTIVE * scale + DEPTH / 2 * k), turnY(angle), cartIn(pixels)),
   }]);
   ink.drawImage(canvas, 0, 0);
+  if (stage.gl.isContextLost()) seen.shown = null;
 }
 
 export const cartOn = (node) => node && worn.get(node)?.look;
 
+const due = new Set();
+function settle(node) {
+  if (due.delete(node)) paint(node);
+}
+
 // Shows `look` in `node`, turned to `angle`.
 export function showCart(node, look, angle) {
-  const view = { look, angle };
+  const { sheet, shown } = worn.get(node) ?? {}, view = { look, angle, sheet, shown };
   worn.set(node, view);
-  paint(node);
+  // It may be turned at once, so it is painted when whoever asked has finished.
+  if (!due.has(node)) window.queueMicrotask(() => settle(node));
+  due.add(node);
   loadPicture(look.artwork)?.then(() => { if (worn.get(node) === view && node.isConnected) paint(node); });
 }
 export function turnCart(node, angle) {
   if (!worn.has(node)) return;
   worn.get(node).angle = angle;
-  paint(node);
+  if (!due.has(node)) paint(node);
 }
 // Paints it again if it has changed size.
-export const fitCart = (node) => { if (worn.has(node)) paint(node); };
+export const fitCart = (node) => { if (worn.has(node) && !due.has(node)) paint(node); };
 
 // A copy of the element shows the same cartridge.
 export function copyCart(from, to) {
   if (!worn.has(from) || !to) return;
+  settle(from);
   worn.set(to, { ...worn.get(from) });
   const [a, b] = [pictureIn(from), pictureIn(to)];
+  Object.assign(worn.get(to), { sheet: b });
   if (a.width && a.height) b.getContext("2d").drawImage(a, 0, 0);
 }

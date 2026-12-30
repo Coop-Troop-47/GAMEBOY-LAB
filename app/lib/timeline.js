@@ -23,10 +23,10 @@ export const EASE = {
   brake: [0.26, 0.61, 0.36, 1],
 };
 
+const curve = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
 function ease(name, progress) {
   const [x1, y1, x2, y2] = EASE[name];
   if (progress <= 0 || progress >= 1) return clamp(progress, 0, 1);
-  const curve = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
   let low = 0;
   let high = 1;
   for (let i = 0; i < 20; i += 1) {
@@ -47,9 +47,9 @@ export function segmentAt(steps, time) {
 
 export function valuesAt(steps, time) {
   const { from, to, progress } = segmentAt(steps, time);
-  return Object.fromEntries(
-    Object.entries(from[1]).map(([key, value]) => [key, mix(value, to[1][key], progress)]),
-  );
+  const values = {};
+  for (const key in from[1]) values[key] = mix(from[1][key], to[1][key], progress);
+  return values;
 }
 
 // Hold the first and last values for the rest of the duration.

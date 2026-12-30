@@ -121,7 +121,7 @@ export function wideParts(model, shell) {
   return [
     {
       id: "case-front", group: "face", layer: "case", colour: "var(--film, var(--case))", clear: true, outline,
-      mesh: caseFront({
+      mesh: () => caseFront({
         path: outline, seam: SEAM, round: 3, width: WIDTH, height: HEIGHT, holes: [lens, pad, ...(tray ? [tray] : caps), ...pills].map(plain),
         sideHoles: [{ wall: "top", path: dmg ? slotIn([82, -20], 50, 22, 3) : slotIn([70, -12], 66, 16, 4) }],
       }),
@@ -131,9 +131,9 @@ export function wideParts(model, shell) {
       id: "case-back", group: "back", layer: "case", colour: "var(--back-film, var(--back, var(--case)))", clear: true, mesh: back.mesh,
       art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(model) }, ...sides],
     },
-    { id: "battery-door", group: "back", layer: "case", colour: DOOR, clear: true, mesh: panel(back.depth, { x: [222, 478], y: [158, 266], inner: -3, outer: 0 }) },
-    { id: "door-lip", group: "back", layer: "case", colour: "var(--door-film, color-mix(in srgb, var(--back, var(--case)) 62%, var(--plastic-shadow)))", clear: true, ink: false, mesh: panel(back.depth, { x: [326, 374], y: [139, 164], inner: -6, outer: -4.5 }) },
-    { id: "door-latch", group: "back", layer: "case", colour: DOOR, clear: true, mesh: panel(back.depth, { x: [338, 362], y: [146, 159], inner: -4, outer: -1.5 }) },
+    { id: "battery-door", group: "back", layer: "case", colour: DOOR, clear: true, mesh: () => panel(back.depth, { x: [222, 478], y: [158, 266], inner: -3, outer: 0 }) },
+    { id: "door-lip", group: "back", layer: "case", colour: "var(--door-film, color-mix(in srgb, var(--back, var(--case)) 62%, var(--plastic-shadow)))", clear: true, ink: false, mesh: () => panel(back.depth, { x: [326, 374], y: [139, 164], inner: -6, outer: -4.5 }) },
+    { id: "door-latch", group: "back", layer: "case", colour: DOOR, clear: true, mesh: () => panel(back.depth, { x: [338, 362], y: [146, 159], inner: -4, outer: -1.5 }) },
     ...(tray ? [{
       id: "button-tray", group: "face", layer: "case", colour: "var(--recess, #c9c2c5)", clear: true, ink: false, plate: { path: tray, z: [-10, -3], holes: caps },
       art: [{ face: "front", box: [525, 60, 170, 170], markup: `<g transform="translate(${at.tray[0]} ${at.tray[1]}) rotate(${at.tray[4]})">${rim(pill(0, 0, at.tray[2], at.tray[3]), ["var(--groove, #a59da6)", 2, 4], ["none", 0])}</g>${capLines}` }],
@@ -151,18 +151,18 @@ export function wideParts(model, shell) {
     wheel("volume", volume, dmg), ...(dmg ? [wheel("contrast", contrast, false)] : []),
     {
       id: "power-switch", group: main, layer: "outside", colour: "#36354a", sides: "#23212d",
-      mesh: dmg ? blocks(facing.top, [{ path: slotIn([82, -20], 54, 21, 2), w: [-14, -8] }, ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(59 + i * 5, -29, 4.95, 18), w: [-8, i % 2 ? 1 : 3] }))])
+      mesh: () => dmg ? blocks(facing.top, [{ path: slotIn([82, -20], 54, 21, 2), w: [-14, -8] }, ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(59 + i * 5, -29, 4.95, 18), w: [-8, i % 2 ? 1 : 3] }))])
         : blocks(facing.right(WIDTH), [{ path: slotIn(power, 48, 18, 3), w: [-13, -8] }, ...Array.from({ length: 6 }, (_, i) => ({ path: rect(power[0] - 21 + i * 4, power[1] - 6, 3.95, 12), w: [-7.95, i % 2 ? 1 : 3] }))]),
     },
     {
       id: "link-port", group: main, layer: "outside", colour: "#a4a2a8", sides: "#1a1921",
-      mesh: blocks(linkView, [{ path: mouth(link, long, high, cut), holes: [mouth(link, long - 5, high - 5, cut - 1)], w: [-18, -1] }, { path: mouth(link, long, high, cut), w: [-20, -18.05] }]),
+      mesh: () => blocks(linkView, [{ path: mouth(link, long, high, cut), holes: [mouth(link, long - 5, high - 5, cut - 1)], w: [-18, -1] }, { path: mouth(link, long, high, cut), w: [-20, -18.05] }]),
     },
-    { id: "link-tongue", group: main, layer: "outside", colour: "#3a3844", mesh: blocks(linkView, [{ path: slotIn(link, long * .62, 5, 1), w: [-18, -4] }]) },
+    { id: "link-tongue", group: main, layer: "outside", colour: "#3a3844", mesh: () => blocks(linkView, [{ path: slotIn(link, long * .62, 5, 1), w: [-18, -4] }]) },
     ...(dmg ? [
-      { id: "dc-port", group: main, layer: "outside", colour: "var(--shade)", sides: "#23212d", mesh: blocks(facing.left, [{ path: circle(...dc, 10), holes: [circle(...dc, 6)], w: [-20, -4] }, { path: circle(...dc, 10), w: [-22, -20.05] }]) },
-      { id: "dc-pin", group: main, layer: "outside", colour: "#b2a082", mesh: blocks(facing.left, [{ path: circle(...dc, 2), w: [-20, -5] }]) },
-    ] : [{ id: "infrared", group: "face", layer: "outside", colour: "#4f2238", mesh: blocks(facing.top, [{ path: slotIn([70, -12], 70, 17, 4), w: [-6, -3] }]) }]),
+      { id: "dc-port", group: main, layer: "outside", colour: "var(--shade)", sides: "#23212d", mesh: () => blocks(facing.left, [{ path: circle(...dc, 10), holes: [circle(...dc, 6)], w: [-20, -4] }, { path: circle(...dc, 10), w: [-22, -20.05] }]) },
+      { id: "dc-pin", group: main, layer: "outside", colour: "#b2a082", mesh: () => blocks(facing.left, [{ path: circle(...dc, 2), w: [-20, -5] }]) },
+    ] : [{ id: "infrared", group: "face", layer: "outside", colour: "#4f2238", mesh: () => blocks(facing.top, [{ path: slotIn([70, -12], 70, 17, 4), w: [-6, -3] }]) }]),
     ...CASE_SCREWS.wide.map(([x, y, floor], i) => screw(i + 1, x, y, floor, MM.dmg)), ...doorScrews([[234, 258], [466, 258]], SIDE - 16, MM.dmg),
   ].map((part) => ({ group: part.id, ...part }));
 }

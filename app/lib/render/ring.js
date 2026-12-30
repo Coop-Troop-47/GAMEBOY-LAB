@@ -1,7 +1,8 @@
-import { PERSPECTIVE, cartIn, facing, openCarts } from "./carts";
+import { PERSPECTIVE, cartIn, facing, openCarts, shedCart } from "./carts";
 import { lensOf } from "./camera";
 import { move, recede, size, squareOn, times, turnX, turnY, turnZ } from "./matrix";
 import { DEPTH, WIDTH } from "../models/cartridge";
+import { sizeTo } from "./stage";
 
 // The save ring's cartridges, on one canvas over the whole ring. saveRing.js says where
 // each one is. They all share the same solid parts, and only their backs differ.
@@ -17,7 +18,7 @@ export function createRingView(host, look) {
   const carts = openCarts(host, "ring-view");
   const { stage, canvas } = carts;
   const backs = new Map();
-  let layout = null, dressed = null, shade = null, density = 1, paper = [];
+  let layout = null, dressed = null, shade = null, density = 1, paper = [], warming = 0;
   const last = { list: [], isGone: false };
   if (stage) host.prepend(canvas);
 
@@ -25,19 +26,33 @@ export function createRingView(host, look) {
     const since = window.performance.now() - back.stampedAt;
     back.print = carts.saveOn(look, { ...back.save, since }, dressed.scale, back.print);
     if (since > STAMPING) back.stampedAt = -Infinity;
+    back.isDue = false;
   };
+  // What isn't in view yet is painted a piece at a time while the ring moves.
+  function warm() {
+    warming ||= window.requestAnimationFrame(() => {
+      warming = 0;
+      const due = [...backs.values()].find((back) => back.isDue);
+      if (stage.warm(dressed.parts)) warm();
+      else if (due) {
+        paint(due);
+        warm();
+      } else if (stage.warm(dressed.blank)) warm();
+    });
+  }
   function dress(scale) {
     strip();
     const [parts, blank] = [false, true].map((isBlank) => carts.dress(look, scale, { sheen: true, blank: isBlank }));
     dressed = { scale, parts, blank };
     shade = carts.card(SHADE, scale);
     paper = carts.colour("var(--paper)");
-    for (const back of backs.values()) paint(back);
+    for (const back of backs.values()) back.isDue = true;
+    warm();
   }
   function strip() {
     if (!dressed) return;
-    [...dressed.parts, ...dressed.blank].forEach(stage.strip);
-    stage.gl.deleteTexture(shade.texture);
+    for (const items of [dressed.parts, dressed.blank]) shedCart(stage, items);
+    stage.discard(shade.texture);
   }
 
   function draw(list) {
@@ -45,13 +60,13 @@ export function createRingView(host, look) {
     if (!stage || !layout) return;
     const { width, middle, size: across } = layout;
     const [w, h] = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.round(n * density));
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    sizeTo(canvas, w, h);
     const eye = times(lensOf(density, [0, 0], w, h), move(width / 2, middle), recede(PERSPECTIVE));
     const inward = cartIn(across), line = carts.line;
     const near = [...list].sort((a, b) => a.pose.z - b.pose.z);
     const models = near.filter(({ hidden }) => !hidden).map(({ id, pose, plain, haze }) => {
       const back = backs.get(id), isNew = !back.save.model;
-      if (back.stampedAt > 0) paint(back);
+      if ((back.isDue && !plain) || back.stampedAt > 0) paint(back);
       const { x, y, z, yaw, pitch, roll, scale } = pose;
       // Too far off for the parts on its board to stand up, or for the board's own lines.
       const isFar = haze > FAR;
@@ -92,18 +107,20 @@ export function createRingView(host, look) {
       if (backs.has(id) && !isSaved && save.picture === back.save.picture) return;
       Object.assign(back, { save, stampedAt: isSaved ? window.performance.now() : -Infinity });
       backs.set(id, back);
-      if (dressed) paint(back);
+      back.isDue = true;
+      if (dressed) warm();
       const seen = () => { if (backs.get(id)?.save === save && dressed && !last.isGone) { paint(back); draw(last.list); } };
       const waiting = carts.load(save.picture);
       if (waiting) waiting.then(seen);
     },
     drop(id) {
       const back = backs.get(id);
-      if (back?.print) stage.gl.deleteTexture(back.print.texture);
+      if (back?.print) stage.discard(back.print.texture);
       backs.delete(id);
     },
     remove() {
       last.isGone = true;
+      window.cancelAnimationFrame(warming);
       carts.remove();
     },
   };

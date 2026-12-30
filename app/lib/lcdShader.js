@@ -609,26 +609,28 @@ export class LCDShaderRenderer {
     if (!gl || gl.isContextLost() || !this.lcdEnabled || !this.lastFrame || this.covered || !frames.length) return null;
     const [across, down] = [canvas.width, canvas.height];
     const size = { width, height: Math.round(width * SOURCE_HEIGHT / SOURCE_WIDTH) };
-    Object.assign(canvas, size);
+    // They fit in a corner of this screen's own canvas, or it grows for a moment.
+    const isRoomy = across >= size.width && down >= size.height;
+    if (!isRoomy) Object.assign(canvas, size);
     const sheets = frames.map((frame) => {
       const sheet = Object.assign(document.createElement("canvas"), size);
       this.model = frame.model;
       this.uploadSource(frame.pixels);
-      this.render(this.currentTexture);
-      sheet.getContext("2d").drawImage(canvas, 0, 0);
+      this.render(this.currentTexture, size);
+      sheet.getContext("2d").drawImage(canvas, 0, canvas.height - size.height, size.width, size.height, 0, 0, size.width, size.height);
       return sheet;
     });
     this.model = model;
-    Object.assign(canvas, { width: across, height: down });
+    if (!isRoomy) Object.assign(canvas, { width: across, height: down });
     this.present();
     return sheets;
   }
 
-  render(texture = this.pausePainter || this.covered ? this.currentTexture : this.historyTextures?.[this.historyIndex]) {
+  render(texture = this.pausePainter || this.covered ? this.currentTexture : this.historyTextures?.[this.historyIndex], { width, height } = this.canvas) {
     const gl = this.gl;
     if (!gl || !this.lastFrame || this.disposed || gl.isContextLost() || !this.displayProgram) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.viewport(0, 0, width, height);
     gl.useProgram(this.displayProgram);
     bindQuad(gl, this.quad, this.displayLocations.position);
     gl.activeTexture(gl.TEXTURE0);
@@ -641,8 +643,8 @@ export class LCDShaderRenderer {
     );
     gl.uniform2f(
       this.displayLocations.outputSize,
-      this.canvas.width,
-      this.canvas.height,
+      width,
+      height,
     );
     gl.uniform1i(
       this.displayLocations.displayModel,

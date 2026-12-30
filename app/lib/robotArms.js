@@ -131,19 +131,26 @@ const jawAt = (open, way) => {
   const turn = open * Math.PI / 180;
   return JAW_COVERS.map(([x, y, wide]) => ["hand", KNUCKLE.x + x * Math.cos(turn) - y * Math.sin(turn), way * (KNUCKLE.y + x * Math.sin(turn) + y * Math.cos(turn)), wide]);
 };
+// No disc goes further than this from the wrist.
+const REACH = 300;
 const armCovers = ({ open }) => [...COVERS, ...jawAt(open, -1), ...jawAt(open, 1)];
 const rearCovers = ({ open }) => jawAt(open, 1);
 function isOver(track, lcd, { side, centre, size }, covers = armCovers) {
   const { hand, forearm } = track;
+  // Most of the time it is nowhere near.
+  const [far, deep] = [centre - side * hand.x - lcd.left - lcd.width / 2, hand.y - lcd.top - lcd.height / 2];
+  if (Math.hypot(far, deep) > Math.hypot(lcd.width, lcd.height) / 2 + REACH * size) return false;
   const [cos, sin] = [Math.cos(lcd.roll * Math.PI / 180), Math.sin(lcd.roll * Math.PI / 180)];
-  return covers(track).some(([piece, along, across, wide]) => {
-    // The forearm ends at the wrist.
-    const angle = (piece === "hand" ? hand : forearm).angle, [a, b] = [along * size, across * size];
-    const x = centre - side * (hand.x + Math.cos(angle) * a - Math.sin(angle) * b) - lcd.left - lcd.width / 2;
-    const y = hand.y + Math.sin(angle) * a + Math.cos(angle) * b - lcd.top - lcd.height / 2;
-    const past = [Math.abs(x * cos + y * sin) - lcd.width / 2, Math.abs(y * cos - x * sin) - lcd.height / 2].map((by) => Math.max(0, by));
-    return Math.hypot(...past) < wide * size;
-  });
+  // The forearm ends at the wrist.
+  const ways = { hand: [Math.cos(hand.angle), Math.sin(hand.angle)], forearm: [Math.cos(forearm.angle), Math.sin(forearm.angle)] };
+  for (const [piece, along, across, wide] of covers(track)) {
+    const way = ways[piece], a = along * size, b = across * size;
+    const x = centre - side * (hand.x + way[0] * a - way[1] * b) - lcd.left - lcd.width / 2;
+    const y = hand.y + way[1] * a + way[0] * b - lcd.top - lcd.height / 2;
+    const past = Math.max(0, Math.abs(x * cos + y * sin) - lcd.width / 2), under = Math.max(0, Math.abs(y * cos - x * sin) - lcd.height / 2);
+    if (Math.hypot(past, under) < wide * size) return true;
+  }
+  return false;
 }
 
 // An arm goes over or under the flying LCD only while it is clear of it on the page, as near

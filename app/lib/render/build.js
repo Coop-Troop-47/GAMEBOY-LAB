@@ -1,7 +1,8 @@
-import { PERSPECTIVE, cartIn, openCarts } from "./carts";
+import { PERSPECTIVE, cartIn, openCarts, shedCart } from "./carts";
 import { lensOf } from "./camera";
 import { inverse, move, recede, squareOn, times, turnY } from "./matrix";
 import { DEPTH, WIDTH } from "../models/cartridge";
+import { sizeTo } from "./stage";
 
 // A cartridge being put together, labelled and shelved, drawn over the page. The scene's
 // own elements hold the moves, as the arms and the label press follow them too, and this
@@ -24,10 +25,10 @@ export function createBuildView(scrim, look, { hasBattery } = {}) {
   const width = machine.clientWidth, density = window.devicePixelRatio || 1;
   const pixels = width * density / WIDTH;
   const inward = cartIn(width);
-  let worn = look, whole = [], pieces = [], frame = 0, timer = 0, isGone = false, change = null, gone = 0;
+  let worn = look, whole = null, pieces = [], frame = 0, timer = 0, isGone = false, change = null, gone = 0;
 
   function wear() {
-    whole.forEach(stage.strip);
+    if (whole) shedCart(stage, whole);
     whole = carts.dress(worn, pixels, { sheen: true });
   }
   wear();
@@ -45,7 +46,7 @@ export function createBuildView(scrim, look, { hasBattery } = {}) {
 
   function draw(now) {
     const [w, h] = [Math.round(canvas.clientWidth * density), Math.round(canvas.clientHeight * density)];
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    sizeTo(canvas, w, h);
     const style = window.getComputedStyle(mount);
     if (style.visibility === "hidden") return stage.draw([]);
     const box = machine.getBoundingClientRect(), own = matrixOf(style);

@@ -227,10 +227,14 @@ function whole(triangles, corners) {
     const split = [0, 1, 2].some((k) => {
       const [a, b, c] = [corner[k], corner[(k + 1) % 3], corner[(k + 2) % 3]];
       const [x, y] = [b.x - a.x, b.y - a.y], long = x * x + y * y;
-      const p = corners.find((q) => {
-        const along = (q.x - a.x) * x + (q.y - a.y) * y;
-        return along > 1e-6 * long && along < long * (1 - 1e-6) && Math.abs((q.x - a.x) * y - (q.y - a.y) * x) < 1e-7 * long && !same(q, a) && !same(q, b);
-      });
+      const least = 1e-6 * long, most = long * (1 - 1e-6), close = 1e-7 * long;
+      let p;
+      for (let i = 0; i < corners.length && !p; i++) {
+        const q = corners[i], dx = q.x - a.x, dy = q.y - a.y, past = dx * y - dy * x;
+        if (past >= close || past <= -close) continue;
+        const along = dx * x + dy * y;
+        if (along > least && along < most && !same(q, a) && !same(q, b)) p = q;
+      }
       if (p) triangles.push([a, p, c], [p, b, c]);
       return p;
     });

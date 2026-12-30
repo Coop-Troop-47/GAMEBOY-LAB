@@ -187,13 +187,21 @@ function draw(ink, el, above) {
   ink.restore();
 }
 
+// Where the canvas for art in `box` lies, in whole device pixels, and back in the art's units.
+function sheetFor([x, y, width, height], scale, [ox, oy] = [0, 0]) {
+  const left = Math.floor(ox + x * scale), top = Math.floor(oy + y * scale);
+  const across = Math.max(1, Math.ceil(ox + (x + width) * scale) - left), down = Math.max(1, Math.ceil(oy + (y + height) * scale) - top);
+  return { left, top, across, down, area: [(left - ox) / scale, (top - oy) / scale, across / scale, down / scale] };
+}
+export const areaOf = (box, scale, origin) => sheetFor(box, scale, origin).area;
+
 // `home` is a hidden place in the console, so classes and colours match the shell it
 // wears. The canvas covers `box`, in the art's units, starting at whole device pixels.
-export function paintArt(home, markup, [x, y, width, height], scale, [ox, oy] = [0, 0], className = "") {
-  const left = Math.floor(ox + x * scale), top = Math.floor(oy + y * scale);
+export function paintArt(home, markup, box, scale, [ox, oy] = [0, 0], className = "") {
+  const { left, top, across, down, area } = sheetFor(box, scale, [ox, oy]);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.ceil(ox + (x + width) * scale) - left);
-  canvas.height = Math.max(1, Math.ceil(oy + (y + height) * scale) - top);
+  canvas.width = across;
+  canvas.height = down;
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", className);
   svg.innerHTML = markup;
@@ -202,8 +210,7 @@ export function paintArt(home, markup, [x, y, width, height], scale, [ox, oy] = 
   ink.setTransform(scale, 0, 0, scale, ox - left, oy - top);
   for (const child of svg.children) draw(ink, child, 1);
   svg.remove();
-  // Where the canvas lies, back in the art's units.
-  return { canvas, area: [(left - ox) / scale, (top - oy) / scale, canvas.width / scale, canvas.height / scale] };
+  return { canvas, area };
 }
 
 // Any colour the page can write, as four shares of one.

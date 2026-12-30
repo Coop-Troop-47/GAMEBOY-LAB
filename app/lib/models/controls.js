@@ -15,7 +15,7 @@ const RIM = 110;
 export const button = (id, [x, y], r, lean, [cap, lip, gleam], deep = 30, letter = 0) => ({
   id, layer: "outside", at: [x - lean[0] / 2, y - lean[1] / 2, 0], press: [...lean, -9], thin: RIM, colour: `var(--cap-${id}, var(--cap, ${cap}))`, sides: `var(--lip-${id}, var(--cap-lip, ${lip}))`,
   crease: 1,
-  mesh: carried([{ path: circle(...lean.map((n) => n / 2), r + 6), steps: [[-deep], [-10.05]], plain: true }, { path: circle(0, 0, r), steps: [[-10, ...lean], [-1, ...lean], [12, 0, 0]] }]),
+  mesh: () => carried([{ path: circle(...lean.map((n) => n / 2), r + 6), steps: [[-deep], [-10.05]], plain: true }, { path: circle(0, 0, r), steps: [[-10, ...lean], [-1, ...lean], [12, 0, 0]] }]),
   art: [{
     face: "front", box: [-r, -r, 2 * r, 2 * r],
     markup: rim(circle(0, 0, r - .8), [`var(--gleam-${id}, var(--cap-gleam, ${gleam}))`, 1, 2], ["#28162b38", 1])
@@ -29,7 +29,7 @@ export function rubber(id, [x, y], [long, high, tilt], lift, colour, deep = 30) 
   const [u, v] = turned(0, 0, tilt)(...lift);
   return {
     id, layer: "outside", at: [x + u / 2, y + v / 2, 0], press: [-u, -v, -5], thin: RIM, colour: `var(--cap-rubber, ${colour})`, sides: "#413949",
-    mesh: carried([{ path: pill(-u / 2, -v / 2, long + 8, high + 8, tilt), steps: [[-deep], [-10.05]], plain: true }, { path: pill(0, 0, long, high, tilt), steps: [[-10, -u, -v], [-1, -u, -v], [6, 0, 0]] }]),
+    mesh: () => carried([{ path: pill(-u / 2, -v / 2, long + 8, high + 8, tilt), steps: [[-deep], [-10.05]], plain: true }, { path: pill(0, 0, long, high, tilt), steps: [[-10, -u, -v], [-1, -u, -v], [6, 0, 0]] }]),
     art: [{ face: "front", box: [-long / 2 - 4, -long / 2 - 4, long + 8, long + 8], markup: `<g transform="rotate(${tilt})">${rim(pill(0, 0, long - 1.5, high - 1.5), ["#ffffff38", 0, 2], ["none", 0])}</g>` }],
   };
 }
@@ -39,7 +39,7 @@ export function dpad([dx, middle, size], [face, dim, light] = ["#413f4f", "#302d
   const [pad, shade, lit] = [`var(--pad, ${face})`, `var(--pad-dim, ${dim})`, `var(--pad-lit, ${light})`];
   return {
     id: "dpad", layer: "outside", thin: RIM, colour: pad, sides: "var(--pad-ink, #1d1b26)",
-    mesh: carried([{ path: circle(dx, middle, size / 2 + 4), steps: [[-deep], [-10.05]], plain: true }, { path: cross(dx, dy, 98 * k, 32 * k, 3 * k), steps: [[-10, 0, 3 * k], [-1, 0, 3 * k], [12, 0, 0]] }]),
+    mesh: () => carried([{ path: circle(dx, middle, size / 2 + 4), steps: [[-deep], [-10.05]], plain: true }, { path: cross(dx, dy, 98 * k, 32 * k, 3 * k), steps: [[-10, 0, 3 * k], [-1, 0, 3 * k], [12, 0, 0]] }]),
     art: [{
       face: "front", box: [dx - size / 2, dy - size / 2, size, size],
       markup: `<g transform="translate(${dx - size / 2} ${dy - size / 2}) scale(${k})">

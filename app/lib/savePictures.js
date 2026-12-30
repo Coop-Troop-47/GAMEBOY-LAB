@@ -17,16 +17,27 @@ async function pixelsOf(source) {
 // dots and all when it has them. `width` is how many pixels across they are seen.
 export function screenPictures(lcd, width) {
   const shown = new Map();
-  const asked = new Set();
+  const asked = new Set(), coming = new Map();
   const show = (sources, frames) => {
     const sheets = lcd?.develop(frames, width);
     sources.forEach((source, i) => shown.set(source, sheets ? keepPicture(`screen-${last += 1}`, sheets[i]) : source));
   };
   return {
     of: (source) => shown.get(source),
-    // The moment that is on the screen now.
+    // The moment that is on the screen now, ready in the next frame. Resolves then, or is
+    // null if it is ready already.
     now(source) {
-      if (source && !shown.has(source)) show([source], lcd?.lastFrame ? [{ pixels: lcd.lastFrame, model: lcd.model }] : []);
+      if (!source || shown.has(source)) return null;
+      if (!coming.has(source)) {
+        const frames = lcd?.lastFrame ? [{ pixels: lcd.lastFrame.slice(), model: lcd.model }] : [];
+        coming.set(source, new Promise((resolve) => {
+          window.requestAnimationFrame(() => {
+            show([source], frames);
+            resolve();
+          });
+        }));
+      }
+      return coming.get(source);
     },
     // Resolves once there is something new to show, or is null if there won't be.
     load(saves) {

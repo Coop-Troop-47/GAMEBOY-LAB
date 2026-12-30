@@ -1,9 +1,10 @@
 import { FRAME, KNUCKLE, armPieces, solveArms } from "../robotArms";
 import { valuesAt } from "../timeline";
-import { paintArt } from "./art";
+import { areaOf, paintArt } from "./art";
 import { landingOf, lensOf, restOf, SHOULDER } from "./camera";
 import { tuck } from "./console";
 import { move, recede, size, still, times, turnX, turnY, turnZ } from "./matrix";
+import { endsOf, sizeTo } from "./stage";
 
 // How wide the LCD's surround is, as a share of its picture. Element sizes like
 // offsetWidth are whole numbers, which is too coarse for something this thin.
@@ -40,17 +41,27 @@ const SHAKE = { late: 38, room: 1.5, up: { dmg: 1.5, cgb: 0.4 } };
 const SHAKEN = /^mat-|^(main|front)-board$/;
 const RESTING = { front: "top", back: "top" };
 const PLACE = { x: 0, y: 0, r: 0, s: 1, turn: 0, tip: 0 };
+// How far along one of the console's axes a part goes, each way.
+function reachOf({ shape, seat }, axis) {
+  const { points } = shape, ends = endsOf(shape);
+  const [a, b, c, d] = [seat[axis], seat[axis + 4], seat[axis + 8], seat[axis + 12]];
+  let [low, high] = [Infinity, -Infinity];
+  const add = (x, y, z) => {
+    const at = a * x + b * y + c * z + d;
+    if (at < low) low = at;
+    if (at > high) high = at;
+  };
+  // Unless it is turned, its own box says.
+  if ([a, b, c].filter(Boolean).length < 2) for (const end of [0, 1]) add(ends[0][end], ends[1][end], ends[2][end]);
+  else for (let i = 0; i < points.length; i += 3) add(points[i], points[i + 1], points[i + 2]);
+  return [low, high];
+}
 function pieceOf(group, items, { width, height, bounds, scale }) {
-  const x = [], y = [], z = [];
-  for (const { shape, seat } of items) for (let i = 0; i < shape.points.length; i += 3) {
-    const [px, py, pz] = [shape.points[i], shape.points[i + 1], shape.points[i + 2]];
-    x.push(seat[0] * px + seat[4] * py + seat[8] * pz + seat[12]);
-    y.push(seat[1] * px + seat[5] * py + seat[9] * pz + seat[13]);
-    z.push(seat[2] * px + seat[6] * py + seat[10] * pz + seat[14]);
-  }
   const edge = (list, pick) => list.reduce((a, b) => pick(a, b), list[0] ?? 0);
-  const [left, right, top, bottom] = [edge(x, Math.min), edge(x, Math.max), edge(y, Math.min), edge(y, Math.max)];
-  const [rear, front] = [edge(z, Math.min), edge(z, Math.max)];
+  const [[left, right], [top, bottom], [rear, front]] = [0, 1, 2].map((axis) => {
+    const all = items.map((item) => reachOf(item, axis));
+    return [edge(all.map(([from]) => from), Math.min), edge(all.map(([, to]) => to), Math.max)];
+  });
   const root = items.find(({ part }) => part.root)?.part.root;
   // The big parts turn about the middle of the console, and small ones about their own.
   const whole = /^(face|lens|back|.*-board)$/.test(group);
@@ -158,22 +169,27 @@ export function openConsole(view, frame) {
   // Loose, the glass slides right behind the lens, over the posts. Lying still, its surround laps over the edge.
   const glass = piece("lens").rear - .5, flush = piece("lens").front + 1;
   const shell = items.find(({ part }) => part.outline).part.outline;
-  let arms = [], textures = [], shadow = null, clock = null, frameId = 0, start = bounds;
+  let arms = [], textures = [], cloakroom = null, shadow = null, clock = null, frameId = 0, start = bounds;
 
   function paintArms() {
-    const from = document.createElement("span");
-    home.append(from);
+    cloakroom = document.createElement("span");
+    home.append(cloakroom);
+    // An arm is painted as it comes into view, or before that a piece at a time.
     textures = arms.map(({ side: hand, length, size: k }) => {
+      const from = document.createElement("span");
       from.className = hand < 0 ? "arm-left" : "arm-right";
+      cloakroom.append(from);
       return Object.fromEntries(Object.entries(armPieces(length, k)).map(([name, { box, markup }]) => {
-        const { canvas: sheet, area } = paintArt(from, markup, box, k * density, [0, 0], "arm-part");
-        return [name, { name, hand, texture: stage.picture(sheet), area, sheet }];
+        const make = () => {
+          const { canvas: sheet, area } = paintArt(from, markup, box, k * density, [0, 0], "arm-part");
+          return { texture: stage.picture(sheet), area, sheet };
+        };
+        const piece = { name, hand, area: areaOf(box, k * density), make };
+        return [name, Object.assign(piece, { of: piece })];
       }));
     });
-    from.className = "";
-    const { canvas: sheet, area } = paintArt(from, `<path d="${shell}" fill="var(--desk-shadow)"/>`, [0, 0, width, height], scale * density);
+    const { canvas: sheet, area } = paintArt(cloakroom, `<path d="${shell}" fill="var(--desk-shadow)"/>`, [0, 0, width, height], scale * density);
     shadow = { texture: stage.picture(sheet), area };
-    from.remove();
   }
 
   // In the console the buttons have the finest line. Out of it, they have the same as any part.
@@ -250,7 +266,7 @@ export function openConsole(view, frame) {
 
   function draw(time, path, [seated, freed]) {
     const [w, h] = [Math.round(window.innerWidth * density), Math.round(window.innerHeight * density)];
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    sizeTo(canvas, w, h);
     // Follow the console if the window changes size.
     const now = rig.getBoundingClientRect();
     const zoom = now.width / start.width || 1;
@@ -318,14 +334,16 @@ export function openConsole(view, frame) {
       const tick = () => {
         draw(Math.min(duration, Number(clock.currentTime) || 0), path, [seated, freed]);
         frameId = window.requestAnimationFrame(tick);
+        textures.some((art) => Object.values(art).some(stage.ready));
       };
       tick();
       return clock;
     },
     remove() {
       window.cancelAnimationFrame(frameId);
-      for (const art of textures) for (const { texture } of Object.values(art)) stage.gl.deleteTexture(texture);
-      if (shadow) stage.gl.deleteTexture(shadow.texture);
+      for (const art of textures) for (const { texture } of Object.values(art)) if (texture) stage.discard(texture);
+      cloakroom?.remove();
+      if (shadow) stage.discard(shadow.texture);
       giveBack();
     },
   };

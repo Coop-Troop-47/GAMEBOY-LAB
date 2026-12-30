@@ -51,7 +51,6 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, screen, artwork
       controls.nodes.set(Number(node.dataset.id), node);
     }
     const pictures = picturesRef.current;
-    if (moment) pictures.now(moment.preview);
     const write = () => {
       for (const { id, slot, save } of carts) controls.write(id, save
         ? { tag: String(slot + 1).padStart(2, "0"), note: formatSavedAt(save.savedAt), model: save.model, stamp: save.savedAt, picture: pictures.of(save.preview) }
@@ -59,7 +58,9 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, screen, artwork
     };
     write();
     let stale = false;
-    pictures.load(carts.flatMap(({ save }) => save ?? []))?.then(() => { if (!stale) write(); });
+    const again = () => { if (!stale) write(); };
+    if (moment) pictures.now(moment.preview)?.then(again);
+    pictures.load(carts.flatMap(({ save }) => save ?? []))?.then(again);
     return () => { stale = true; };
   }, [out, carts, moment, picture, controlsRef]);
   useLayoutEffect(() => {

@@ -75,7 +75,7 @@ function outside(form, shell) {
   return [
     {
       id: "case-front", layer: "case", colour: "var(--film, var(--case))", clear: true, outline: at.outline,
-      mesh: caseFront({
+      mesh: () => caseFront({
         path: at.outline, nick: NICK, seam: SEAM, round: 3, past, fall: FALL, width: WIDTH, height: HEIGHT,
         holes: [plain(lens), plain(pad), plain(tray), ...pills.map(plain),
           ...at.slots.map(([x, y]) => plain(pill(x, y, at.slot[0], 8, 90 + at.slot[1])))],
@@ -94,9 +94,9 @@ function outside(form, shell) {
       art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(CASE_SCREWS.dmg) }, ...sides],
     },
     // The door drops into its opening with a gap all round, on a lip that rests inside.
-    { id: "battery-door", layer: "case", colour: DOOR, clear: true, mesh: panel(back.depth, { x: [52, 345], y: [356, 630], inner: -6, outer: 0 }), art: [{ face: "back", box: [50, 354, 297, 278], markup: doorArt() }] },
-    { id: "door-lip", layer: "case", colour: "var(--door-film, color-mix(in srgb, var(--back, var(--case)) 62%, var(--plastic-shadow)))", clear: true, ink: false, mesh: panel(back.depth, { x: [47, 350], y: [296, 634], inner: -12, outer: -9 }) },
-    { id: "door-latch", layer: "case", colour: DOOR, clear: true, mesh: panel(back.depth, { x: [184, 213], y: [326, 356], inner: -7, outer: -2 }) },
+    { id: "battery-door", layer: "case", colour: DOOR, clear: true, mesh: () => panel(back.depth, { x: [52, 345], y: [356, 630], inner: -6, outer: 0 }), art: [{ face: "back", box: [50, 354, 297, 278], markup: doorArt() }] },
+    { id: "door-lip", layer: "case", colour: "var(--door-film, color-mix(in srgb, var(--back, var(--case)) 62%, var(--plastic-shadow)))", clear: true, ink: false, mesh: () => panel(back.depth, { x: [47, 350], y: [296, 634], inner: -12, outer: -9 }) },
+    { id: "door-latch", layer: "case", colour: DOOR, clear: true, mesh: () => panel(back.depth, { x: [184, 213], y: [326, 356], inner: -7, outer: -2 }) },
     {
       id: "button-tray", layer: "case", colour: "var(--recess, #c9c2c5)", clear: true, ink: false,
       plate: { path: tray, z: [-10, -3], holes: [at.b, at.a].map(([x, y]) => circle(x + LEAN[0] / 2, y + LEAN[1] / 2, at.cap)) },
@@ -123,26 +123,26 @@ function outside(form, shell) {
     { id: "contrast", layer: "outside", at: [30, CONTRAST[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[36, -59.5], [36, -41.5]] } },
     {
       id: "power-switch", layer: "outside", colour: "#36354a", sides: "#23212d",
-      mesh: blocks(facing.top, [{ path: rect(43, -83, 50, 16, 2), w: [-14, -8] },
+      mesh: () => blocks(facing.top, [{ path: rect(43, -83, 50, 16, 2), w: [-14, -8] },
         ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(45 + i * 5, -81, 4.95, 12), w: [-8, i % 2 ? 1 : 3] }))]),
     },
     {
       id: "link-port", layer: "outside", colour: "#a4a2a8", sides: "#1a1921",
-      mesh: blocks(facing.right(WIDTH), [
+      mesh: () => blocks(facing.right(WIDTH), [
         { path: mouth(LINK, 60, 31, 7), holes: [mouth(LINK, 54, 25, 6)], w: [-26, -1] },
         { path: mouth(LINK, 60, 31, 7), w: [-30, -26.05] },
       ]),
     },
-    { id: "link-tongue", layer: "outside", colour: "#3a3844", mesh: blocks(facing.right(WIDTH), [{ path: slotIn(LINK, 37, 6, 1), w: [-26, -4] }]) },
+    { id: "link-tongue", layer: "outside", colour: "#3a3844", mesh: () => blocks(facing.right(WIDTH), [{ path: slotIn(LINK, 37, 6, 1), w: [-26, -4] }]) },
     {
       id: "dc-port", layer: "outside", colour: "var(--shade)", sides: "#23212d",
-      mesh: blocks(facing.left, [{ path: circle(...DC, 13), holes: [circle(...DC, 8)], w: [-24, -8] }, { path: circle(...DC, 13), w: [-28, -24.05] }]),
+      mesh: () => blocks(facing.left, [{ path: circle(...DC, 13), holes: [circle(...DC, 8)], w: [-24, -8] }, { path: circle(...DC, 13), w: [-28, -24.05] }]),
     },
-    { id: "dc-pin", layer: "outside", colour: "#b2a082", mesh: blocks(facing.left, [{ path: circle(...DC, 2.5), w: [-24, -6] }]) },
+    { id: "dc-pin", layer: "outside", colour: "#b2a082", mesh: () => blocks(facing.left, [{ path: circle(...DC, 2.5), w: [-24, -6] }]) },
     // The headphone socket is on the far side of its little board, and its barrel fills the opening.
     {
       id: "phones-port", layer: "outside", colour: "#34313f", sides: "#23212d",
-      mesh: blocks(facing.bottom(HEIGHT), [
+      mesh: () => blocks(facing.bottom(HEIGHT), [
         { path: circle(PHONES.x, PHONES.z, 11.6), holes: [circle(PHONES.x, PHONES.z, 6.6)], w: [-18, .3] },
         { path: circle(PHONES.x, PHONES.z, 11.6), w: [-18.4, -18.05] },
         { path: rect(PHONES.x - 25, -80, 50, 24.8, 1.5), w: [-44, -18.45] },

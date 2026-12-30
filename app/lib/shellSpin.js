@@ -1,6 +1,7 @@
 import { playAlong, playSound } from "./deskSounds";
 import { solidOn } from "./render/console";
 import { turnSolid } from "./render/turn";
+import { findShell } from "./shells";
 
 // Changing colour: the console is flicked into the air like a coin and comes down
 // in its new case. It shows its back on the way.
@@ -10,6 +11,9 @@ const SPIN_DURATION = 1320;
 const TURNS = 720;
 const TWIST = -26;
 const HOP = 92;
+
+// When it is edge on for the second time, and its back swings by in the new case.
+const SWAP = WIND_UP + (IMPACT - WIND_UP) * (1 - (1 - (270 - TWIST) / (TURNS - TWIST)) ** (1 / 1.45));
 
 const turnedBy = (t) => TWIST + (TURNS - TWIST) * (1 - (1 - t) ** 1.45);
 
@@ -56,6 +60,7 @@ export function spinShell(rig, { level, from, to, wear }) {
   const view = solidOn(rig.querySelector(".handheld"));
   if (!view) return void wear(to);
   const shell = turnSolid(view, rig, level);
+  view.expect(to, Boolean(findShell(view.model, to).seeThrough), SWAP);
   const { handheld, height, box } = shell;
   const hop = Math.min(HOP, Math.max(0, (box.top - 18) * height / box.height - 0.03 * height));
   // Front, back, front, back, front.

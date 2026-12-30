@@ -7,10 +7,10 @@ import { INK } from "./ink";
 import { lean, move, size, times, turnX, turnY, turnZ } from "./matrix";
 import { DEPTH, WIDTH, seated } from "../models/cartridge";
 import { loopsOf } from "./outline";
-import { solidOf } from "./solids";
-import { createStage } from "./stage";
+import { solidOnce } from "./solids";
+import { endsOf, readySpare, sizeTo, takeStage } from "./stage";
 import { showStill } from "./still";
-import { cartOn, fitCart, wearCart } from "./carts";
+import { cartOn, fitCart, shedCart, wearCart } from "./carts";
 import { lcdOn } from "../lcdShader";
 import { sharePaint } from "../shellPaint";
 
@@ -18,19 +18,14 @@ const MODELS = { dmg: dmgParts, cgb: cgbParts };
 
 // Built once for each case, and kept. A shell changes colours and prints, not shapes. Each
 // part is made solid when something first asks for it, as a closed case hides most of them.
-const built = new Map(), shapes = new Map();
+const built = new Map();
 export function partsOf(model, form, shell) {
   const key = `${model} ${form} ${shell}`;
   if (!built.has(key)) {
     const parts = MODELS[model]({ form, shell });
     for (const part of parts) {
       // Some editions move a hole.
-      const name = `${model} ${form} ${part.id} ${JSON.stringify(part.plate?.holes ?? "")}`;
-      part.isBuilt = () => shapes.has(name);
-      Object.defineProperty(part, "solid", { get() {
-        if (!shapes.has(name)) shapes.set(name, solidOf(part));
-        return shapes.get(name);
-      } });
+      solidOnce(part, `${model} ${form} ${part.id} ${JSON.stringify(part.plate?.holes ?? "")}`);
     }
     built.set(key, parts);
   }
@@ -44,6 +39,8 @@ const SIDES = { dmg: 121, cgb: 59 }, SIDEWAYS = 78;
 // Room round the case for its lip, wheels and ink, and for a turn in the air.
 const ROOM = 24;
 const AIR = 150;
+// How long to spend in one go on getting things ready, in milliseconds.
+const CHORE = 3;
 
 // A button goes down quickly and comes back a little slower. The D-pad rocks.
 const DOWN = 42;
@@ -74,6 +71,18 @@ function tuckOf(item, [width, height]) {
   const { part, seat } = item;
   if (part.layer === "inside" || /^(case|lens)/.test(part.id) || (part.group === "back" && part.id !== "power-switch") || part.id.startsWith("screw")) return null;
   const { shape } = item;
+  // Most lie well inside it, box and all.
+  const [xs, ys, zs] = endsOf(shape);
+  const isInside = [[0, width], [1, height]].every(([axis, far]) => {
+    let [low, high] = [seat[axis + 12], seat[axis + 12]];
+    [xs, ys, zs].forEach(([from, to], i) => {
+      const k = seat[axis + i * 4];
+      low += Math.min(k * from, k * to);
+      high += Math.max(k * from, k * to);
+    });
+    return low >= 0 && high <= far;
+  });
+  if (isInside) return null;
   let [left, right, top, bottom] = [0, 0, 0, 0];
   for (let i = 0; i < shape.points.length; i += 3) {
     const [x, y, z] = [shape.points[i], shape.points[i + 1], shape.points[i + 2]];
@@ -91,6 +100,9 @@ function tuckOf(item, [width, height]) {
 export const tuck = (item, much) => {
   if (item.tuck) item.pushed = move(item.tuck[0] * much, item.tuck[1] * much);
 };
+
+// All that a closed case leaves no sign of while it lies on the desk.
+const UNSEEN = /^(screw-|link-|dc-pin|volume|contrast|power-switch|battery-door|door-latch)/;
 
 // What the living paint covers. See shellPaint.js.
 const PAINTED = /^(case-|battery-door|door-latch|door-lip)/;
@@ -116,10 +128,8 @@ function paintGlint(width, height, scale) {
 // Shows the console `handheld` lays out as a solid one, on a canvas inside it. The
 // page's own buttons stay where they are, unseen, and take the clicks and touches.
 export function showConsole(handheld, { model, form, lit }) {
-  const canvas = document.createElement("canvas");
+  const { canvas, stage } = takeStage();
   canvas.className = "solid-console";
-  canvas.setAttribute("aria-hidden", "true");
-  const stage = createStage(canvas);
   const side = form === "wide" ? SIDEWAYS : SIDES[model];
   const rig = handheld.parentElement;
   const wrap = rig.parentElement;
@@ -129,7 +139,7 @@ export function showConsole(handheld, { model, form, lit }) {
   handheld.append(canvas, home);
   if (!stage) return showStill(handheld, home, canvas, partsOf(model, form, handheld.dataset.shell));
 
-  let cart = null, parts = [], place = null, dressedFor = "", pose = {}, turning = false, live = null, frame = 0, until = 0, lent = false, shine = null, warming = 0, heir = null;
+  let cart = null, parts = [], place = null, dressedFor = "", pose = {}, turning = false, live = null, frame = 0, until = 0, lent = false, shine = null, warming = 0, heir = null, next = null, isUnderway = false;
   const held = new Set(), glow = { from: +lit, to: +lit, at: +lit, start: 0, duration: 1 };
   const moves = new Map(), spins = new Map();
 
@@ -158,30 +168,81 @@ export function showConsole(handheld, { model, form, lit }) {
   }
 
   const fitFor = (px, origin) => `${px} ${origin.map((n) => (n % 1).toFixed(2))}`;
+  // Boards look the same in any shell, so their art goes from one to the next.
+  const ofAnyShell = ({ art }) => art.className === "part-board";
+  function outfit(shell, at, { px, origin }) {
+    const items = onOnePalette(() => partsOf(model, form, shell).map((part) => stage.dress(part, at, px, origin, true)));
+    if (fitFor(px, origin) !== dressedFor) return items;
+    const worn = new Map(parts.map((item) => [item.part.id, item.prints]));
+    for (const item of items) item.prints = item.prints.map((print) => {
+      const same = ofAnyShell(print) && worn.get(item.part.id)?.find(({ art }) => art.face === print.art.face && art.markup === print.art.markup && `${art.box}` === `${print.art.box}`);
+      if (same?.make) same.make = print.make;
+      return same || print;
+    });
+    return items;
+  }
+  // All but what `others` go on wearing.
+  function shed(items, others) {
+    const kept = new Set(others.flatMap(({ prints }) => prints));
+    for (const item of items) stage.strip({ prints: item.prints.filter((print) => !kept.has(print)) });
+  }
   function dress({ px, origin } = place) {
-    parts.forEach(stage.strip);
-    parts = onOnePalette(() => partsOf(model, form, handheld.dataset.shell).map((part) => stage.dress(part, home, px, origin, true)));
+    const last = parts;
+    if (next?.parts && next.shell === handheld.dataset.shell && next.fit === fitFor(px, origin)) {
+      home.replaceWith(next.home);
+      ({ home, parts } = next);
+      next.parts = null;
+    } else parts = outfit(handheld.dataset.shell, home, { px, origin });
     dressedFor = fitFor(px, origin);
+    shed(last, parts);
+    forget();
     const poured = handheld.querySelector(":scope > .shell-paint canvas");
     if (poured) stage.paint(poured, ...measured);
     for (const item of parts) item.painted = Boolean(poured) && PAINTED.test(item.part.id);
     for (const item of parts) {
       item.pose = spins.get(item.part.id) ?? null;
-      item.tuck = tuckOf(item, measured);
+      let tucked;
+      const [...within] = measured;
+      // Worked out when it is first drawn, as that needs its shape.
+      Object.defineProperty(item, "tuck", { get: () => (tucked === undefined ? (tucked = tuckOf(item, within)) : tucked) });
     }
     pressed(window.performance.now());
     live = null;
+  }
+
+  // The shell it is turning to is dressed on a stand-in for the console, a little in each
+  // frame, so that the swap takes no longer than any other.
+  function forget() {
+    if (next?.parts) shed(next.parts, parts);
+    next?.stand.remove();
+    next = null;
+  }
+  function chores() {
+    const now = window.performance.now();
+    // Each frame has its share, however slow they come, so that it is done in time.
+    const share = next?.parts ? (now - next.last) / Math.max(1, next.due - now) : 0;
+    let least = Math.ceil(share * (next?.parts ? stage.waitingIn(next.parts) : 0));
+    if (next) next.last = now;
+    const until = now + CHORE;
+    const step = () => {
+      if (cart && stage.warm(cart.items)) return true;
+      if (!next) return false;
+      if (next.parts) return stage.warm(next.parts);
+      rig.append(next.stand);
+      Object.assign(next, { fit: fitFor(place.px, place.origin), parts: outfit(next.shell, next.home, place) });
+      return true;
+    };
+    while (step() && (least -= 1, least > 0 || window.performance.now() < until));
   }
 
   // Fit the canvas to the pixels it covers. Art is only painted again once the size
   // has settled, and is stretched until then.
   function fit(settled = true) {
     if (lent) return;
-    const next = measure();
-    if (!next) return;
-    place = next;
-    if (canvas.width !== place.across) canvas.width = place.across;
-    if (canvas.height !== place.down) canvas.height = place.down;
+    const seen = measure();
+    if (!seen) return;
+    place = seen;
+    sizeTo(canvas, place.across, place.down);
     Object.assign(canvas.style, { width: `${place.across}px`, height: `${place.down}px`, transform: place.css });
     if (!parts.length || (settled && fitFor(place.px, place.origin) !== dressedFor)) dress();
     draw();
@@ -190,21 +251,23 @@ export function showConsole(handheld, { model, form, lit }) {
     warmUp();
   }
 
-  // The sides, the back and the insides are made while nothing else is going on.
+  // The sides, the back and the insides are made while nothing else is going on, and then
+  // whatever the next moves need.
   function warmUp() {
     window.clearTimeout(warming);
     warming = window.setTimeout(() => {
       if (turning || lent) return;
-      // Asking for a shape makes it.
-      const next = parts.find(({ part }) => !part.isBuilt());
-      if (next ? next.shape : stage.warm(parts)) warmUp();
+      const until = window.performance.now() + CHORE;
+      let isBusy = true;
+      while (isBusy && window.performance.now() < until) isBusy = stage.warm(parts) || stage.prove() || readySpare();
+      if (isBusy) warmUp();
     }, 60);
   }
 
   // The cartridge in the slot turns with the console, its label out of the back, as one
   // more solid in the scene. Square on, it is exactly over its picture on the page.
   function seat(on) {
-    if (cart) cart.items.forEach(stage.strip);
+    if (cart) shedCart(stage, cart.items);
     cart = null;
     const node = rig.querySelector(".game-cartridge"), look = cartOn(node);
     if (!on || !look || !place) return;
@@ -255,7 +318,7 @@ export function showConsole(handheld, { model, form, lit }) {
       busy = step < GLINT.steps;
       body.shine = busy ? { texture: shine.texture, area: [-width + (step / GLINT.steps * .76 - .38) * width * 3, 0, width * 3, height] } : null;
       if (!busy) {
-        stage.gl.deleteTexture(shine.texture);
+        stage.discard(shine.texture);
         shine = null;
       }
     }
@@ -267,7 +330,7 @@ export function showConsole(handheld, { model, form, lit }) {
   function settle(tucked, pitch = 0) {
     const shut = tucked * Math.cos(Math.min(90, Math.abs(pitch) * 6) * Math.PI / 180);
     for (const item of parts) {
-      tuck(item, shut);
+      if (!item.hidden) tuck(item, shut);
       if (item.part.layer === "case") {
         item.lip = tucked ** 6;
         item.level = [SHOULDER - side, tucked ** 8];
@@ -287,7 +350,7 @@ export function showConsole(handheld, { model, form, lit }) {
     } else if (screen) screen.live = null;
     // Nothing inside shows through a solid case.
     const clear = parts.some(({ part, colour }) => part.id === "case-front" && colour[3] < 1);
-    for (const item of parts) item.hidden = !clear && item.part.layer === "inside";
+    for (const item of parts) item.hidden = !clear && (item.part.layer === "inside" || (!turning && UNSEEN.test(item.part.id)));
     const tucked = likenessOf(pose);
     settle(tucked, pose.pitch);
     const view = times(lensOf(place.px, place.origin, place.across, place.down), poseOf(pose, { ...place, side }));
@@ -301,8 +364,8 @@ export function showConsole(handheld, { model, form, lit }) {
     frame = 0;
     const busy = pressed(now);
     if (now < until) {
-      const next = measure();
-      if (next && (next.px !== place?.px || next.origin.some((n, i) => Math.abs(n - place.origin[i]) > 0.01))) fit(false);
+      const seen = measure();
+      if (seen && (seen.px !== place?.px || seen.origin.some((n, i) => Math.abs(n - place.origin[i]) > 0.01))) fit(false);
       else if (busy) draw();
     } else if (until) {
       until = 0;
@@ -407,13 +470,32 @@ export function showConsole(handheld, { model, form, lit }) {
     turn(on) {
       if (turning === on) return;
       turning = on;
-      if (!on) pose = {};
+      isUnderway = false;
+      if (!on) {
+        pose = {};
+        forget();
+      }
       seat(on);
       fit(false);
     },
-    pose(next) {
-      pose = next;
+    pose(at) {
+      pose = at;
       draw();
+      // The first frame of a turn has enough to do.
+      if (isUnderway) chores();
+      isUnderway = true;
+    },
+    // Says which shell it will wear, and in how many milliseconds.
+    expect(shell, isClear, time) {
+      forget();
+      const stand = handheld.cloneNode(false), hanger = document.createElement("span");
+      stand.dataset.shell = shell;
+      stand.toggleAttribute("data-clear", isClear);
+      stand.setAttribute("aria-hidden", "true");
+      Object.assign(stand.style, { position: "absolute", visibility: "hidden", pointerEvents: "none" });
+      hanger.className = "solid-home";
+      stand.append(hanger);
+      next = { shell, stand, home: hanger, parts: null, due: window.performance.now() + time };
     },
     // Living paint goes on moving on `copy`, a copy of the console on its way out. Returns
     // what to call once that is gone.
@@ -428,6 +510,7 @@ export function showConsole(handheld, { model, form, lit }) {
     remove() {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(warming);
+      forget();
       canvas.removeEventListener("webglcontextrestored", restored);
       handheld.removeEventListener("lcdfit", fitted);
       handheld.removeEventListener("shellpaint", painted);

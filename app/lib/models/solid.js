@@ -5,7 +5,11 @@ export const circle = (x, y, r) => `M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}
 export const rect = (x, y, width, height, r = 0) => r
   ? `M${x + r} ${y}H${x + width - r}A${r} ${r} 0 0 1 ${x + width} ${y + r}V${y + height - r}A${r} ${r} 0 0 1 ${x + width - r} ${y + height}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + height - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`
   : `M${x} ${y}H${x + width}V${y + height}H${x}Z`;
-const n = (value) => +value.toFixed(3);
+// To three places. Text is slow, so it only settles what lies halfway between two.
+const n = (value) => {
+  const near = Math.round(value * 1000);
+  return Math.abs(value * 1000 - near) < .4999 ? near / 1000 : +value.toFixed(3);
+};
 const polygon = (points) => `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}Z`;
 const turned = (x, y, angle) => {
   const cos = Math.cos(angle * Math.PI / 180), sin = Math.sin(angle * Math.PI / 180);
@@ -162,14 +166,17 @@ export function fill(outline, holes = []) {
 // Collects faces, sharing every point. Each face is turned so that (b - a) x (c - a),
 // in these axes, points along `out`, which is a direction or a function of the middle.
 export function builder() {
-  const points = [], faces = [], plain = [], level = [], lip = [], bare = [], index = new Map();
-  const add = (p) => {
-    const key = p.map((v) => Math.round(v * 500)).join();
-    if (!index.has(key)) {
-      index.set(key, points.length);
-      points.push(p.map(n));
+  const points = [], faces = [], plain = [], level = [], lip = [], bare = [], columns = new Map();
+  const add = ([x, y, z]) => {
+    const key = Math.round(x * 500) * 2 ** 24 + Math.round(y * 500), at = Math.round(z * 500);
+    let column = columns.get(key);
+    if (!column) columns.set(key, column = new Map());
+    let k = column.get(at);
+    if (k === undefined) {
+      column.set(at, k = points.length);
+      points.push([n(x), n(y), n(z)]);
     }
-    return index.get(key);
+    return k;
   };
   // `unlined` leaves out all its ink, or with "level" only the lines that run back,
   // and with "bare" those of everything it touches as well. The top
@@ -357,9 +364,14 @@ function depthOf(profile) {
 // the screws sit at the bottom of: {x, y, r, floor}, `floor` being how far behind the face they end. `door` is the opening for the battery door and the finger
 // notch beside it, each {x: [from, to], y: [from, to]}. Below the height `foot` a rounded
 // underside is flat from front to back.
-export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [], sockets = [], foot, wells = [], door, width, height }) {
+// Also gives where the back is at any height, for what lies on it.
+export function caseBack({ profile, ...how }) {
+  const depth = depthOf(profile);
+  return { depth, mesh: () => backMesh({ profile, depth, ...how }) };
+}
+function backMesh({ path, profile, depth, nick, seam, round, slot, sideHoles = [], sockets = [], foot, wells = [], door, width, height }) {
   const make = builder();
-  const ring = rings(path)[0], depth = depthOf(profile);
+  const ring = rings(path)[0];
   const heights = new Set([slot.foot, ...ring.map(([, y]) => n(y)), ...(door ? [...door.y, ...door.notch.y, Math.min(door.y[0], door.notch.y[0]) - 6] : [])]);
   profile.slice(1).forEach(([y1, z1], i) => {
     const [y0, z0] = profile[i];
@@ -505,8 +517,7 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
   make.face([[slot.from, slot.foot, z], [slot.to, slot.foot, z], [slot.to, slot.foot, -slot.floor], [slot.from, slot.foot, -slot.floor]], [0, -1, 0]);
   // A floor in front of the parting line belongs to a part of its own.
   if (slot.floor > seam) make.face([[slot.from, 0, -slot.floor], [slot.to, 0, -slot.floor], [slot.to, slot.foot, -slot.floor], [slot.from, slot.foot, -slot.floor]], [0, 0, -1]);
-  // Where the back is at any height, for what lies on it.
-  return { mesh: make.mesh(), depth };
+  return make.mesh();
 }
 
 // Which way each view of the case looks: `u` and `v` lie on that side and `w` comes out

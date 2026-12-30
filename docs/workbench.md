@@ -324,6 +324,10 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
   so playing a game never redraws it. While the console turns, the picture is on its glass.
 - The page's own buttons stay in place, unseen, for clicks, touch and screen readers.
 - `render/stage.js` holds all of the WebGL 2. Without it, `render/still.js` paints a still console.
+- Nothing slow belongs in the first frame of a move. Shaders compile in the background from the
+  moment the page starts, and shapes and art wait until they show. While the console rests, `warmUp`
+  gets the rest ready in short turns: shapes, art, the ways of blending, and a spare stage for the
+  next cartridge scene (`readySpare`). A shell change dresses the next shell during the turn (`expect`).
 - `canvas.drawn` says what was drawn last. `tests/browser/drawing.mjs` reads it to find parts.
 
 `app/lib/boardTraces.js` holds the copper on each board as short straight lines. The

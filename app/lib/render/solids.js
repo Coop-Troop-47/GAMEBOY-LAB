@@ -7,7 +7,7 @@ const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const crossed = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => {
-  const length = Math.hypot(...a) || 1;
+  const length = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / length, a[1] / length, a[2] / length];
 };
 
@@ -16,14 +16,11 @@ function builder() {
   // Corners are put in order by the way they face, so callers needn't mind the winding.
   function triangle(a, b, c, na, nb, nc) {
     const flat = crossed(minus(b, a), minus(c, a));
-    if (Math.hypot(...flat) < 1e-7) return;
-    const side = na ? dot(flat, na) + dot(flat, nb) + dot(flat, nc) : 1;
-    const own = unit(flat);
-    const list = side < 0 ? [[a, na], [c, nc], [b, nb]] : [[a, na], [b, nb], [c, nc]];
-    for (const [p, n] of list) {
-      points.push(...p);
-      normals.push(...(n ?? own));
-    }
+    if (Math.hypot(flat[0], flat[1], flat[2]) < 1e-7) return;
+    if (!na) na = nb = nc = unit(flat);
+    else if (dot(flat, na) + dot(flat, nb) + dot(flat, nc) < 0) [b, c, nb, nc] = [c, b, nc, nb];
+    points.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    normals.push(na[0], na[1], na[2], nb[0], nb[1], nb[2], nc[0], nc[1], nc[2]);
   }
   return {
     points, normals, plain, level, lip, bare, triangle,
@@ -78,7 +75,7 @@ function plate({ path, z: [back, front], holes = [], round = 0, dish = 0, pocket
   function cap(loop, z, way, bowl, gaps = cut) {
     if (!bowl) {
       const n = [0, 0, way];
-      for (const [a, b, c] of fill(loop, gaps)) out.triangle([a.x, a.y, z], [b.x, b.y, z], [c.x, c.y, z], n, n, n);
+      for (const [a, b, c] of fillOf(loop, gaps)) out.triangle([a.x, a.y, z], [b.x, b.y, z], [c.x, c.y, z], n, n, n);
       return;
     }
     // Hollowed or domed: rings that close on the middle.
@@ -96,6 +93,15 @@ function plate({ path, z: [back, front], holes = [], round = 0, dish = 0, pocket
       out.quad(at(p, k), at(q, k), at(q, l), at(p, l), lean(p, k), lean(q, k), lean(q, l), lean(p, l));
     });
   }
+  // Straight walls have the same shape at both ends.
+  const filled = new Map();
+  const fillOf = (loop, gaps) => {
+    const known = filled.get(loop);
+    if (known?.gaps === gaps) return known.triangles;
+    const triangles = fill(loop, gaps);
+    filled.set(loop, { gaps, triangles });
+    return triangles;
+  };
   const rim = (face) => pocket?.face === face ? [...cut, hollow] : cut;
   cap(inset(outer, backRound), back, -1, 0, rim("back"));
   cap(inset(outer, frontRound), front, 1, dish, rim("front"));
@@ -194,12 +200,12 @@ function sweep({ points, radius, width, thick }) {
 // Those in `lip` are the walls of a case, which keep theirs.
 function mesh({ points, faces, ways, plain = [], level = [], lip = [], bare = [], loose = false }) {
   const out = Object.assign(builder(), { loose });
-  const marks = [[new Set(plain), out.plain], [new Set(level), out.level], [new Set(lip), out.lip], [new Set(bare), out.bare]];
+  const marks = [[plain, out.plain], [level, out.level], [lip, out.lip], [bare, out.bare]].filter(([list]) => list.length).map(([list, own]) => [new Set(list), own]);
   faces.forEach((face, number) => {
     const from = out.points.length / 9;
     for (let i = 2; i < face.length; i++) {
-      const corner = [face[0], face[i - 1], face[i]];
-      out.triangle(...corner.map((k) => points[k]), ...(ways ? corner.map((k) => ways[k]) : []));
+      const [a, b, c] = [face[0], face[i - 1], face[i]];
+      out.triangle(points[a], points[b], points[c], ways?.[a], ways?.[b], ways?.[c]);
     }
     for (const [marked, list] of marks) if (marked.has(number)) for (let t = from; t < out.points.length / 9; t++) list.add(t);
   });
@@ -217,24 +223,30 @@ const UNDER = 0.02;
 // halves of a case meet or a socket opens in its underside, -6 for what only shows on a loose
 // part, and 0 for the rest.
 function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
-  const known = new Map(), ids = new Map(), out = [], steps = [];
+  const known = new Map(), columns = new Map(), out = [], steps = [];
+  // Corners are the same one if they are within a 500th of a unit.
+  let count = 0;
   const id = (i) => {
-    const key = `${Math.round(points[i] * 500)},${Math.round(points[i + 1] * 500)},${Math.round(points[i + 2] * 500)}`;
-    if (!ids.has(key)) ids.set(key, ids.size);
-    return ids.get(key);
+    const key = Math.round(points[i] * 500) * 2 ** 24 + Math.round(points[i + 1] * 500), z = Math.round(points[i + 2] * 500);
+    let column = columns.get(key);
+    if (!column) columns.set(key, column = new Map());
+    let name = column.get(z);
+    if (name === undefined) column.set(z, name = count++);
+    return name;
   };
   const take = (list, i) => [list[i], list[i + 1], list[i + 2]];
   for (let t = 0; t < points.length; t += 9) {
     const corners = [t, t + 3, t + 6];
     const flat = unit(crossed(minus(take(points, t + 3), take(points, t)), minus(take(points, t + 6), take(points, t))));
-    const names = corners.map(id);
+    const names = corners.map(id), face = t / 9;
+    const marks = { plain: plain.has(face), level: level.has(face), lip: lip.has(face), bare: bare.has(face) };
     for (let e = 0; e < 3; e++) {
       const f = (e + 1) % 3;
       if (names[e] === names[f]) continue;
       const forward = names[e] < names[f];
       const [p, q] = forward ? [corners[e], corners[f]] : [corners[f], corners[e]];
       const key = Math.min(names[e], names[f]) * 1e6 + Math.max(names[e], names[f]);
-      const mine = { a: take(points, p), b: take(points, q), flat, na: take(normals, p), nb: take(normals, q), plain: plain.has(t / 9), level: level.has(t / 9), lip: lip.has(t / 9), bare: bare.has(t / 9) };
+      const mine = { a: take(points, p), b: take(points, q), flat, na: take(normals, p), nb: take(normals, q), ...marks };
       const other = known.get(key);
       if (!other) {
         known.set(key, mine);
@@ -250,8 +262,8 @@ function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
         continue;
       }
       const wall = mine.lip ? mine : other;
-      const both = (mark) => mine[mark] && other[mark];
-      if ((both("lip") || both("level") && wall.lip) && Math.max(flat[1], other.flat[1]) > .9 && dot(other.flat, flat) < .8) {
+      const isLevel = mine.level && other.level;
+      if ((mine.lip && other.lip || isLevel && wall.lip) && Math.max(flat[1], other.flat[1]) > .9 && dot(other.flat, flat) < .8) {
         out.push(...mine.a, ...mine.b, ...other.flat, ...flat, -1);
         continue;
       }
@@ -259,7 +271,7 @@ function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
         out.push(...mine.a, ...mine.b, ...other.flat, ...flat, wall.level ? 3 : 0);
         continue;
       }
-      if (dot(other.flat, flat) > 0.99999 || both("level")) continue;
+      if (dot(other.flat, flat) > 0.99999 || isLevel) continue;
       const sharp = dot(other.na, mine.na) < 0.8 && dot(other.nb, mine.nb) < 0.8;
       out.push(...mine.a, ...mine.b, ...other.flat, ...flat, sharp ? 1 : 0);
     }
@@ -271,12 +283,13 @@ function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
   }
   // The short side of a nick shows whenever the outline it joins does. Square on, only the
   // front of a nick has ink: the camera sees a little of its upper side, right to the back.
-  const met = (p, i) => Math.hypot(p[0] - out[i], p[1] - out[i + 1], p[2] - out[i + 2]) < .01;
+  const met = (p, i) => Math.abs(p[0] - out[i]) < .01 && Math.hypot(p[0] - out[i], p[1] - out[i + 1], p[2] - out[i + 2]) < .01;
   for (let end = out.length, k = 0; k < steps.length; k++) {
     const { a, b } = steps[k], behind = a[2] < -SHOULDER;
     let joined = false;
     for (let i = 0; i < end; i += EDGE_SIZE) {
-      if (![i, i + 3].some((at) => met(a, at) || met(b, at)) || ![0, 1, -2].includes(out[i + 12])) continue;
+      const kind = out[i + 12];
+      if ((kind !== 0 && kind !== 1 && kind !== -2) || !(met(a, i) || met(b, i) || met(a, i + 3) || met(b, i + 3))) continue;
       if (!joined) out.push(...a, ...b, ...out.slice(i + 6, i + 12), behind ? -4 : 4);
       joined = true;
       if (behind && !out[i + 12]) out[i + 12] = -2;
@@ -286,10 +299,21 @@ function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
 }
 export const EDGE_SIZE = 13;
 
+// Makes `part` solid when something first asks, and shares it with every other by its name.
+const shapes = new Map();
+export function solidOnce(part, name) {
+  Object.defineProperty(part, "solid", { get() {
+    if (!shapes.has(name)) shapes.set(name, solidOf(part));
+    return shapes.get(name);
+  } });
+  return part;
+}
+
 export function solidOf(part) {
   const kind = Object.keys(SHAPES).find((name) => part[name]);
   if (!kind) throw new Error(`Part ${part.id} has no shape`);
-  const solid = SHAPES[kind](part[kind]);
+  // A shape that takes a while to work out comes as a function.
+  const shape = part[kind], solid = SHAPES[kind](typeof shape === "function" ? shape() : shape);
   return {
     points: new Float32Array(solid.points), normals: new Float32Array(solid.normals),
     edges: new Float32Array(part.ink === false ? [] : edgesOf(solid)),

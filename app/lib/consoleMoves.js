@@ -182,18 +182,27 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
   const faceFromAbove = isNarrow(bounds, size);
   const screenFromAbove = isNarrow(fullScreen, size);
 
+  // Both ends of a hand, on both its grips, ask where the same things are at the same moment.
+  const known = new Map();
+  function placeOf(steps, time) {
+    const last = known.get(steps);
+    if (last?.time === time && last.length === steps.length) return last.place;
+    const place = valuesAt(steps, time);
+    known.set(steps, { time, place, length: steps.length });
+    return place;
+  }
   // A point on a part, both measured from the middle of the console.
   function onPart(steps, [x, y], time) {
-    const part = valuesAt(steps, time);
+    const part = placeOf(steps, time);
     const near = PERSPECTIVE / (PERSPECTIVE + x * Math.sin(radians(part.turn)));
     [x, y] = rotated([x * Math.cos(radians(part.turn)) * near * part.s, y * near * part.s], part.r);
-    const stage = valuesAt(stageSteps, time);
+    const stage = placeOf(stageSteps, time);
     [x, y] = rotated([(x + part.x) * stage.s, (y + part.y) * stage.s], stage.r);
     return { x: centre.x + (x + stage.x) * scale, y: centre.y + (y + stage.y) * scale };
   }
   // A point on the LCD, from -1 to 1 each way.
   function onLcd([across, down], time) {
-    const lcd = valuesAt(lcdSteps, time);
+    const lcd = placeOf(lcdSteps, time);
     const [x, y] = rotated([across * lcd.width / 2, down * lcd.height / 2], lcd.roll);
     return { x: lcd.left + lcd.width / 2 + x, y: lcd.top + lcd.height / 2 + y };
   }

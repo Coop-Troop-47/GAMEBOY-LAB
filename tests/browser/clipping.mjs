@@ -123,9 +123,11 @@ export function installClipping() {
     const under = new Map(cards.filter(({ name }) => name === "palm").map(({ hand, view }) => [
       hand, new Set((rays.get(rayAt(land(view, [46, 0]))) ?? []).map(([group]) => group)),
     ]));
-    for (const { name, hand, view, area, sheet, holds } of cards) {
+    for (const { name, hand, view, area, of, holds } of cards) {
+      // It isn't painted until it is about to come into view.
+      if (!of?.sheet) continue;
       if (!hand) continue;
-      const ink = inkOf(sheet), [x, y, w, h] = area;
+      const ink = inkOf(of.sheet), [x, y, w, h] = area;
       const [a, b, c, d] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((corner) => at(view, corner));
       const check = (place) => (ray, depth, _, uv) => {
         const [across, down] = place(uv);
