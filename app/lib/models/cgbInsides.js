@@ -18,7 +18,8 @@ export function cgbInsides(form, { window: [sx, sy], picture: [across, down], dp
   const cross = [[0, -28], [28, 0], [0, 28], [-28, 0]].map(([x, y]) => [pads[0][0] + x, pads[0][1] + y, 11]);
   const pegs = [[434, 1444], [100, 1124], [834, 1192], [918, 1386], [438, 1568], [758, 1568]].map(spot);
   const guide = (i) => place(`${CGB_GUIDES[i]}Z`, ...traces);
-  const colours = ["#b5e2d2", "#7dbda9"], depths = [AT, 29, 20];
+  // SELECT and START are one piece of black rubber with theirs.
+  const colours = ["#b5e2d2", "#7dbda9"], black = ["#45414f", "#2b2937"], depths = [AT, 29, 20];
   // Its back is drawn without the speaker, which sits in a bite out of the board.
   const [soundX, soundY, soundW, soundH] = [...spot([112, 1572]), 252 * .316, 304 * .3067];
   return [
@@ -46,8 +47,8 @@ export function cgbInsides(form, { window: [sx, sy], picture: [across, down], dp
       sides: "#aeacb8", art: ["front", "back"].map((face) => ({ face, box: SHIELD, markup: pressing })),
     }),
     ...mat("mat-dpad", [guide(0)], [...cross, [...pads[0], 7]], depths, colours), ...mat("mat-ab", [guide(1)], [[...pads[1], 16], [...pads[2], 16]], depths, colours),
-    ...mat("mat-meta", [guide(2)], [[...pads[3], 9], [...pads[4], 9]], depths, colours),
-    ...pegs.map(([x, y], i) => inside(`mat-peg-${i + 1}`, ["mat-dpad", "mat-ab", "mat-meta"][i >> 1], colours[1], { lathe: { axis: "z", profile: [[4, -AT - .5], [4, -29]] } }, { at: [x, y, 0] })),
+    ...mat("mat-meta", [guide(2)], [[...pads[3], 9], [...pads[4], 9]], depths, black),
+    ...pegs.map(([x, y], i) => inside(`mat-peg-${i + 1}`, ["mat-dpad", "mat-ab", "mat-meta"][i >> 1], (i >> 1 === 2 ? black : colours)[1], { lathe: { axis: "z", profile: [[4, -AT - .5], [4, -29]] } }, { at: [x, y, 0] })),
     ...cells(batteries.map((cell, i) => ({ ...cell, at: [77, 86][i] })), (start) => (start ? "back" : "main-board")),
     ...boardPosts(posts.filter(([x, y]) => Math.hypot(x - speaker[0], y - speaker[1]) > 60), "main-board", -6, AT, THICK), ...casePosts([[26, 66], [332, 66], [26, 267], [332, 267]], 30, 38.5),
   ];

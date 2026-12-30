@@ -14,7 +14,7 @@ export const dot = (kind, x, y, radius) => `<circle class="${kind}" cx="${x}" cy
 export const dots = (kind, radius, points) => points.map(([x, y]) => dot(kind, x, y, radius)).join("");
 export const lines = (kind, path, width) => `<path class="${kind}" d="${path}"${width ? ` stroke-width="${width}"` : ""}/>`;
 export const label = (x, y, size, text, kind = "print") => `<text class="${kind}" x="${x}" y="${y}" font-size="${size}">${text}</text>`;
-const upright = (x, y, size, text, kind = "print") => `<g transform="rotate(90 ${x} ${y})">${label(x, y, size, text, kind)}</g>`;
+const upright = (x, y, size, text, kind = "print", turn = 90) => `<g transform="rotate(${turn} ${x} ${y})">${label(x, y, size, text, kind)}</g>`;
 export const grid = (x, y, columns, rows, dx, dy = dx) => Array.from({ length: columns * rows }, (_, i) => [x + (i % columns) * dx, y + Math.floor(i / columns) * dy]);
 
 // Many round marks in one path: a dash of no length with round ends is a dot.
@@ -103,8 +103,10 @@ function fit({ x, y, sx, sy = sx, lift = 1, quarter }, { base, parts }) {
 }
 
 // Carbon pads split in two, as under the directional pad.
-const splitPad = (x, y, radius, vertical, kind = "carbon") => dot("pad-rim", x, y, radius * 1.22) + dot(kind, x, y, radius)
+const splitPad = (x, y, radius, vertical) => dot("pad-rim", x, y, radius * 1.22) + dot("carbon", x, y, radius)
   + lines("split", vertical ? `M${x} ${y - radius}v${radius * 2}` : `M${x - radius} ${y}h${radius * 2}`, radius * 0.18);
+// The Color's D-pad presses on green discs, cut in two, with gold only on the outer half.
+const goldPad = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})">${dot("pad-rim", 0, 0, 41)}<path class="gold" stroke="none" d="M-37 5A37 37 0 0 1 37 5Q0 -5 -37 5Z"/>${lines("white-gap", "M0 -42V42", 5)}</g>`;
 const actionPad = (x, y, width, height) => box("pad-rim", x - width * 0.6, y - height * 0.58, width * 1.2, height * 1.16, 3)
   + box("gold", x - width / 2, y - height / 2, width, height, width * 0.3)
   + lines("fingers", `M${x - width * 0.24} ${y - height / 2}q${width * 0.2} ${height / 2} 0 ${height}M${x + width * 0.24} ${y - height / 2}q${-width * 0.2} ${height / 2} 0 ${height}`, width * 0.13)
@@ -212,6 +214,12 @@ const DMG_JACK_REAR = boardSide(`${slab("pcb-tan", "M335 576V611H326V642H161V584
 // under A and B, and the one under Select and Start.
 export const CGB_GUIDES = ["M76 1100H142Q210 1060 260 1060 420 1060 462 1190V1440Q460 1468 430 1470H380Q330 1508 250 1508 130 1500 72 1410", "M816 1184Q830 1166 850 1176L960 1138Q1100 1116 1110 1240 1106 1330 1020 1352L950 1376Q940 1412 900 1408L850 1424Q690 1440 682 1310 690 1220 780 1200Z", "M440 1546H756L782 1570 774 1584Q790 1620 774 1656L782 1668 756 1694H440L414 1668 422 1656Q404 1620 422 1584L414 1570Z"];
 export const CGB_FRONT_TRACE = { x: -4.4, y: 16, sx: 0.3067, sy: 0.3037 };
+// The lettering on the front, and the ringed test points it names, read off a scan of a bare
+// CGB-CPU-01. The last two lists read upwards. The pins are the cartridge's, from the third on.
+const CGB_NAMES = [[221, 150, "D3K"], [471, 153, "P2VSS"], [444, 243, "VEE"], [492, 246, "VCOM"], [543, 250, "LDR5"], [565, 287, "LDB1"], [600, 264, "LDB0"], [621, 247, "LDB2"], [642, 221, "PS"], [675, 235, "DCK"], [667, 161, "LP"], [721, 189, "TST3"], [645, 305, "VDD3"], [698, 312, "V0"], [722, 288, "V2"], [746, 254, "V3"], [783, 255, "V4"], [794, 305, "V1"], [850, 275, "V7"], [883, 272, "V8"], [915, 302, "V6"], [821, 323, "V5"], [919, 334, "V9"], [808, 357, "REVC"], [1001, 389, "U4VDD"], [839, 159, "IR"], [900, 159, "D3A"], [972, 525, "SW1VCC"], [624, 371, "LDB4"], [572, 383, "LDG0"], [578, 432, "LDG3"], [584, 470, "LDG4"], [630, 464, "LDB3"], [341, 248, "P2VDD"], [387, 240, "R0"], [260, 283, "R1"], [317, 313, "Q1B"], [417, 318, "P2VCC"], [125, 292, "Q2E"], [169, 317, "D4"], [195, 360, "D4"], [298, 365, "R2"], [339, 365, "R3"], [476, 366, "LDR2"], [536, 363, "LDR4"], [434, 393, "MOD"], [492, 400, "SPL"], [366, 424, "NMI"], [433, 425, "SPS"], [370, 447, "M1"], [430, 457, "CLS"], [484, 483, "LDR0"], [538, 483, "LDR1"], [237, 442, "P3-SOUT"], [241, 471, "P3-SIN"], [90, 422, "2"], [175, 442, "1"], [175, 485, "3"], [178, 527, "5"], [91, 543, "6"], [229, 516, "R4"], [214, 550, "P3-SCK"], [206, 567, "P3-P14"], [472, 601, "VIN"], [517, 600, "RES"], [270, 655, "LIN"], [270, 684, "RIN"], [285, 714, "VR1SO1"], [284, 743, "VR1SO2"], [392, 759, "U3ROUT"], [463, 772, "RA2LOUT"], [336, 778, "P1GND"], [351, 823, "SW"], [363, 855, "RA2ROUT"], [137, 674, "VR1GND"], [496, 644, "1"], [242, 931, "GND"], [941, 953, "VDD"], [697, 594, "Ø"], [915, 558, "VCC"], [945, 585, "SW1R1"], [905, 632, "COM"], [832, 679, "U10BE"], [954, 703, "RVEE"], [969, 754, "VDD5"], [828, 773, "U10B"], [653, 646, "12"], [695, 700, "98"]];
+const CGB_RISING = [[520, 162, "LDR3"], [544, 144, "LDG1"], [583, 142, "LDG2"], [606, 142, "LDG5"], [670, 430, "LDB5"], [440, 615, "HPLBC"], [474, 674, "U3LOUT"], [362, 697, "SPKBC"], [387, 697, "HPRBC"], [279, 921, "VIN"], [299, 936, "RES"]];
+const CGB_PINS = ["D7", "D6", "D5", "D4", "D3", "D2", "D1", "D0", "A15", "A14", "A13", "A12", "A11", "A10", "A9", "A8", "A7", "A6", "A5", "A4", "A3", "A2", "A1", "A0", "CS", "RD", "WR", "Ø"];
+const CGB_TEST_POINTS = [[190, 139], [475, 188], [535, 199], [558, 198], [576, 176], [471, 216], [494, 216], [547, 221], [587, 216], [338, 265], [380, 256], [284, 276], [417, 290], [346, 306], [117, 307], [146, 307], [308, 381], [330, 381], [464, 387], [529, 380], [547, 395], [399, 416], [465, 416], [496, 414], [524, 411], [547, 417], [399, 439], [484, 432], [507, 432], [530, 432], [552, 442], [204, 508], [603, 176], [597, 197], [611, 214], [639, 194], [661, 179], [686, 179], [668, 205], [641, 272], [750, 272], [772, 269], [746, 293], [771, 299], [723, 305], [854, 292], [877, 292], [847, 316], [872, 316], [895, 325], [846, 346], [841, 175], [900, 175], [1011, 356], [976, 495], [631, 385], [622, 435], [639, 423], [469, 618], [503, 615], [437, 656], [444, 677], [367, 656], [388, 656], [235, 648], [235, 677], [235, 706], [235, 736], [137, 692], [416, 730], [341, 750], [359, 792], [394, 817], [458, 792], [699, 564], [951, 550], [983, 560], [871, 656], [916, 647], [933, 673], [964, 723], [827, 744]];
 const CGB_FRONT = traced(CGB_FRONT_TRACE, `
   ${lifted("metal", 40, 418, 60, 150)}${box("resistor", 1032, 530, 32, 32, 3)}
   ${box("ir-dark", 210, 44, 48, 74, 22)}${box("ir-blue", 284, 44, 48, 74, 22)}${lines("shine", "M224 62V96M298 62V96", 7)}
@@ -220,19 +228,20 @@ const CGB_FRONT = traced(CGB_FRONT_TRACE, `
   
   
   ${box("silk-line", 486, 654, 182, 52)}${specks("joint", 5, grid(498, 664, 12, 3, 14.4, 16))}${dots("silk-ring", 29, [[766, 780]])}${lines("silk", "M766 762V798", 6)}${lines("silk", "M150 394H186M160 384L178 394 160 404ZM80 424V560H166V430H80", 4)}
-  ${[[222, 150, "D3K"], [840, 156, "IR"], [900, 156, "D3A"], [472, 156, "P2VSS"], [666, 160, "LP"], [720, 186, "TST3"], [340, 248, "P2VDD"], [418, 316, "P2VCC"], [646, 300, "VDD3"], [746, 252, "V3"], [782, 252, "V4"], [720, 284, "V2"], [794, 302, "V1"], [850, 274, "V7"], [882, 268, "V8"], [806, 354, "REVC"], [1000, 382, "U4VDD"], [300, 366, "R2"], [340, 366, "R3"], [434, 396, "MOD"], [432, 424, "SPS"], [238, 442, "P3-SOUT"], [242, 474, "P3-SIN"], [216, 552, "P3-SCK"], [972, 522, "SW1VCC"], [914, 554, "VCC"], [276, 658, "LIN"], [276, 688, "RIN"], [290, 716, "VR1S01"], [290, 746, "VR1S02"], [138, 676, "VR1GND"], [474, 602, "VIN"], [520, 600, "RES"], [904, 630, "COM"], [956, 700, "RVEE"], [972, 750, "VDD5"], [828, 772, "U10B"], [362, 854, "RA2ROUT"], [246, 930, "GND"], [1044, 930, "VDD"], [196, 360, "D4"]].map(([x, y, text]) => label(x, y, 18, text, "silk-text")).join("")}
+  ${specks("gold-dot", 5, CGB_TEST_POINTS)}${dots("silk-ring", 10, CGB_TEST_POINTS)}${CGB_NAMES.map(([x, y, text]) => label(x, y, 18, text, "silk-text")).join("")}
+  ${CGB_RISING.map(([x, y, text]) => upright(x, y, 18, text, "silk-text", -90)).join("")}${CGB_PINS.map((text, i) => upright(319 + i * 21.75, 943, text.length > 2 ? 12 : 17, text, "silk-text", -90)).join("")}
   ${label(592, 746, 40, "CGB-CPU-01", "silk-text")}
-  ${slab("pcb-white", "M76 984H216L252 942H920L970 984H1108V1420H1114V1560L1060 1880 822 1915H330L300 1880H110Q78 1860 76 1820Z", 9)}
+  ${slab("pcb-white", "M76 984H188L228 956H920L970 984H1108V1420H1114V1560L1060 1880 822 1915H330L300 1880H110Q78 1860 76 1820Z", 9)}
   ${lines("white-trace", CGB_FRONT_COPPER.pale, 4)}${specks("ink-hole", 5, CGB_FRONT_COPPER.inkvias)}
   ${box("silk-line", 422, 810, 584, 118)}${label(736, 894, 90, "898-1902", "stamp")}
   ${joints(12, Array.from({ length: 30 }, (_, i) => [274 + i * 21.8, i % 2 ? 976 : 998]))}${box("joint", 242, 946, 24, 44, 12)}${box("joint", 916, 988, 52, 22, 11)}
   
-  ${[[180, 1106, "P02"], [146, 1178, "P01"], [310, 1258, "P00"], [202, 1316, "P03"], [812, 1242, "P11"], [936, 1160, "P10"], [1046, 1182, "U10E"], [550, 1572, "P12"], [754, 1484, "P13"], [568, 1508, "VR22"], [342, 1538, "U5"], [900, 1064, "BT+"], [508, 1746, "P4"], [668, 1732, "P5"], [586, 1722, "P5LOUT"], [246, 1022, "31"], [294, 1032, "30"], [404, 1048, "25"], [512, 1038, "20"], [622, 1048, "15"], [730, 1034, "10"], [840, 1048, "5"], [982, 1018, "1"]].map(([x, y, text]) => label(x, y, 18, text, "ink-text")).join("")}
+  ${[[180, 1106, "P02"], [146, 1178, "P01"], [310, 1258, "P00"], [202, 1316, "P03"], [812, 1242, "P11"], [936, 1160, "P10"], [1046, 1182, "U10E"], [550, 1572, "P12"], [754, 1484, "P13"], [568, 1508, "VR22"], [342, 1538, "U5"], [900, 1064, "BT+"], [508, 1746, "P4"], [668, 1732, "P5"], [586, 1722, "P5LOUT"], [246, 1022, "31"], [294, 1032, "30"], [404, 1048, "25"], [512, 1038, "20"], [622, 1048, "15"], [730, 1034, "10"], [840, 1048, "5"], [982, 1018, "1"], [219, 980, "32"], [929, 977, "2"], [923, 1547, "BT-"], [1060, 1236, "U9D"], [753, 1725, "P5ROUT"], [768, 1796, "SP1"], [642, 1838, "P5GND"], [394, 1678, "7"], [384, 1860, "4"], [474, 1779, "1"], [481, 1849, "2"], [533, 1843, "3"], [490, 1879, "4"], [514, 1879, "5"], [602, 1813, "2"], [697, 1807, "3"], [728, 1808, "5"], [679, 1904, "4"], [632, 1896, "1"]].map(([x, y, text]) => label(x, y, 18, text, "ink-text")).join("")}
   ${lifted("solder", 844, 1076, 70, 66, 12)}${lifted("solder", 908, 1446, 70, 68, 12)}
   ${lines("ink", CGB_GUIDES.join("") + "M114 1570L134 1552H356L380 1574V1680", 5)}
-  ${splitPad(260, 1162, 37, true, "copper")}${splitPad(256, 1402, 37, true, "copper")}${splitPad(140, 1284, 37, false, "copper")}${splitPad(374, 1280, 37, false, "copper")}
+  ${goldPad(260, 1162, 0)}${goldPad(256, 1402, 180)}${goldPad(140, 1284, -90)}${goldPad(374, 1280, 90)}
   ${actionPad(790, 1312, 80, 112)}${actionPad(996, 1246, 80, 112)}
-  ${gridPad("copper", 450, 1594, 112, 54)}${gridPad("copper", 622, 1594, 112, 54)}
+  ${gridPad("gold", 450, 1594, 112, 54)}${gridPad("gold", 622, 1594, 112, 54)}
   ${label(262, 1106, 30, "UP", "ink-text")}${label(178, 1228, 30, "LEFT", "ink-text")}${label(376, 1226, 30, "RIGHT", "ink-text")}${label(256, 1474, 30, "DOWN", "ink-text")}
   ${label(988, 1330, 30, "A", "ink-text")}${label(796, 1408, 30, "B", "ink-text")}${label(478, 1538, 30, "SELECT", "ink-text")}${label(662, 1538, 30, "START", "ink-text")}
   ${dots("hole", 16, [[508, 1304], [428, 1428], [400, 1518], [796, 1532], [832, 1202], [1076, 1412], [104, 1488], [90, 1136]])}${dots("hole", 22, [[916, 1370]])}${dots("hole", 18, [[112, 222], [1060, 204], [116, 846], [1064, 844]])}

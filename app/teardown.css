@@ -16,6 +16,7 @@
   stroke-width: 2;
   --board-mask: #17865a;
   --board-lit: #2b9c6b;
+  --board-white: #c5d7dc;
   --board-carbon: #23202c;
   --board-pour: #0f7350;
   --board-mask-dark: #0f6b48;
@@ -40,7 +41,7 @@
   fill: #0e5c3f;
 }
 .part-board .pcb-white {
-  fill: #bfe0cf;
+  fill: var(--board-white);
 }
 .part-board .pcb-tan {
   fill: #c98f45;
@@ -90,7 +91,7 @@
   fill: #0b4a34;
 }
 .part-board .pcb-white.slab-edge {
-  fill: #7fb39b;
+  fill: #87a0a7;
 }
 .part-board .pcb-tan.slab-edge,
 .part-board .copper.slab-edge {
@@ -101,9 +102,12 @@
   stroke: #0b5a3e;
   stroke-linejoin: round;
 }
+.part-board .white-gap {
+  stroke: var(--board-white);
+}
 .part-board .white-trace {
   fill: none;
-  stroke: #d3ecdf;
+  stroke: #dde9ec;
   stroke-linejoin: round;
 }
 .part-board :is(.silk, .silk-line, .silk-ring) {
@@ -128,6 +132,11 @@
 }
 .part-board :is(.via-hole, .hole-dot) {
   stroke: #093b2a;
+}
+.part-board .gold-dot {
+  fill: none;
+  stroke: #f0b445;
+  stroke-linecap: round;
 }
 .part-board .ink-hole {
   stroke: #3f6d5b;
