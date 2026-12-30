@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import "./showcase.css";
 import { formatSavedAt } from "./lib/format";
+import { screenPictures } from "./lib/savePictures";
 import { createSaveRing } from "./lib/saveRing";
 
 export function SaveRing({ open, ejecting, ring, rigRef, moment, screen, artwork, cartridgeKind, plastic, onAct, onTurn, onDismiss, onReopen }) {
@@ -9,8 +10,8 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, screen, artwork
   // The console forgets its cartridge and its moment while this one is still in the air.
   const worn = useRef({});
   if (open) worn.current = { artwork, cartridgeKind, plastic, picture: moment?.preview };
-  // What the new one shows is the screen as it is now, dots and all when it has them.
-  const seen = useRef({});
+  // Every picture is shown as the console's screen would show it.
+  const picturesRef = useRef(null);
   const { picture } = worn.current;
   const act = useRef({});
   useLayoutEffect(() => {
@@ -35,26 +36,32 @@ export function SaveRing({ open, ejecting, ring, rigRef, moment, screen, artwork
       onDone: () => act.current.putAway(),
     });
     controlsRef.current = controls;
+    picturesRef.current = screenPictures(screen.current, controls.glass());
     stage.focus({ preventScroll: true });
     return () => {
       controlsRef.current = null;
       controls.dispose();
     };
-  }, [out, controlsRef, rigRef]);
+  }, [out, controlsRef, rigRef, screen]);
 
   useLayoutEffect(() => {
     const controls = controlsRef.current;
-    if (!out || !controls) return;
+    if (!out || !controls) return undefined;
     for (const node of stageRef.current.querySelectorAll(".ring-cart")) {
       controls.nodes.set(Number(node.dataset.id), node);
     }
-    if (seen.current.moment !== moment && moment) {
-      seen.current = { moment, picture: screen.current?.picture(controls.glass()) || picture };
-    }
-    for (const { id, slot, save } of carts) controls.write(id, save
-      ? { tag: String(slot + 1).padStart(2, "0"), note: formatSavedAt(save.savedAt), model: save.model, stamp: save.savedAt, picture: save.preview }
-      : { tag: "NEW", note: "THIS MOMENT", picture: seen.current.picture });
-  }, [out, carts, moment, picture, screen, controlsRef]);
+    const pictures = picturesRef.current;
+    if (moment) pictures.now(moment.preview);
+    const write = () => {
+      for (const { id, slot, save } of carts) controls.write(id, save
+        ? { tag: String(slot + 1).padStart(2, "0"), note: formatSavedAt(save.savedAt), model: save.model, stamp: save.savedAt, picture: pictures.of(save.preview) }
+        : { tag: "NEW", note: "THIS MOMENT", picture: pictures.of(picture) });
+    };
+    write();
+    let stale = false;
+    pictures.load(carts.flatMap(({ save }) => save ?? []))?.then(() => { if (!stale) write(); });
+    return () => { stale = true; };
+  }, [out, carts, moment, picture, controlsRef]);
   useLayoutEffect(() => {
     if (out) controlsRef.current?.sync(carts);
   }, [out, carts, controlsRef]);

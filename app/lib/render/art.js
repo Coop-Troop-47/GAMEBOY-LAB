@@ -29,23 +29,30 @@ function shapeOf(el) {
 // Pictures have to be decoded before anything can be painted with them.
 const pictures = new Map();
 export const isLoaded = (source) => pictures.has(source);
+// Keeps a picture, or a canvas, that art can then show by the name `source`.
+export function keepPicture(source, picture) {
+  // Only the last few are worth keeping.
+  if (pictures.size > 24) pictures.delete(pictures.keys().next().value);
+  pictures.set(source, picture);
+  return source;
+}
 export const loadPicture = (source) => {
   if (!source || pictures.has(source)) return null;
   const picture = new window.Image();
   picture.src = source;
   return picture.decode().catch(() => {}).then(() => {
-    // Only the last few are worth keeping.
-    if (pictures.size > 24) pictures.delete(pictures.keys().next().value);
-    pictures.set(source, picture);
+    keepPicture(source, picture);
   });
 };
 function image(ink, el, style, opacity) {
   const picture = pictures.get(el.getAttribute("href"));
-  if (!picture?.naturalWidth) return;
+  if (!picture) return;
+  const { naturalWidth: wide = picture.width, naturalHeight: high = picture.height } = picture;
+  if (!wide) return;
   let [x, y, w, h] = ["x", "y", "width", "height"].map((name) => number(el, name));
   if (el.getAttribute("preserveAspectRatio") !== "none") {
-    const k = Math.min(w / picture.naturalWidth, h / picture.naturalHeight);
-    const [across, down] = [picture.naturalWidth * k, picture.naturalHeight * k];
+    const k = Math.min(w / wide, h / high);
+    const [across, down] = [wide * k, high * k];
     [x, y, w, h] = [x + (w - across) / 2, y + (h - down) / 2, across, down];
   }
   ink.globalAlpha = opacity;

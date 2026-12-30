@@ -297,6 +297,17 @@ function bindQuad(gl, buffer, location) {
   gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
 }
 
+// The original Color's panel is dimmer, and its colours run into each other.
+export function correctColours(from, to) {
+  for (let i = 0; i < from.length; i += 4) {
+    const [red, green, blue] = [from[i], from[i + 1], from[i + 2]];
+    to[i] = Math.min(255, (red * 26 + green * 4 + blue * 2) >> 5);
+    to[i + 1] = Math.min(255, (red * 2 + green * 24 + blue * 6) >> 5);
+    to[i + 2] = Math.min(255, (red * 4 + green * 4 + blue * 24) >> 5);
+    to[i + 3] = 255;
+  }
+}
+
 // The renderer behind each canvas, for whoever else has to show its picture.
 const renderers = new WeakMap();
 export const lcdOn = (canvas) => renderers.get(canvas);
@@ -310,6 +321,7 @@ export class LCDShaderRenderer {
     this.ghostEnabled = true;
     this.ghostStrength = 0.42;
     this.dmgContrast = 1.5;
+    this.colourCorrected = false;
     this.pausePainter = null;
     this.resetHistory = true;
     this.historyIndex = 0;
@@ -414,9 +426,11 @@ export class LCDShaderRenderer {
     dmgContrast = 1.5,
     pausePainter = null,
     covered = false,
+    colourCorrected = false,
   }) {
     const persistenceChanged = this.ghostEnabled !== ghostEnabled || this.model !== model || this.covered !== covered;
     this.covered = covered;
+    this.colourCorrected = colourCorrected;
     this.canvas.dataset.covered = covered ? "on" : "off";
     this.pausePainter = pausePainter;
     this.model = model;
@@ -580,21 +594,34 @@ export class LCDShaderRenderer {
     this.displaySyncFrame = window.requestAnimationFrame(syncDisplaySize);
   }
 
-  // The screen as it looks now, `width` pixels across, or "" if it shows plain pixels.
-  picture(width) {
-    const { gl, canvas } = this;
-    if (!gl || gl.isContextLost() || !this.lcdEnabled || !this.lastFrame || this.covered) return "";
+  // Colours as the original Color's panel mixes them, when that is asked for.
+  corrected(frame, model = this.model) {
+    if (!this.colourCorrected || model !== "cgb") return frame;
+    const mixed = new Uint8ClampedArray(frame.length);
+    correctColours(frame, mixed);
+    return mixed;
+  }
+
+  // Each of `frames` as this screen shows it, without the pause screen or any ghost, on
+  // a canvas `width` pixels across. Null if it shows plain pixels.
+  develop(frames, width) {
+    const { gl, canvas, model } = this;
+    if (!gl || gl.isContextLost() || !this.lcdEnabled || !this.lastFrame || this.covered || !frames.length) return null;
     const [across, down] = [canvas.width, canvas.height];
-    const copy = document.createElement("canvas");
-    Object.assign(copy, { width, height: Math.round(width * SOURCE_HEIGHT / SOURCE_WIDTH) });
-    Object.assign(canvas, { width: copy.width, height: copy.height });
-    // What is on it without the pause screen, or the ghost of the frames before.
-    this.uploadSource(this.lastFrame);
-    this.render(this.currentTexture);
-    copy.getContext("2d").drawImage(canvas, 0, 0);
+    const size = { width, height: Math.round(width * SOURCE_HEIGHT / SOURCE_WIDTH) };
+    Object.assign(canvas, size);
+    const sheets = frames.map((frame) => {
+      const sheet = Object.assign(document.createElement("canvas"), size);
+      this.model = frame.model;
+      this.uploadSource(frame.pixels);
+      this.render(this.currentTexture);
+      sheet.getContext("2d").drawImage(canvas, 0, 0);
+      return sheet;
+    });
+    this.model = model;
     Object.assign(canvas, { width: across, height: down });
     this.present();
-    return copy.toDataURL("image/png");
+    return sheets;
   }
 
   render(texture = this.pausePainter || this.covered ? this.currentTexture : this.historyTextures?.[this.historyIndex]) {

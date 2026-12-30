@@ -99,24 +99,25 @@ test("the cartridge turns its screen to the player, and saving or loading works 
   await page.locator(".save-ring").waitFor({ state: "detached" });
 });
 
+// One spot high on the game's picture, in the picture itself and as the ring drew it.
+const spots = (page, slot) => page.evaluate((slot) => {
+  const read = (source, [x, y]) => {
+    const sheet = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    sheet.drawImage(source, -Math.round(x), -Math.round(y));
+    return [...sheet.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const cart = document.querySelector(`.ring-cart[data-slot="${slot}"]`), canvas = document.querySelector(".ring-view");
+  const [box, area] = [cart, canvas].map((el) => el.getBoundingClientRect());
+  const k = canvas.width / area.width;
+  return [
+    read(cart.querySelector("img"), [80, 20]),
+    read(canvas, [(box.left + box.width / 2 - area.left) * k, (box.top + box.height * 0.155 - area.top) * k]),
+  ];
+}, slot);
+
 test("the new cartridge shows the moment it would save as the screen does, each time the ring opens", async (t) => {
   const page = await openDesk(t);
   await playCart(page, { title: "RINGNOW" });
-  // One spot high on the game's picture, in the picture itself and as the ring drew it.
-  const spots = () => page.evaluate(() => {
-    const read = (source, [x, y]) => {
-      const sheet = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
-      sheet.drawImage(source, -Math.round(x), -Math.round(y));
-      return [...sheet.getImageData(0, 0, 1, 1).data].slice(0, 3);
-    };
-    const cart = document.querySelector('.ring-cart[data-slot="new"]'), canvas = document.querySelector(".ring-view");
-    const [box, area] = [cart, canvas].map((el) => el.getBoundingClientRect());
-    const k = canvas.width / area.width;
-    return [
-      read(cart.querySelector("img"), [80, 20]),
-      read(canvas, [(box.left + box.width / 2 - area.left) * k, (box.top + box.height * 0.155 - area.top) * k]),
-    ];
-  });
   // Twice as the console's screen shows it, and then in plain pixels.
   for (const plain of [false, false, true]) {
     if (plain) {
@@ -127,8 +128,27 @@ test("the new cartridge shows the moment it would save as the screen does, each 
       await page.waitForTimeout(100);
     }
     await openRing(page);
-    const [picture, shown] = await spots();
+    const [picture, shown] = await spots(page, "new");
     assert.ok(Math.max(...picture) > 100, "the picture itself isn't dark there");
+    assert.ok(Math.max(...shown) > 100, `the cartridge shows ${shown}`);
+    assert.equal(picture.every((n, i) => Math.abs(n - shown[i]) < 16), plain, `${shown} for ${picture}`);
+    await closeRing(page);
+  }
+});
+
+test("a saved cartridge's picture is shown as the screen shows it too", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "RINGKEPT" });
+  await saveMany(page, 1);
+  await closeRing(page);
+  for (const plain of [false, true]) {
+    if (plain) await page.evaluate(() => [...document.querySelectorAll(".lcd-options button")].find((each) => each.textContent === "Sharp").click());
+    await page.waitForTimeout(100);
+    await openRing(page);
+    await page.keyboard.press("ArrowRight");
+    await title(page, "Slot 1");
+    await ringAtRest(page);
+    const [picture, shown] = await spots(page, 0);
     assert.ok(Math.max(...shown) > 100, `the cartridge shows ${shown}`);
     assert.equal(picture.every((n, i) => Math.abs(n - shown[i]) < 16), plain, `${shown} for ${picture}`);
     await closeRing(page);
