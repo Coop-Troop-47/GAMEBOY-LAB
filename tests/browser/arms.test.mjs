@@ -425,7 +425,7 @@ test("every big part is carried by a claw with one jaw on each side of it", asyn
   // [the part, the hand, from, to]
   const carried = {
     "Screen only": [
-      ["lens", 0, 865, 1000], ["face", 1, 210, 1080], ["ribbon", 0, 1300, 1400], ["lcd", 1, 1255, 1510],
+      ["lens", 0, 865, 1000], ["face", 1, 210, 1080], ["ribbon", 0, 1315, 1400], ["lcd", 1, 1255, 1510],
       ["front-board", 0, 1550, 1685], ["main-board", 1, 1690, 1825], ["back", 0, 1855, 1990],
     ],
     "Show console": [
@@ -835,6 +835,7 @@ for (const [form, options] of [["desk", {}], ["upright phone", { viewport: { wid
         const clips = poses.flatMap(({ time, pairs }) => pairs.map((pair) => `${time}: ${pair.parts}, ${pair.deep.toFixed(1)} deep at ${pair.at}`));
         assert.deepEqual(clips, [], `${model}, ${name}: parts go through each other`);
         assert.deepEqual(poses.flatMap(({ time, hands }) => hands.map((hand) => `${time}: ${hand}`)), [], `${model}, ${name}: a hand goes through a part`);
+        assert.deepEqual(poses.flatMap(({ time, swaps }) => swaps.map((swap) => `${time}: ${swap}`)), [], `${model}, ${name}: an arm jumps to the other side of a part it is over`);
         assert.deepEqual(poses.flatMap(({ time, covered }) => covered.map((part) => `${time}: ${part}`)), [], `${model}, ${name}: a loose part is cut off by another`);
         assert.deepEqual(poses.flatMap(({ time, pops }) => pops.map((part) => `${time}: ${part}`)), [], `${model}, ${name}: a part comes from nowhere, or changes its size`);
         assert.deepEqual([...new Set(poses.flatMap(({ cut }) => cut))], [], `${model}, ${name}: parts come too near to be drawn`);

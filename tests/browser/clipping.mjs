@@ -36,7 +36,7 @@ export function installClipping() {
     [home, nested] = [null, new Map()];
     nested = new Map(window.clippingNow(false, true).pairs.map((pair) => [pair.name, pair]));
     home = viewsOf(window.drawingIn());
-    [before, sizes] = [null, sizesOf(window.drawingIn())];
+    [before, sides, sizes] = [null, new Map(), sizesOf(window.drawingIn())];
   };
 
   // Parts come and go over the edge of the page or from behind others, and keep their size.
@@ -113,12 +113,17 @@ export function installClipping() {
     if (!pixels.has(sheet)) pixels.set(sheet, sheet.getContext("2d").getImageData(0, 0, sheet.width, sheet.height));
     return pixels.get(sheet);
   };
+  // It also says which side of each part each piece of an arm is on, which may only change while
+  // the two are apart, or for the rear jaw as it takes a part or lets it go.
+  let sides = new Map();
   function handClips({ cards, land }, rays, [columns, rows], at, isLcdInAir) {
+    const last = sides, swaps = [];
+    sides = new Map();
     const found = new Map(), rayAt = ([x, y]) => Math.floor(y / SPOT) * columns + Math.floor(x / SPOT);
     const under = new Map(cards.filter(({ name }) => name === "palm").map(({ hand, view }) => [
       hand, new Set((rays.get(rayAt(land(view, [46, 0]))) ?? []).map(([group]) => group)),
     ]));
-    for (const { name, hand, view, area, sheet } of cards) {
+    for (const { name, hand, view, area, sheet, holds } of cards) {
       if (!hand) continue;
       const ink = inkOf(sheet), [x, y, w, h] = area;
       const [a, b, c, d] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((corner) => at(view, corner));
@@ -126,7 +131,12 @@ export function installClipping() {
         const [across, down] = place(uv);
         const column = Math.min(ink.width - 1, Math.floor(across * ink.width)), row = Math.min(ink.height - 1, Math.floor(down * ink.height));
         if (ink.data[(row * ink.width + column) * 4 + 3] < 200) return;
+        // Only the nearest part can cover the arm, or be covered by it where anyone sees it.
+        const nearest = Math.max(...(rays.get(ray) ?? []).map(([, , to]) => to));
         for (const [group, from, to, id] of rays.get(ray) ?? []) {
+          const place = `${hand < 0 ? "left" : "right"} ${name} and ${group}`;
+          if (!sides.has(place)) sides.set(place, { over: 0, under: 0, holds: holds ?? null });
+          if (to === nearest) sides.get(place)[depth > (from + to) / 2 ? "over" : "under"] += 1;
           if (depth >= to - TOUCH || (group === "lcd" && isLcdInAir)) continue;
           if (depth <= from + TOUCH && name === "rear" && !under.get(hand).has(group)) continue;
           const key = `${hand < 0 ? "left" : "right"} ${name} and ${id}`;
@@ -136,7 +146,15 @@ export function installClipping() {
       cross([a, b, c], columns, rows, check(([u, v]) => [u + v, v]));
       cross([a, c, d], columns, rows, check(([u, v]) => [u, u + v]));
     }
-    return [...found].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`);
+    for (const [place, now] of sides) {
+      const was = last.get(place);
+      // A rear jaw that takes or lets go of something may pass behind what lies with it.
+      if (!was || (was.holds !== now.holds && (!place.endsWith("lcd") || [was.holds, now.holds].includes("lcd")))) continue;
+      for (const [one, other] of [["over", "under"], ["under", "over"]]) {
+        if (was[one] > was[other] && now[other] > now[one] && Math.min(was[one], now[other]) > 2) swaps.push(`${place}, ${one} then ${other}, ${now[other]} spots`);
+      }
+    }
+    return { swaps, hands: [...found].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`) };
   }
 
   window.clippingNow = (isLcdInAir = false, withHidden = false) => {
@@ -198,6 +216,6 @@ export function installClipping() {
         }
       }
     }
-    return { pops: popping(drawing, views, rays, columns), covered: [...covered].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`), hands: handClips(drawing, rays, [columns, rows], at, isLcdInAir), cut: [...cut], pairs: [...pairs].filter(([name, found]) => (withHidden || found.spots > 2) && !isNested(name, rest.get(name), found)).map(([name, found]) => ({ name, ...found })) };
+    return { pops: popping(drawing, views, rays, columns), covered: [...covered].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`), ...handClips(drawing, rays, [columns, rows], at, isLcdInAir), cut: [...cut], pairs: [...pairs].filter(([name, found]) => (withHidden || found.spots > 2) && !isNested(name, rest.get(name), found)).map(([name, found]) => ({ name, ...found })) };
   };
 }

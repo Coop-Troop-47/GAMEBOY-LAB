@@ -214,7 +214,8 @@ export function openConsole(view, frame) {
       const art = textures[i], z = front;
       const at = ({ x, y, angle }, z) => times(page, move(centre, 0, z), size(-hand, 1), move(x, y), turnZ(angle * 180 / Math.PI), size(k));
       const jaw = (way) => times(move(KNUCKLE.x, way * KNUCKLE.y), turnZ(way * open));
-      return [{ ...art.rear, view: times(at(palm, back), jaw(1)) }, [
+      const { layers } = poses[n], holds = !layers || layers.back === layers.front ? null : layers.back.group ?? layers.back;
+      return [{ ...art.rear, holds, view: times(at(palm, back), jaw(1)) }, [
         { ...art.upper, view: at(upper, z) }, { ...art.forearm, view: at(forearm, z) }, { ...art.palm, view: at(palm, z) },
         { ...art.jaw, view: times(at(palm, z), jaw(-1)) }, { ...art.knuckles, view: at(palm, z) },
       ]];

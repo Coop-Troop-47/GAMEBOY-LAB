@@ -160,14 +160,16 @@ function isNarrow({ left, top, width }, size) {
   return beside < 110 * size && top > Math.min(beside, HAND_LENGTH * size);
 }
 
-// How far along the ribbon a hand takes it, and the room the hand needs beside it.
-const FROM_ROOT = 46, BESIDE = 46;
+// How far along the ribbon a hand takes it, and the room the hand needs beside it. The
+// Color's is short, so an open jaw reaches further past it.
+const FROM_ROOT = 46, BESIDE = { dmg: 46, cgb: 64 };
 // How far the LCD slides up or down the page, whichever is nearer, so that a hand gets to the
 // ribbon beside it.
 function clearOfRibbon({ ribbon: { offsetTop, offsetHeight }, pull, lcd, bounds, scale }) {
   const along = Math.min(offsetHeight - 20, FROM_ROOT);
   const held = bounds.top + (pull < 0 ? offsetTop + along : offsetTop + offsetHeight - along) * scale;
-  const [down, up] = [held + BESIDE * scale - lcd.top, held - BESIDE * scale - lcd.top - lcd.height];
+  const beside = (pull < 0 ? BESIDE.dmg : BESIDE.cgb) * scale;
+  const [down, up] = [held + beside - lcd.top, held - beside - lcd.top - lcd.height];
   return down < -up ? down : up;
 }
 
@@ -205,7 +207,7 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
     };
   }
   // Where a hand works among the parts, which render/workshop.js finds the depth of. The
-  // rear jaw is right behind the held part, `back`. Inside the console, the rest of the arm
+  // rear jaw is right behind the held part, `back`, which may go over the LCD itself. Inside the console, the rest of the arm
   // passes under the LCD while it is in the air.
   const overAll = (back = "lcd") => ({ front: "top", back });
   const underLcd = (back = "lcd") => ({ front: "lcd", back });
@@ -220,14 +222,14 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       ? [[side * width * 0.35, height * -0.5 - 4], [side * width * 0.35, 0]]
       : [[side * width * 0.5, height * -0.13], [0, height * -0.13]];
     return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside,
-      (time) => isOn(time) ? overAll("deep") : overAll(parts.face));
+      (time) => ({ ...overAll(isOn(time) ? "deep" : parts.face), isOverLcd: true }));
   };
   const lens = (steps, side) => {
     const { left, right, top, bottom } = parts.lens.getBoundingClientRect();
     const [x, y] = [((side < 0 ? left : right) - centre.x) / scale, (top - centre.y) / scale];
     const middle = ((top + bottom) / 2 - centre.y) / scale;
     const [edge, inside] = faceFromAbove ? [[x * 0.6, y], [x * 0.6, middle]] : [[x, middle], [0, middle]];
-    return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, overAll(parts.lens));
+    return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, { ...overAll(parts.lens), isOverLcd: true });
   };
   const top = (steps, side, edge, node, reach = 0.2) => {
     const x = side * width * reach;
@@ -389,7 +391,7 @@ export function takeApart(parts, target) {
   // The right hand slides the LCD clear of its ribbon and the left one unplugs it.
   // It stays on its board, and leaves with it.
   const HELD = 1255;
-  const PINCH = 1300;
+  const PINCH = 1315;
   const UNPLUGGED = 1400;
   const ribbonSteps = [
     [0, { r: 0, s: 1 }], [PINCH + 15, { r: 0, s: 1 }, "inOut"], [PINCH + 45, { r: 2 * pull, s: 0.99 }, "in"],
@@ -407,7 +409,7 @@ export function takeApart(parts, target) {
   const LET_GO = STRETCHED + 120;
   const toss = thrown(loose, caught, READY, TOSS, CATCH);
   const path = [
-    [0, lcd], ...seatedPath(parts, stageSteps, HOLD + 10, SETTLED + LCD_SLACK), [HELD, lcd, "inOut"], [HELD + 80, shiftRect(lcd, CLEAR_OF_RIBBON), "linear"],
+    [0, lcd], ...seatedPath(parts, stageSteps, HOLD + 10, SETTLED + LCD_SLACK), [HELD, lcd, "inOut"], [HELD + 65, shiftRect(lcd, CLEAR_OF_RIBBON), "linear"],
     [UNPLUGGED + 5, shiftRect(lcd, CLEAR_OF_RIBBON), "inOut"],
     ...toss.path, ...caughtBy(caught, toss.landing, { ...plainRect(target), roll: 360 }, CATCH, LET_GO),
     [duration, { ...plainRect(target), roll: 360 }],
@@ -456,7 +458,7 @@ export function takeApart(parts, target) {
     right: work(rest(1), duration, [
       [rightFace, HOLD, DOOR], [rightScreen, HELD, TOSS], ...lifts(1), [rightScreen, CATCH, LET_GO],
     ]),
-  }, { ...reach, duration });
+  }, { ...reach, duration, path });
   // The rubber mats only rest on the front board, so they bounce off as it goes.
   parts.mats.forEach((mat, index) => {
     const [x, r] = MAT_PATHS[index];
@@ -613,7 +615,7 @@ export function putTogether(parts, source, looseCartridge) {
     right: work(rest(1), duration, [
       [rightScreen, 200, TOSS], ...brings(1), [rightScreen, CATCH, HOME + 10], [rightFace, FACE, TIGHT, true],
     ]),
-  }, { ...reach, duration });
+  }, { ...reach, duration, path });
   const built = inside.at(-1).land;
   parts.mats.forEach((mat, index) => {
     const [x, r] = MAT_PATHS[index];

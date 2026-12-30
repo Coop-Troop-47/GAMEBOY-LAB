@@ -300,9 +300,12 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
 - A hand stays in front of the parts. Only its rear jaw goes behind the one it takes, once it is
   `NEAR` (`robotArms.js`), and that part is lifted to make room. The LCD slides off its ribbon
   before a hand reaches for it. The clipping tests in `arms.test.mjs` check parts and hands.
+- An arm goes over or under the flying LCD only while the two are apart on the page. A grip asks
+  for a side, and `sidesOf` in `robotArms.js` picks the nearest moment that is clear.
 - `tests/browser/clipping.mjs` looks through every solid and lists parts that fill the same
   space. It also lists what only looks wrong: a loose button or pad that something hides, and a
-  part that appears, vanishes or changes its size on the page. The arms tests use it on both
+  part that appears, vanishes or changes its size on the page, and an arm that jumps to the
+  other side of a part it is over. The arms tests use it on both
   consoles and every layout, 20 ms at a time. After any change to a path, run all three.
 - Parts come and go over the edge of the page. The ribbon stays on its board. After either move
   the cartridge flies in from above the page (`ARRIVAL_MS` in `seatImpact.js`), then slides home.

@@ -1,6 +1,6 @@
 import { playAlong, playSound } from "./deskSounds";
 import { clamp, mix } from "./numbers";
-import { segmentAt } from "./timeline";
+import { segmentAt, valuesAt } from "./timeline";
 
 // Milliseconds between solved poses. Every step of a held part falls on one, so
 // the hand stops dead when the part does.
@@ -88,7 +88,7 @@ function handAt(steps, time, size) {
   const between = (key) => mix(a[key], b[key], progress);
   const [x, y] = [between("x"), between("y")];
   const isAround = !b.isClear && Math.hypot(x - b.x, y - b.y) < NEAR * size;
-  const layers = b.layers && (isAround ? b.layers : { front: b.layers.front, back: b.layers.front });
+  const layers = b.layers && (isAround ? b.layers : { ...b.layers, back: b.layers.front });
   return { x, y, angle: between("angle"), open: between("open"), layers };
 }
 
@@ -121,10 +121,57 @@ function armSounds(poses, frames, duration, at, sounds) {
 // jump from half a turn to minus half a turn would spin the arm right round.
 const nearest = (angle, last) => angle - 2 * Math.PI * Math.round((angle - last) / (2 * Math.PI));
 
+// Roughly what an arm covers, as discs: [the piece, how far along it, how far to its side, how
+// wide]. A jaw's are from its knuckle.
+const COVERS = [
+  ...[0, 40, 80, 120, 160, 200, 240].map((x) => ["forearm", -x, 0, 20]), ["hand", 0, 0, 20], ["hand", 28, 0, 24], ["hand", 56, 0, 13],
+];
+const JAW_COVERS = [[2, 8, 16], [16, 11, 14], [32, 7, 15], [44, 0, 15], [54, -8, 14]];
+const jawAt = (open, way) => {
+  const turn = open * Math.PI / 180;
+  return JAW_COVERS.map(([x, y, wide]) => ["hand", KNUCKLE.x + x * Math.cos(turn) - y * Math.sin(turn), way * (KNUCKLE.y + x * Math.sin(turn) + y * Math.cos(turn)), wide]);
+};
+const armCovers = ({ open }) => [...COVERS, ...jawAt(open, -1), ...jawAt(open, 1)];
+const rearCovers = ({ open }) => jawAt(open, 1);
+function isOver(track, lcd, { side, centre, size }, covers = armCovers) {
+  const { hand, forearm } = track;
+  const [cos, sin] = [Math.cos(lcd.roll * Math.PI / 180), Math.sin(lcd.roll * Math.PI / 180)];
+  return covers(track).some(([piece, along, across, wide]) => {
+    // The forearm ends at the wrist.
+    const angle = (piece === "hand" ? hand : forearm).angle, [a, b] = [along * size, across * size];
+    const x = centre - side * (hand.x + Math.cos(angle) * a - Math.sin(angle) * b) - lcd.left - lcd.width / 2;
+    const y = hand.y + Math.sin(angle) * a + Math.cos(angle) * b - lcd.top - lcd.height / 2;
+    const past = [Math.abs(x * cos + y * sin) - lcd.width / 2, Math.abs(y * cos - x * sin) - lcd.height / 2].map((by) => Math.max(0, by));
+    return Math.hypot(...past) < wide * size;
+  });
+}
+
+// An arm goes over or under the flying LCD only while it is clear of it on the page, as near
+// as it can to when its grip asks for that. While it holds the LCD, or its ribbon, it has to be over it.
+function sidesOf(poses, tracks, lcds, arm) {
+  const wants = poses.map(({ layers }) => (layers?.front === "lcd" ? 1 : 0));
+  const isFree = tracks.map((track, i) => !isOver(track, lcds[i], arm));
+  const holds = poses.map(({ layers, open }) => layers && layers.front !== "lcd" && open < GRIPPING);
+  let costs = [0, 0];
+  const from = wants.map((want, i) => {
+    const mayCross = i > 0 && isFree[i] && isFree[i - 1];
+    const cameFrom = [0, 1].map((under) => (mayCross && costs[1 - under] + 0.5 < costs[under] ? 1 - under : under));
+    costs = [0, 1].map((under) => costs[cameFrom[under]] + (cameFrom[under] !== under ? 0.5 : 0) + (under !== want ? (holds[i] ? 1000 : 1) : 0));
+    return cameFrom;
+  });
+  let under = costs[1] < costs[0] ? 1 : 0;
+  const sides = [];
+  for (let i = from.length - 1; i >= 0; i -= 1) {
+    sides[i] = under;
+    under = from[i][under];
+  }
+  return sides;
+}
+
 // Solve both arms ahead of time. Working in mirrored coordinates lets the right arm
 // share the left arm's artwork and elbow direction. Each pose has where the pieces turn
 // (`x`, `y` and an `angle` in radians) and how far open the jaws are, in degrees.
-export function solveArms(hands, { centre, spread, bend, size, duration, sounds = [] }) {
+export function solveArms(hands, { centre, spread, bend, size, duration, path, sounds = [] }) {
   return [[-1, hands.left], [1, hands.right]].filter(([, steps]) => steps).map(([side, steps]) => {
     const shoulderX = -spread;
     const frames = [];
@@ -164,6 +211,22 @@ export function solveArms(hands, { centre, spread, bend, size, duration, sounds 
         hand: { ...wrist, angle: handAngle }, open,
       };
     });
+    if (path) {
+      const arm = { side, centre, size }, lcds = frames.map((time) => valuesAt(path, time));
+      const sides = sidesOf(poses, tracks, lcds, arm);
+      // The rear jaw too goes behind the LCD, or comes out from there, only off its edge, unless
+      // it is taking the LCD or letting it go. What goes over the LCD doesn't lead behind it.
+      let isUnder = false, last = false;
+      poses.forEach((pose, i) => {
+        if (!pose.layers) return;
+        const { front, back, isOverLcd } = pose.layers, held = back === front ? null : back;
+        const wants = Boolean(sides[i] || held);
+        if (held === "lcd" || last || !isOver(tracks[i], lcds[i], arm, rearCovers)) isUnder = wants;
+        last = held && (held === "lcd" || isOverLcd);
+        const across = sides[i] ? "lcd" : "top";
+        pose.layers = { front: across, back: !isUnder ? across : held ?? "lcd" };
+      });
+    }
     return { side, centre, size, length, frames, poses, tracks };
   });
 }
