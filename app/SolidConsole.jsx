@@ -8,13 +8,14 @@ export const SolidConsole = memo(function SolidConsole({ model, form, shell, pre
   const shadowRef = useRef(null);
   const viewRef = useRef(null);
   useLayoutEffect(() => {
-    const view = showConsole(shadowRef.current.parentElement, { model, form });
+    const view = showConsole(shadowRef.current.parentElement, { model, form, lit });
     viewRef.current = view;
     view.fit();
     return () => {
       viewRef.current = null;
       view.remove();
     };
+    // One that takes over with a game in it is already lit. The effect below fades the rest.
   }, [model, form]);
   const worn = useRef(shell);
   useLayoutEffect(() => {

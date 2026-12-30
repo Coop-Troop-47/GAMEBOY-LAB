@@ -1,7 +1,7 @@
 import { FRAME, KNUCKLE, armPieces, solveArms } from "../robotArms";
 import { valuesAt } from "../timeline";
 import { paintArt } from "./art";
-import { LIP, lensOf, restOf } from "./camera";
+import { LIP, lensOf, restOf, SHOULDER } from "./camera";
 import { tuck } from "./console";
 import { move, recede, size, still, times, turnY, turnZ } from "./matrix";
 
@@ -18,7 +18,8 @@ export function rimOf(frame) {
 const OVER = new Set(["face", "lens", "dpad", "b", "a", "select", "start"]);
 // How far a piece comes towards the player once it is out of its place, so that it
 // passes over whatever it was in.
-const RISE = { face: 30, lens: 60, dpad: 95, b: 95, a: 95, select: 95, start: 95, "front-board": 45, "main-board": 45 };
+// The buttons fly over the open door.
+const RISE = { face: 30, lens: 60, dpad: 380, b: 380, a: 380, select: 380, start: 380, "front-board": 45, "main-board": 45 };
 // The rubber mats come off over the boards, one above another.
 const MATS = 80;
 const MAT = 12;
@@ -60,12 +61,14 @@ function pieceOf(group, items, { width, height, bounds, scale, side }, place = 0
     const at = placeAt(time);
     const [px, py, pz] = pivot;
     if (root) return times(move(px, py), turnZ(at.r), size(1, Math.max(1e-3, at.s)), move(-px, -py));
-    // An open door swings one side back, so it stands that much further forward.
-    const lift = out(at) * rise + Math.abs(Math.sin(at.turn * Math.PI / 180)) * width / 2;
+    // An open door swings one side back, and so does a board turning over, so it stands
+    // that much further forward.
+    const over = turns ? valuesAt(turns, time).turn : 0;
+    const lift = out(at) * rise + [at.turn, over].reduce((sum, angle) => sum + Math.abs(Math.sin(angle * Math.PI / 180)) * width / 2, 0);
     return times(
       move(px + at.x, py + at.y + lift * LIP / side, pz + lift), turnZ(at.r), size(at.s, at.s, at.s),
       at.turn ? times(recede(DOOR), turnY(at.turn)) : still(),
-      turns ? times(move(0, 0, (rear + front) / 2 - pz), turnY(valuesAt(turns, time).turn), move(0, 0, pz - (rear + front) / 2)) : still(),
+      turns ? times(move(0, 0, (rear + front) / 2 - pz), turnY(over), move(0, 0, pz - (rear + front) / 2)) : still(),
       move(-px, -py, -pz),
     );
   }
@@ -183,7 +186,13 @@ export function openConsole(view, frame) {
     // LCD leaves a gap. It follows each jolt a little late.
     const isShut = !isClear && [stand, piece("face"), piece("lens")].every((each) => each.isHome(time))
       && stand.isHome(Math.max(0, time - 100));
-    for (const item of items) item.hidden = item.part.lid ? !piece("face").isHome(time) : isShut && item.part.layer === "inside";
+    const apart = piece("face").out(time);
+    for (const item of items) {
+      item.hidden = isShut && item.part.layer === "inside";
+      // Open, each half of the case has an edge of its own, and the back is as deep as what
+      // lies in it.
+      if (item.part.layer === "case") Object.assign(item, { lip: (1 - apart) ** 6, level: [SHOULDER - side, 1 - apart] });
+    }
     // Wheels and ports come out to where they really are as their board leaves.
     for (const each of pieces.values()) for (const item of each.items) tuck(item, 1 - each.out(time));
     const isSeated = [stand, piece("lens")].every((each) => each.isHome(time))

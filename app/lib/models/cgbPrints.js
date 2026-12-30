@@ -1,4 +1,4 @@
-import { badge, box, flush, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
+import { badge, box, depths, flush, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
 import { bar, outlined, seam, well } from "./dmgPrints";
 import { onRealLayout, SHELL_PRINTS } from "../shellPrints";
 
@@ -15,7 +15,7 @@ const PLACES = {
 };
 export const LAMP_ON_BALL = ["sunny", "sky"];
 
-export function frontArt({ form, size: [long, high], outline, edges, shell, lens, select, start, blind, holes }) {
+export function frontArt({ form, size: [long, high], outline, cuts, edges, shell, lens, select, start, blind, holes }) {
   const at = PLACES[form], prints = SHELL_PRINTS[shell], print = prints?.case, plain = shell === "heart";
   const halo = ([x, y]) => `<path fill="#ffffff77" d="${box(x - long / 2 - 3, y - high / 2 - 2, long + 6, high + 6, high / 2 + 3)}"/><path fill="#34243333" d="${box(x - long / 2 - 2, y - high / 2 - 2, long + 4, high + 4, high / 2 + 2)}"/>`;
   const under = (name, [x, y]) => word(name, x, y + at.under, "14.7px/1 'Lab Moulded'", "var(--groove, #462f91)", { anchor: "middle", spacing: .44, shadow: ["var(--shine, #a288e4)", .6, .8] });
@@ -24,7 +24,7 @@ export function frontArt({ form, size: [long, high], outline, edges, shell, lens
     `<path fill="${SHINE}" transform="translate(0 2.6)" d="${lens}"/>`,
     halo(select), halo(start), ...holes.map(dot),
     ...blind.map((at) => `<g opacity=".4">${dot(at)}</g><circle cx="${at[0]}" cy="${at[1]}" r="2.5" fill="color-mix(in srgb, var(--hole, #24194f) 40%, var(--case))"/>`),
-    verge(outline, outline), sheen(outline, form === "wide" ? [700, 300] : [358, 612]),
+    verge(outline, outline), depths(outline, cuts), sheen(outline, form === "wide" ? [700, 300] : [358, 612]),
     flush(lens), edges,
     // A sideways lens has no room above the screen, so a print from there joins the case.
     form === "wide" ? badge(print ?? prints?.lens?.top, [530, 16, 158, 80], prints?.badge) : !print ? "" : form === "real" ? onRealLayout("cgb", print) : print,

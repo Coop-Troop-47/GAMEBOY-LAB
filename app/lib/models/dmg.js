@@ -39,7 +39,9 @@ const past = (x, y) => (x - 224) * 90 / 173 + y - 652;
 const FALL = .34;
 
 // Sockets and wheels in the sides: how far down, and how far behind the face.
-const LINK = [128, -84], VOLUME = [228, -76], CONTRAST = [200, -51], DC = [112, -86], PHONES = [189, -40], SWITCH = [68, -33];
+const LINK = [128, -84], VOLUME = [228, -76], CONTRAST = [200, -51], DC = [112, -86], SWITCH = [68, -33];
+// The headphone socket is on the parting line, half in each half of the case.
+const PHONES = { x: 189, z: -SEAM, r: 12.5 };
 // The screws all sit at one depth, so the lower two are deeper in the thicker part.
 const SCREWS = [[24, 61], [373, 61], [24, 282], [373, 282]], WELL = { r: 11, sink: 10 };
 
@@ -66,6 +68,7 @@ function outside(form, shell) {
       { wall: "right", path: rect(VOLUME[0] - 27, -87.5, 54, 21, 2) },
       { wall: "left", path: circle(...DC, 10) },
     ],
+    sockets: [PHONES],
   });
   const cloth = polygon([[-62, -36], [62, -36], [62, 36], [-62, 36]].map((p) => turned((at.slots[0][0] + at.slots[5][0]) / 2, (at.slots[0][1] + at.slots[5][1]) / 2, at.slot[1])(...p)));
   const sides = ["left", "right"].map((face) => ({ face, box: SIDE_BOX, markup: sideArt[face]({ link: LINK, volume: VOLUME, contrast: CONTRAST, dc: DC }) }));
@@ -79,11 +82,11 @@ function outside(form, shell) {
         sideHoles: [
           { wall: "left", path: slotIn(CONTRAST, 54, 19) },
           { wall: "top", path: slotIn(SWITCH, 52, 30, 3) },
-          { wall: "bottom", path: circle(...PHONES, 9) },
         ],
+        sockets: [PHONES],
       }),
       art: [
-        { face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, face: form === "upright" ? at.outline : DMG_FACE, edges, form, shell, lens }) },
+        { face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, face: form === "upright" ? at.outline : DMG_FACE, edges, form, shell, lens, cuts: [lens, pad, tray, ...pills] }) },
         ...sides,
       ],
     },
@@ -136,14 +139,14 @@ function outside(form, shell) {
       mesh: blocks(facing.left, [{ path: circle(...DC, 13), holes: [circle(...DC, 8)], w: [-24, -8] }, { path: circle(...DC, 13), w: [-28, -24.05] }]),
     },
     { id: "dc-pin", layer: "outside", colour: "#b2a082", mesh: blocks(facing.left, [{ path: circle(...DC, 2.5), w: [-24, -6] }]) },
+    // The headphone socket is on the far side of its little board, and its barrel fills the opening.
     {
       id: "phones-port", layer: "outside", colour: "#34313f", sides: "#23212d",
-      mesh: blocks(facing.bottom(HEIGHT), [{ path: circle(...PHONES, 12), holes: [circle(...PHONES, 7)], w: [-24, -8] }]),
-    },
-    // Square on, no socket shows in the underside.
-    {
-      id: "phones-lid", layer: "case", lid: true, at: [PHONES[0], HEIGHT, PHONES[1]], colour: "var(--film, var(--case))", clear: true, ink: false,
-      mesh: blocks(facing.bottom(0), [{ path: circle(0, 0, 10), w: [-1, .3] }]),
+      mesh: blocks(facing.bottom(HEIGHT), [
+        { path: circle(PHONES.x, PHONES.z, 11.6), holes: [circle(PHONES.x, PHONES.z, 6.6)], w: [-18, .3] },
+        { path: circle(PHONES.x, PHONES.z, 11.6), w: [-18.4, -18.05] },
+        { path: rect(PHONES.x - 25, -80, 50, 24.8, 1.5), w: [-44, -18.45] },
+      ]),
     },
     ...SCREWS.map(([x, y], i) => screw(i + 1, x, y, back.depth(y) - WELL.sink, 34)), ...doorScrews([[44, 612], [292, 612]], 118, 60),
   ];
@@ -153,6 +156,6 @@ function outside(form, shell) {
 const GROUPS = {
   "case-front": "face", "button-tray": "face", "speaker-cloth": "face", "screen-surround": "front-board", lamp: "front-board", "lamp-leg-1": "front-board", "lamp-leg-2": "front-board",
   contrast: "front-board", volume: "main-board", "power-switch": "main-board", "link-port": "main-board", "link-tongue": "main-board",
-  "dc-port": "main-board", "dc-pin": "main-board", "phones-port": "jack-board", "phones-lid": "face", "case-back": "back", "battery-door": "back", "door-lip": "back", "door-latch": "back",
+  "dc-port": "main-board", "dc-pin": "main-board", "phones-port": "jack-board", "case-back": "back", "battery-door": "back", "door-lip": "back", "door-latch": "back",
 };
 export const dmgParts = ({ form = "real", shell = "grey" } = {}) => (form === "wide" ? wideParts("dmg", shell) : outside(form, shell)).map((part) => ({ group: GROUPS[part.id] ?? part.id, ...part }));

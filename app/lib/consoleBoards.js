@@ -114,19 +114,20 @@ const gridPad = (kind, x, y, width, height) => box("pad-rim", x - 4, y - 4, widt
 
 export const DMG_LCD_OUTLINE = "M172 15H678V715H520Q478 722 470 790H256L250 720 182 698 130 640 150 330 158 130 172 110Z";
 export const DMG_LCD_TRACE = { x: -77, y: 32.6, sx: 0.684 };
+// The D-pad presses on four domes of carbon and the action buttons on an hourglass of
+// gold between two more, each cut in two. SELECT and START have a pair of squares each.
+const dome = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})"><path class="carbon" d="M-18 10A18 20 0 0 1 18 10Z"/>${lines("split", "M0 -12V12", 4)}</g>`;
+const hourglass = (x, y) => `<g transform="translate(${x} ${y})">${box("pad-rim", -26, -29, 52, 58, 2)}<path class="gold" d="M-19 -26H-6L4 0 -3 27H-17L-8 0ZM19 26H6L-4 0 3 -27H17L8 0Z"/>
+  <path class="carbon" d="M-24 -14A13 14 0 0 1 -24 14ZM24 -14A13 14 0 0 0 24 14Z"/>${lines("fingers", "M9 -28Q2 -14 5 8M-9 28Q-2 14 -5 -8", 5)}</g>`;
+const squares = (x, y) => `<g transform="translate(${x} ${y}) rotate(-27)">${lines("carbon-dot", grid(-25, -6, 2, 2, 13).concat(grid(12, -6, 2, 2, 13)).map(([u, v]) => `M${u - 5.4} ${v - 5.4}h10.8v10.8h-10.8Z`).join(""), 0.6).replace("carbon-dot", "carbon")}</g>`;
 const DMG_LCD_BOARD = traced(DMG_LCD_TRACE, `
-  ${slab("pcb", DMG_LCD_OUTLINE, 5)}
-  ${lines("pour", DMG_LCD_COPPER.pour)}${copper(3, DMG_LCD_COPPER.lines)}
-  
-  
-  
-  ${specks("carbon-dot", 6.5, DMG_LCD_COPPER.dots)}${joints(7, DMG_LCD_COPPER.joints)}${dots("hole", 7, DMG_LCD_COPPER.holes)}${dots("hole", 14, DMG_LCD_COPPER.big)}
+  ${slab("pcb-lit", DMG_LCD_OUTLINE, 5)}
+  ${lines("pour-dark", DMG_LCD_COPPER.pour)}${lines("tracks", DMG_LCD_COPPER.lines, 1.9)}
+  ${specks("carbon-dot", 6.5, DMG_LCD_COPPER.dots)}${joints(7, DMG_LCD_COPPER.joints)}${dots("hole", 6.5, DMG_LCD_COPPER.holes)}${dots("hole", 14, DMG_LCD_COPPER.big)}
   ${can(174, 104, 46, 28)}${can(640, 190, 32, 54)}
-  ${box("pcb-dark", 398, 553, 46, 66)}${can(406, 558, 32, 48)}
-  ${splitPad(228, 542, 20, true)}${splitPad(228, 658, 20, true)}${splitPad(170, 600, 20)}${splitPad(286, 600, 20)}
-  ${actionPad(517, 618, 42, 54)}${actionPad(611, 574, 42, 54)}
-  ${[319, 419].map((x) => `<g transform="rotate(-27 ${x} 738)">${gridPad("carbon", x - 31, 722, 62, 32)}</g>`).join("")}
-  ${label(560, 662, 12, "DMG-LCD-01", "silk-text")}`);
+  ${box("pcb-dark", 401, 551, 44, 62)}${can(406, 556, 34, 44)}${box("smd-end", 619, 452, 20, 16, 2)}${box("smd-end", 615, 482, 20, 16, 2)}
+  ${dome(228, 547, 0)}${dome(228, 666, 180)}${dome(161, 607, -90)}${dome(295, 607, 90)}
+  ${hourglass(517, 612)}${hourglass(610, 570)}${squares(320, 738)}${squares(421, 737)}`);
 export const COPPER_SHIELD = "M540 470Q540 430 580 430H700Q732 430 732 460V574L1050 746H1220L1262 690 1252 640Q1262 608 1306 608 1376 612 1376 680V760L1294 860V1170Q1300 1204 1330 1204H1590Q1628 1200 1628 1160V980Q1630 938 1670 936H1770Q1806 938 1806 980V1050Q1800 1078 1746 1084V1290L1646 1470H260Q230 1468 230 1440V1236Q232 1202 262 1200H310V880Q314 856 340 854H650Q696 850 698 812 692 768 650 766H580Q540 764 540 730Z";
 export const DMG_FRONT_TRACE = { x: -4.7, y: 12, sx: 0.2111 };
 const DMG_MAIN_FRONT = traced(DMG_FRONT_TRACE, `
@@ -195,11 +196,17 @@ const DMG_MAIN_BACK = fit({ x: -26, y: 3.2, sx: 0.2287, sy: 0.2347 }, boardSide(
   <path class="slot-face" d="M430 1172H1510V1284H430Z"/>${lines("slot-edge", "M384 1140H1554V1640M384 1140V1610M430 1172V1610M1510 1172V1610M430 1284H1510", 7)}${lines("shine", "M400 1126H1534", 8)}`),
 ]));
 
-const DMG_JACK_BASE = `
-  ${slab("pcb-tan", "M62 566H236V618H62Z", 3)}${box("smd-end", 72, 567, 34, 6)}
-  ${[[186, 594], [200, 588], [208, 588]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(.2)">${resistor(0, 0, true)}</g>`).join("")}`;
-const DMG_JACK_BOARD = boardSide(DMG_JACK_BASE, [tall(24, "rubber", [122, 584, 52, 44], `${lifted("rubber", 122, 584, 52, 44, 4, 3)}${dot("metal", 148, 612, 11)}${dot("chip", 148, 612, 5)}`),
-  ...[570, 594].map((y) => tall(9, "rubber", [214, y, 22, 18], can(214, y, 22, 18)))]);
+// The headphone board lies with its solder to the player. The socket is on its far side,
+// and opens through the bottom of the case.
+export const DMG_JACK_OUTLINE = "M62 576H225L236 584V642H71V611H62Z";
+const DMG_JACK_FRONT = boardSide(`${slab("pcb", DMG_JACK_OUTLINE, 2)}
+  ${lines("tracks", "M82 588H150L158 597H236M72 598H92L112 612H150M92 624H112L124 634H176M72 635L84 628M180 612H206V600M206 640V626H232M112 588V600H134", 2)}
+  ${joints(3.4, [[69, 583], [96, 586], [110, 586], [124, 582], [136, 582], [147, 582], [159, 582], [69, 605], [79, 614], [97, 618], [111, 618], [132, 597], [132, 630], [79, 636]])}
+  ${[[167, 584, 10, 16], [181, 583, 17, 11], [203, 584, 12, 18], [162, 626, 14, 15], [197, 625, 14, 15]].map((at) => box("solder", ...at, 2)).join("")}
+  ${dots("rubber", 9, [[152, 620], [223, 620]])}${dots("metal", 5.4, [[152, 620], [223, 620]])}${lines("facet", "M149 620h6M152 617v6M220 620h6M223 617v6", 1.4)}${dots("chip", 3.4, [[189, 605], [189, 629]])}
+  ${label(189, 619, 7, "DMG JACK", "silk-text")}`);
+const DMG_JACK_REAR = boardSide(`${slab("pcb-tan", "M335 576V611H326V642H161V584L172 576Z", 2)}
+  ${[[274, 612], [296, 602], [311, 602]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(.24)">${resistor(0, 0, true)}</g>`).join("")}${box("smd-end", 243, 577, 44, 9, 1)}`);
 
 // Where each rubber mat lies, as printed on the Color's board: the D-pad's, the one
 // under A and B, and the one under Select and Start.
@@ -339,14 +346,10 @@ const DMG_LCD_SIDE = [
 const DMG_LCD_BACK = {
   ...fit({ x: -17, y: 32.6, sx: 0.684 }, boardSide(DMG_LCD_PARTS, DMG_LCD_SIDE)),
 };
-// The back of the headphone board.
-const DMG_JACK_BACK = boardSide(`<g transform="translate(99 0)">${lines("gaps", "M62 576.1L91.8 593.4L100.5 593.4L104.9 597.3M78.2 568.4L78.2 576.6L84.8 581.4L104 581.4M104 581.4L107.6 578.5L115.4 578.5L117.2 576.1L117.2 572.3M72.5 586.7L83 592.5M72.5 570.3L76 572.3L76 577.1L90.9 587.7L93.5 592.5L111.1 592.5L118.1 586.7L142.6 586.7L144.3 581.9M115.4 581.4L124.2 581.4L124.2 569.4M125.9 576.1L125.9 581.1L132.1 581.1L132.1 576.1M106.7 603.1L102.3 603.1L93.5 595.9M112.8 594.9L120.7 590.1L147 590.1L147 581.4M69.9 603.6L101.4 603.6L101.4 596.3L97.9 594.4M114.6 610.8L118.9 614.6L131.2 614.6M76.9 616.6L80.4 614.1L118.1 615.1M147 612.7L147 602.1L164.9 602.1L164.9 604.5M201.5 587.2L229 587.2L229 572.3L215.3 567.4L139.1 567.4", 1.2)}${joints(2.9, [[66.4, 571.3], [85.5, 573.2], [95.3, 573.2], [104.3, 570.3], [112.6, 571.3], [120.5, 571.3], [128.6, 570.8], [66.6, 587.7], [73, 595.4], [85.5, 598.7], [95.5, 598.7], [110.7, 581.9], [110.4, 607.9], [73.1, 612.2]])}${box("solder", 135.1, 572.7, 8, 13, 1)}${box("solder", 144.3, 570.8, 23, 9, 1)}${box("solder", 176.3, 571.3, 22, 15, 1)}${box("solder", 131.6, 605.5, 9, 11, 1)}${box("solder", 166, 603.6, 24, 13, 1)}
-    ${dots("hole", 3, [[150, 588], [150, 607]])}${label(191, 601, 6, "DMG JACK 01", "silk-text")}</g>`);
-
 // Boards are listed from the back of the console to the front, and posts are where the
 // case screws to them, in shell coordinates.
 const DMG_MAIN = { front: boardSide(DMG_MAIN_FRONT), back: DMG_MAIN_BACK };
-const DMG_JACK = { front: DMG_JACK_BOARD, back: DMG_JACK_BACK };
+const DMG_JACK = { front: DMG_JACK_FRONT, back: DMG_JACK_REAR };
 const DMG_POSTS = [[40, 44], [357, 44], [40, 330], [357, 330], [44, 612], [292, 612]];
 const CGB_POSTS = [[36, 46], [322, 46], [30, 296], [328, 296], [40, 540], [318, 540]];
 const speakerWires = (path) => lines("wire-yellow", path);
@@ -391,8 +394,11 @@ export function flexOf({ x, y, width: across, height: down }) {
   const width = Math.min(190, across - 26), middle = y + down / 2;
   return { x: x + (across - width) / 2, y: middle, width, height: 393 - middle };
 }
-export function flexMarkup({ width, height }) {
-  const stripes = Array.from({ length: Math.floor((width - 4) / 9) }, (_, i) => `M${1 + (i + 1) * 9} 2V${height - 2}`).join("");
-  return box("flex flex-dmg", 1, 1, width - 2, height - 2) + lines("flex-line flex-dmg", stripes, 2)
-    + box("chip", width / 2 - 21, height - 45, 42, 28, 5) + label(width / 2, height - 27, 12, "902", "etch");
+// It is one glossy sheet with a corner cut off, and its foot is soldered down in a row.
+export const flexShape = ({ width, height }) => `M2 0H${width - 34}V6H${width}V${height - 6}H${width - 34}V${height}H44L2 ${height - 32}Z`;
+export function flexMarkup(size) {
+  const { width, height } = size, foot = width - 34;
+  return lines("flex flex-dmg", flexShape(size)) + lines("flex-shine", `M${width * 0.16} 0H${width * 0.44}L${width * 0.3} ${height}H${width * 0.2}ZM${width * 0.62} 0H${width * 0.7}L${width * 0.58} ${height}H${width * 0.53}Z`)
+    + lines("flex-line flex-dmg", `M${foot} 4V${height - 3}`, 3) + lines("legs", range(15, (i) => `M${foot + 16} ${height - 62 + i * 3.7}h12`), 1.9)
+    + dots("hole", 2.6, [[9, height - 40], [26, height - 21], [foot - 20, height - 26]]);
 }

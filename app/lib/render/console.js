@@ -115,7 +115,7 @@ function paintGlint(width, height, scale) {
 
 // Shows the console `handheld` lays out as a solid one, on a canvas inside it. The
 // page's own buttons stay where they are, unseen, and take the clicks and touches.
-export function showConsole(handheld, { model, form }) {
+export function showConsole(handheld, { model, form, lit }) {
   const canvas = document.createElement("canvas");
   canvas.className = "solid-console";
   canvas.setAttribute("aria-hidden", "true");
@@ -130,7 +130,7 @@ export function showConsole(handheld, { model, form }) {
   if (!stage) return showStill(handheld, home, canvas, partsOf(model, form, handheld.dataset.shell));
 
   let cart = null, parts = [], place = null, dressedFor = "", pose = {}, turning = false, live = null, frame = 0, until = 0, lent = false, shine = null, warming = 0, heir = null;
-  const held = new Set(), glow = { from: 0, to: 0, at: 0, start: 0, duration: 1 };
+  const held = new Set(), glow = { from: +lit, to: +lit, at: +lit, start: 0, duration: 1 };
   const moves = new Map(), spins = new Map();
 
   // Its own size, which is lost while only the screen shows.
@@ -271,12 +271,6 @@ export function showConsole(handheld, { model, form }) {
       if (item.part.layer === "case") {
         item.lip = tucked ** 6;
         item.level = [SHOULDER - side, tucked ** 8];
-      }
-      // A lid over a hole in the underside closes as the console lies square on.
-      if (item.part.lid) {
-        const [x, y, z] = item.part.at;
-        item.pose = times(move(x, y, z), size(shut, shut, shut), move(-x, -y, -z));
-        item.hidden = shut < .01;
       }
     }
   }

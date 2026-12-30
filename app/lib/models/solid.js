@@ -255,13 +255,28 @@ function wall(make, name, ring, holes, width, height) {
   }
 }
 
+// Sockets in the underside are round, {x, z, r}. One on the parting line is half in each
+// half of the case: `way` is 1 for the part in front of the line and -1 for the part behind.
+const socketRing = ({ x, z, r }) => rings(circle(x, z, r), .06)[0];
+const halfRing = (socket, way) => {
+  const ring = socketRing(socket).filter(([, z]) => (z - socket.z) * way > 1e-6);
+  return [[socket.x + socket.r, socket.z], ...ring.sort(([a], [b]) => b - a), [socket.x - socket.r, socket.z]];
+};
+function lineSocket(make, points, { x, z }, height, closed) {
+  points.forEach(([u, v], i) => {
+    if (!closed && i === points.length - 1) return;
+    const [p, q] = points[(i + 1) % points.length], [a, b] = [[u, height(u, v), v], [p, height(p, q), q]];
+    make.face([a, b, [p, b[1] - THICK, q], [u, a[1] - THICK, v]], [2 * x - u - p, 0, 2 * z - v - q], "level", true);
+  });
+}
+
 // The groove round the case at `nick`, two heights, is shaded, with ink only on its ends.
 const inNick = (nick, corners) => !!nick && corners.every(([, y]) => y > nick[0] - .01 && y < nick[1] + .01) && "level";
 
 // The front half of a case: its face, with a rounded edge and holes, and the walls back
 // to the parting line. `past` is how far a point is beyond a crease, and `fall` how much
 // the face drops from there.
-export function caseFront({ path, holes, sideHoles = [], nick, seam, round, past, fall = 0, width, height }) {
+export function caseFront({ path, holes, sideHoles = [], sockets = [], nick, seam, round, past, fall = 0, width, height }) {
   const make = builder();
   const lift = past ? ([x, y]) => -fall * Math.max(0, past(x, y)) : () => 0;
   const mark = (ring) => (past ? crossing(ring, past) : ring);
@@ -295,7 +310,12 @@ export function caseFront({ path, holes, sideHoles = [], nick, seam, round, past
     const name = Object.keys(WALLS).find((key) => WALLS[key].on(a, width, height) && WALLS[key].on(b, width, height));
     const { u } = WALLS[name] ?? {};
     const mine = name ? sideHoles.filter((hole) => hole.wall === name && rings(hole.path)[0].every((p) => p[0] > Math.min(a[u], b[u]) && p[0] < Math.max(a[u], b[u]))) : [];
-    if (mine.length) wall(make, name, [[a[u], a[2]], [b[u], b[2]], [b[u], -seam], [a[u], -seam]], mine, width, height);
+    const under = name === "bottom" ? sockets.filter((socket) => Math.abs(socket.z + seam) < .01 && Math.abs(socket.x - (a[0] + b[0]) / 2) < Math.abs(a[0] - b[0]) / 2) : [];
+    if (under.length) {
+      const arcs = under.map((socket) => halfRing(socket, 1)), [from, to] = a[0] < b[0] ? [a, b] : [b, a];
+      for (const part of fill([[from[0], from[2]], [to[0], to[2]], [to[0], -seam], ...arcs.flat(), [from[0], -seam]])) make.face(part.map(([x, z]) => [x, height, z]), [0, 1, 0], false, true);
+      under.forEach((socket, k) => lineSocket(make, arcs[k], socket, () => height));
+    } else if (mine.length) wall(make, name, [[a[u], a[2]], [b[u], b[2]], [b[u], -seam], [a[u], -seam]], mine, width, height);
     else {
       const corners = [a, b, [b[0], b[1], -seam], [a[0], a[1], -seam]];
       make.face(corners, [...minus(middleOf(corners), centre).slice(0, 2), 0], inNick(nick, corners), true);
@@ -333,8 +353,9 @@ function depthOf(profile) {
 // that follows `profile`, a list of [height, depth]. `slot` is the notch the cartridge
 // drops into: its two sides, its foot, and how deep its floor is. `wells` are the holes
 // the screws sit at the bottom of: {x, y, r, sink}, `sink` being how deep. `door` is the opening for the battery door and the finger
-// notch beside it, each {x: [from, to], y: [from, to]}.
-export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [], wells = [], door, width, height }) {
+// notch beside it, each {x: [from, to], y: [from, to]}. Below the height `foot` a rounded
+// underside is flat from front to back.
+export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [], sockets = [], foot, wells = [], door, width, height }) {
   const make = builder();
   const ring = rings(path)[0], depth = depthOf(profile);
   const heights = new Set([slot.foot, ...ring.map(([, y]) => n(y)), ...(door ? [...door.y, ...door.notch.y, Math.min(door.y[0], door.notch.y[0]) - 6] : [])]);
@@ -343,11 +364,10 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
     const count = Math.abs(z1 - z0) < 1.5 ? 1 : 3;
     for (let k = 0; k <= count; k++) heights.add(n(y0 + (y1 - y0) * k / count));
   });
-  const ys = [...heights].sort((a, b) => a - b).filter((y, i, all) => y <= height && (!i || y - all[i - 1] > .3 || y === height));
-  // A curve made of short lines stops just above its real lowest point.
+  // A curve made of short lines stops just above its real lowest point, and so does the back.
   const lowest = Math.max(...ring.map(([, y]) => y));
-  const extent = (at) => {
-    const y = Math.min(at, lowest);
+  const ys = [...heights].sort((a, b) => a - b).filter((y, i, all) => lowest - y > .3 && (!i || y - all[i - 1] > .3)).concat(lowest);
+  const extent = (y) => {
     const hits = ring.flatMap((a, i) => {
       const b = ring[(i + 1) % ring.length];
       if (Math.abs(a[1] - y) < .01) return [a[0]];
@@ -355,9 +375,16 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
     });
     return [Math.min(...hits), Math.max(...hits)];
   };
+  // Down to a flat underside, the shoulder runs out as the outline curves away.
+  const upright = (y, way) => {
+    if (!foot || y > foot - .01) return foot ? 0 : 1;
+    const mine = ring.map((a, i) => [a, ring[(i + 1) % ring.length]]).filter(([a, b]) => ((a[0] + b[0]) / 2 - width / 2) * way > 0 && Math.min(a[1], b[1]) < y + .01 && Math.max(a[1], b[1]) > y - .01);
+    const slopes = mine.map(([a, b]) => Math.abs(b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1]));
+    return slopes.reduce((sum, slope) => sum + slope, 0) / slopes.length;
+  };
   const steps = 4;
   const rows = ys.map((y) => {
-    const [l, r] = extent(y), z = depth(y);
+    const [l, r] = extent(y), z = depth(y), [left, right] = [-1, 1].map((way) => upright(y, way));
     const arc = Array.from({ length: steps + 1 }, (_, i) => {
       const t = i / steps * Math.PI / 2;
       return [round * (1 - Math.cos(t)), -(z - round + round * Math.sin(t))];
@@ -366,8 +393,8 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
     // Two lines down the back on each side: what is cut out of it starts and stops on them.
     const low = door && y > Math.min(door.y[0], door.notch.y[0]) - 7;
     const inner = low ? door.notch.x : [slot.from, slot.to], wide = low ? door.x : [slot.from - 1, slot.to + 1];
-    return [[l, y, -seam], ...arc.map(([x, at]) => [l + x, y, at]), ...[wide[0], inner[0], inner[1], wide[1]].map((x) => [within(x), y, -z]),
-      ...arc.reverse().map(([x, at]) => [r - x, y, at]), [r, y, -seam]];
+    return [[l, y, -seam], ...arc.map(([x, at]) => [l + x * left, y, at]), ...[wide[0], inner[0], inner[1], wide[1]].map((x) => [within(x), y, -z]),
+      ...arc.reverse().map(([x, at]) => [r - x * right, y, at]), [r, y, -seam]];
   });
   const notch = steps + 3, last = rows[0].length - 1;
   const centre = [width / 2, height / 2, -seam];
@@ -378,7 +405,8 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
     const from = rows.findLastIndex((row) => row[0][1] <= well.y - well.r + .01), to = rows.findIndex((row) => row[0][1] >= well.y + well.r - .01);
     return { ...well, from, to, column: well.x < width / 2 ? notch - 2 : notch + 2 };
   });
-  const taken = (i, k) => sunk.some(({ from, to, column }) => i >= from && i < to && k === column);
+  const footed = foot ? rows.findIndex((row) => row[0][1] > foot - .01) : rows.length - 1;
+  const taken = (i, k) => i >= footed || sunk.some(({ from, to, column }) => i >= from && i < to && k === column);
   rows.slice(1).forEach((row, i) => {
     const above = rows[i];
     for (let k = 0; k < last; k++) {
@@ -430,13 +458,35 @@ export function caseBack({ path, profile, nick, seam, round, slot, sideHoles = [
       }
     }
   }
-  // The top, with the notch cut out of it, and the foot.
-  const flat = (row, out, cut) => {
-    const edge = row.slice(0, notch + 1).concat(cut ? [[slot.from, 0, -slot.floor], [slot.to, 0, -slot.floor]] : [], row.slice(notch + 1));
-    for (const part of fill(edge.map(([x, , z]) => [x, z]))) make.face(part.map(([x, z]) => [x, row[0][1], z]), out);
+  // The top, with the notch cut out of it.
+  const top = rows[0].slice(0, notch + 1).concat([[slot.from, 0, -slot.floor], [slot.to, 0, -slot.floor]], rows[0].slice(notch + 1));
+  for (const part of fill(top.map(([x, , z]) => [x, z]))) make.face(part.map(([x, z]) => [x, 0, z]), [0, -1, 0]);
+  // Below `foot`, or at the very bottom, the underside runs straight back from the parting
+  // line to a flat back. It is made in bands, those that share a socket in one piece.
+  const heel = rows[footed], rise = heel[0][1], deep = depth(rise);
+  const line = [heel[0], ...ring.filter(([, y]) => y > rise + .01).sort(([a], [b]) => a - b), heel[last]].map(([x, y]) => [x, y]);
+  const [near, far] = [heel[steps + 1][0], heel[last - steps - 1][0]];
+  const corner = (x, z) => z < -seam - .01 && (x < near + .01 || x > far - .01);
+  const under = (x, z) => {
+    if (corner(x, z)) return rise;
+    const i = Math.min(line.length - 1, Math.max(1, line.findIndex(([at]) => at >= x - .001)));
+    return line[i - 1][1] + (line[i][1] - line[i - 1][1]) * (x - line[i - 1][0]) / (line[i][0] - line[i - 1][0]);
   };
-  flat(rows[0], [0, -1, 0], true);
-  flat(rows.at(-1), [0, 1, 0], false);
+  const joints = line.map((_, i) => i).filter((i) => !sockets.some(({ x, r }) => Math.abs(line[i][0] - x) < r + .5));
+  joints.slice(1).forEach((to, i) => {
+    const from = joints[i], [low, high] = [line[from][0], line[to][0]];
+    const mine = sockets.filter(({ x }) => x > low && x < high), split = mine.filter(({ z }) => Math.abs(z + seam) < .01), whole = mine.filter((socket) => !split.includes(socket));
+    const arcs = split.map((socket) => halfRing(socket, -1));
+    const front = [...line.slice(from, to + 1).map(([x]) => [x, -seam]), ...arcs.flat()].sort(([a], [b]) => b - a);
+    const back = [...(from ? [] : heel.slice(1, steps + 2)), ...line.slice(from, to + 1).filter(([x]) => !corner(x, -deep)).map(([x, y]) => [x, y, -deep]), ...(to < line.length - 1 ? [] : heel.slice(-steps - 2, -1))].map(([x, , z]) => [x, z]);
+    for (const part of fill([...back, ...front], whole.map(socketRing))) make.face(part.map(([x, z]) => [x, under(x, z), z]), [0, 1, 0], mine.length > 0 && "level");
+    split.forEach((socket, k) => lineSocket(make, arcs[k], socket, under));
+    whole.forEach((socket) => lineSocket(make, socketRing(socket), socket, under, true));
+  });
+  if (line.length > 2) {
+    const flat = [[near, rise], ...line.filter(([x]) => !corner(x, -deep)), [far, rise]];
+    for (const part of fill(flat)) make.face(part.map(([x, y]) => [x, y, -deep]), [0, 0, -1]);
+  }
   // The notch: two sides, its foot and its floor.
   rows.slice(1).forEach((row, i) => {
     if (row[0][1] > slot.foot + .01) return;

@@ -19,6 +19,13 @@ export const verge = (path, face, over = "") => rim(face,
   ["var(--rim-lit, color-mix(in srgb, var(--shine) 92%, transparent))", 6], ["var(--rim-dim, color-mix(in srgb, var(--case) 86%, var(--plastic-shadow)))", 7, 8],
   `${over}<path fill="none" stroke="color-mix(in srgb, var(--pen) 35%, transparent)" stroke-width="3" d="${path}"/>`);
 
+// Clear plastic is deepest where you look along it: round the outline, and round every hole
+// cut in it. `cuts` are the holes, whose insides are not part of the case. A thin line of
+// light runs inside the outline's band.
+export const depths = (path, cuts, band = 7, lip = 3) => clipped(path, `<path fill="none" stroke="var(--deep, none)" stroke-width="${2 * band}" d="${path}"/>`
+  + `<path fill="none" stroke="var(--deep-lit, none)" stroke-width="1.6" transform="translate(${band * .55} ${band * .55})" d="${path}"/>`
+  + cuts.map((cut) => `<path fill="none" stroke="var(--deep, none)" stroke-width="${2 * lip}" stroke-linejoin="round" d="${cut}"/>`).join(""));
+
 // The two bands of light across a clear console.
 export const sheen = (path, [wide, high]) => streaks(path, [0, 0, wide, high], [["var(--sheen, transparent)", .58, .64], ["var(--sheen-thin, transparent)", .66, .68]]);
 

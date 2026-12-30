@@ -1,10 +1,10 @@
-import { consoleInsides, COPPER_SHIELD, DMG_FRONT_TRACE, DMG_LCD_OUTLINE, DMG_LCD_TRACE, flexMarkup, flexOf } from "../consoleBoards";
+import { consoleInsides, COPPER_SHIELD, DMG_FRONT_TRACE, DMG_JACK_OUTLINE, DMG_LCD_OUTLINE, DMG_LCD_TRACE, flexMarkup, flexOf } from "../consoleBoards";
 import { board, boardPosts, casePosts, cells, cone, mat, place } from "./insides";
 import { circle, pill, rect } from "./solid";
 
 const WIDTH = 397, HEIGHT = 652;
 const MAIN = "M190 80H1765V1245H1735V1330H1765V1595H190V1330H215V1240H190Z";
-const LCD = 43, BOARD = 66 + 4, JACK = 52;
+const LCD = 43, BOARD = 66 + 4, JACK = 51;
 const inside = (id, group, colour, shape, more = {}) => ({ id, group, layer: "inside", colour, ...shape, ...more });
 
 export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, select, start }) {
@@ -21,7 +21,7 @@ export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, selec
     ...board({ id: "main-board", group: "main-board", path: mainPath, at: BOARD, thick: 4.4, width: WIDTH, height: HEIGHT, front: main.front, back: main.back,
       // The power switch stops short of the cartridge bay.
       limits: { "main-board-back-2": [14, 70] } }),
-    ...board({ id: "jack-board", group: "jack-board", path: rect(62, 566, 174, 52), at: JACK, thick: 4, width: WIDTH, height: HEIGHT, front: jack.front, back: jack.back }),
+    ...board({ id: "jack-board", group: "jack-board", path: DMG_JACK_OUTLINE, at: JACK, thick: 4, width: WIDTH, height: HEIGHT, front: jack.front, back: jack.back }),
     // The screen's cream frame, screwed to its board by four ears.
     inside("lcd-frame", "front-board", "#efeab8", { plate: { path: rect(screen.x - 13, screen.y - 13, screen.width + 32, screen.height + 32, 3), z: [-LCD, -16.1] } }, { sides: "#d8d199" }),
     ...[[screen.x + 52, screen.y - 21], [screen.x + 183, screen.y - 19], [screen.x - 26, screen.y + 170], [screen.x + 237, screen.y + 190]].map(([x, y], i) =>
@@ -29,10 +29,6 @@ export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, selec
     // Its dark flex, with one chip on it, runs down to the board.
     inside("lcd-flex", "front-board", "#4a3a35", { plate: { path: rect(flex.x, flexTop, flex.width, 397 - flexTop), z: [-LCD, -LCD + 1.6] } },
       { art: [{ face: "front", box: [flex.x, flexTop, flex.width, 397 - flexTop], className: "part-board", markup: `<g transform="translate(${flex.x} ${flex.y})">${flexMarkup(flex)}</g>` }] }),
-    // The flex ends in a connector at its right.
-    inside("lcd-connector", "front-board", "#e4dccb", { plate: { path: rect(flex.x + flex.width + 3, 350, 13, 42, 1.5), z: [-LCD, -LCD + 6] } }, {
-      art: [{ face: "front", box: [flex.x + flex.width + 3, 350, 13, 42], markup: Array.from({ length: 13 }, (_, i) => `<path fill="#3a3844" d="M${flex.x + flex.width + 5} ${352.6 + i * 3}h9v1.4h-9Z"/>`).join("") }],
-    }),
     inside("lcd-chip", "front-board", "#2b2937", { plate: { path: rect(sx - 21, 350, 42, 26, 2), z: [-LCD + 1.6, -LCD + 6] } }),
     // The speaker, with its magnet behind, and two yellow wires to the board.
     inside("speaker", "front-board", "#383544", { lathe: { axis: "z", profile: [[27, -55], [30, -52], [30, -34], [50, -34], [60, -28], [60, -18]] } }, {
@@ -50,9 +46,10 @@ export function dmgInsides(form, { window: [sx, sy], dpad: [px, py], a, b, selec
     inside("power-chip", "back", "#2b2937", { plate: { path: rect(44.4, 420, 8, 34), z: [-79, -61] } }),
     inside("power-cap", "back", "#383544", { lathe: { axis: "x", profile: [[8, 0], [8, 14], [7, 15]] } }, { at: [44.4, 534, -70] }),
     inside("power-coil", "back", "#d9793f", { lathe: { axis: "x", profile: [[6, 0], [6, 8]] } }, { at: [44.4, 487, -70] }),
-    // Four wires from the main board down to the headphones.
+    // Four wires from the main board down to the headphones, and two capacitors beside them.
     ...[["#23202c", 0], ["#23202c", 5], ["#23202c", 10], ["#f4f1e8", 15]].map(([colour, by], i) => inside(`jack-wire-${i + 1}`, "main-board", colour,
-      { sweep: { points: [[60 + by, 340, -69], [58 + by, 352, -63], [57 + by, 390, -58], [60 + by, 470, -57], [64 + by, 550, -57], [70 + by * 1.5, 574, -53], [72 + by * 1.5, 578, -51]], radius: 1.6 } })),
+      { sweep: { points: [[60 + by, 340, -69], [58 + by, 352, -63], [57 + by, 390, -58], [58 + by, 470, -57], [65 + by, 510, -56], [98 + by * 1.8, 542, -55], [124 + by * 2.3, 566, -52], [124 + by * 2.3, 582, -50]], radius: 1.6 } })),
+    ...[[598, 11.5], [624, 10]].map(([y, r], i) => inside(`jack-cap-${i + 1}`, "jack-board", "#2b2937", { lathe: { axis: "x", profile: [[r - 1.5, 24], [r, 26], [r, 61], [r - 1.5, 63]] } }, { at: [0, y, -JACK - 4 - r] })),
     ...mat("mat-dpad", [circle(px, py, 57)], [[px, py - 28, 12], [px + 28, py, 12], [px, py + 28, 12], [px - 28, py, 12], [px, py, 7]], [LCD, 39, 30], ["#a9cfc3", "#7aa99b"]),
     ...mat("mat-ab", [pill((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, between + 72, 72, slant)], [[...a, 18], [...b, 18]], [LCD, 39, 30], ["#e6dfcd", "#bbb29c"]),
     ...mat("mat-meta", [select, start].map(([x, y]) => pill(x, y, 65, 32, -25)), [[...select, 10], [...start, 10]], [LCD, 39, 30], ["#c9c6cf", "#8f8a98"]),

@@ -112,7 +112,7 @@ export function wideParts(model, shell) {
     right: grips + named("right", power, "", "OFF • ON", 0),
   };
   const sides = Object.entries(walls).map(([face, markup]) => ({ face, box: [-SIDE, 0, SIDE, HEIGHT], markup }));
-  const face = { ...at, form: "wide", outline, edges, shell, lens, select: SELECT, start: START };
+  const face = { ...at, form: "wide", outline, edges, shell, lens, cuts: [lens, pad, ...(tray ? [tray] : caps), ...pills], select: SELECT, start: START };
   const plain = (path) => ({ path, plain: true });
   const lensMarkup = { form: "wide", path: lens, box: at.lens.box, shell, lamp: light, window: at.window };
   const wheel = (id, [y, z], right) => ({

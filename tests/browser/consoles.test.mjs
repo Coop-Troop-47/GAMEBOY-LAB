@@ -37,6 +37,11 @@ test("a seated cartridge follows the new console", async (t) => {
   await waitForControls(page);
   const follow = assertSwap(await recordSwap(page, "cgb"));
   assert.ok(Math.max(...follow.map((frame) => frame.cart - frame.shell)) > 400, "cartridge waits above the slot");
+  const lamp = await page.evaluate(() => {
+    const { colour, lit } = window.drawingIn(document.querySelector(".device-rig")).parts.find(({ item }) => item.part.lit).item;
+    return colour.every((n, i) => Math.abs(n - lit[i]) < 0.02);
+  });
+  assert.ok(lamp, "the new console's power light is on");
   await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
 });
 

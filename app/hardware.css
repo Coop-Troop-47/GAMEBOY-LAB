@@ -25,7 +25,7 @@
   --edge: color-mix(in srgb, var(--case) 62%, var(--plastic-shadow));
   --shade: color-mix(in srgb, var(--case) 82%, var(--plastic-shadow));
   --shine: color-mix(in srgb, var(--case) 48%, #ffffff);
-  --tint: color-mix(in srgb, var(--case) 64%, transparent);
+  --tint: color-mix(in srgb, var(--case) 46%, transparent);
   --print: #1f1c2b;
   --groove: color-mix(in srgb, var(--edge) 82%, var(--plastic-hole));
   --recess: color-mix(in srgb, var(--case) 50%, var(--shade));
@@ -123,21 +123,21 @@
   --print: #a81430;
   --recess: #eef6f4b0;
   --frost: var(--recess);
-  --tint: #dbe8e852;
+  --tint: #dbe8e83d;
 }
 [data-shell="atomic"] {
   --case: #a27ddf;
   --edge: #5e3aa4;
   --shade: #7c55c4;
   --shine: #dcc2ff;
-  --tint: #9062dca8;
+  --tint: #9062dc66;
 }
 [data-shell="clear"] {
   --case: #dfe3dc;
   --edge: #8e9691;
   --shade: #b9c1bb;
   --shine: #ffffff;
-  --tint: #edf1ea9c;
+  --tint: #edf1ea5c;
 }
 /* Special editions. The plastics are copied. What is printed on them comes from
    shellPrints.js. --back is the rear half of a
@@ -199,7 +199,7 @@
 [data-shell="aussie"] {
   --case: #46bc46;
   --back: #f7a806;
-  --back-tint: color-mix(in srgb, var(--back) 74%, transparent);
+  --back-tint: color-mix(in srgb, var(--back) 56%, transparent);
   --pad: #ffb930;
   --cap-a: var(--pad);
   --cap-b: var(--pad);
@@ -265,9 +265,9 @@
 }
 [data-shell="clear-orange"] {
   --case: #ff6a00;
-  --tint: color-mix(in srgb, var(--case) 66%, transparent);
+  --tint: color-mix(in srgb, var(--case) 50%, transparent);
   --back: #2b262b;
-  --back-tint: color-mix(in srgb, var(--back) 70%, transparent);
+  --back-tint: color-mix(in srgb, var(--back) 56%, transparent);
 }
 [data-shell="golden"] {
   --case: #fcc20c;
@@ -282,14 +282,14 @@
 [data-shell="seaglass"] {
   --case: #b6cbc6;
   --back: #d9d5c0;
-  --back-tint: color-mix(in srgb, var(--back) 62%, transparent);
+  --back-tint: color-mix(in srgb, var(--back) 48%, transparent);
 }
 [data-shell="clear-blue"] {
   --case: #86b2e4;
 }
 [data-shell="ice"] {
   --case: #b2d3c6;
-  --tint: #a0d8cac4;
+  --tint: #a0d8ca86;
 }
 [data-shell="midnight"] {
   --case: #46299f;
@@ -300,7 +300,7 @@
 [data-shell="clear-black"] {
   --case: #35333a;
   --shine: #8f8b99;
-  --tint: #27252cd0;
+  --tint: #27252ca4;
 }
 /* Our own edition. labPaint.js mixes its paint. */
 [data-shell="lab"] {
@@ -339,6 +339,9 @@
   --door-film: var(--door-tint, #ffffff1c);
   --rim-lit: color-mix(in srgb, var(--shine) 75%, transparent);
   --rim-dim: color-mix(in srgb, var(--shade) 75%, transparent);
+  --deep: color-mix(in srgb, var(--edge) 58%, transparent);
+  --deep-lit: color-mix(in srgb, var(--shine) 80%, transparent);
+  --back-deep: color-mix(in srgb, var(--back-edge, var(--edge)) 58%, transparent);
   --cloth: transparent;
   --sheen: #ffffff30;
   --sheen-thin: #ffffff1c;

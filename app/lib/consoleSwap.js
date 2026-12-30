@@ -1,6 +1,7 @@
 import { playSound } from "./deskSounds";
 import { copyCart } from "./render/carts";
 import { solidOn } from "./render/console";
+import { BACK, turnCartridge } from "./turnCartridge";
 
 // React replaces the shell in place, so take a picture of the old console
 // before the model changes. The copy sits beside the rig, outside React.
@@ -49,6 +50,7 @@ export function captureConsole(rig, { cartridgeLeaves = false } = {}) {
 }
 
 const DROP_DURATION = 460;
+const HOP_DURATION = 250;
 const LEAN = 24;
 const FALL_DELAY = 170;
 const LAND_DURATION = 640;
@@ -103,13 +105,14 @@ export function swapConsoles(rig, previous, direction) {
     const ratio = cartridge.width / next.width;
     const x = (cartridge.left - origin.left - (next.left - origin.left) * ratio) / scale;
     const y = (cartridge.top - origin.top - (next.top - origin.top) * ratio) / scale;
+    turnCartridge(seated.querySelector(".game-cartridge"), BACK, BACK * 2, { duration: HOP_DURATION });
     animations.push(
       seated.animate(
         [
           { transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${ratio})` },
           { transformOrigin: "0 0", transform: "none" },
         ],
-        { duration: 250, easing: "cubic-bezier(.16,.9,.24,1)" },
+        { duration: HOP_DURATION, easing: "cubic-bezier(.16,.9,.24,1)" },
       ),
     );
   }

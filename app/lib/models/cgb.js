@@ -10,9 +10,11 @@ import { casePath, CGB_LENS } from "../caseShape";
 // The Game Boy Color, in shell units: 358 wide is 78 mm. See dmg.js.
 const WIDTH = 358, HEIGHT = 612, SEAM = 30;
 const PROFILE = [[0, 59], [99, 59], [107, 83], [114, 90], [124, 92], [280, 92], [304, 94], [360, 108], [406, 120], [442, 125], [469, 126], [496, 124],
-  [525, 118], [552, 109], [565, 103], [578, 94], [586, 85], [592, 75], [595, 67], [596, 59], [612, 59]];
+  [525, 118], [552, 109], [565, 103], [578, 94], [584, 85], [589, 75], [592.5, 67], [594, 59], [612, 59]];
 const LINK = [164, -45], VOLUME = [222, -42], POWER = [168, -40.5], EYES = [70, -11.5];
 const GLASS = -11, LEAN = [0, 2.4];
+// In the underside, behind the parting line: headphones, then the 3 volt supply.
+const SOCKETS = [{ x: 199, z: -45, r: 9 }, { x: 146, z: -45, r: 6.5 }];
 // How far down the screws sit is an estimate: deep enough to shade them, and still seen at an angle.
 const SCREWS = [[26, 66], [332, 66], [26, 267], [332, 267]], WELL = { r: 11, sink: 10 };
 const HATCH = { x: [27, 331], y: [334, 524], notch: { x: [146, 212], y: [524, 537] } };
@@ -59,6 +61,7 @@ function outside(form, shell) {
   const back = caseBack({
     path: outline, profile: PROFILE, seam: SEAM, round: 9, slot: { from: 52, to: 306, foot: 104, floor: 48 }, door: HATCH, wells: SCREWS.map(([x, y]) => ({ x, y, ...WELL })), width: WIDTH, height: HEIGHT,
     sideHoles: [{ wall: "left", path: mouth(LINK, 48, 27, 6) }, { wall: "left", path: slotIn(VOLUME, 43, 13) }, { wall: "right", path: slotIn(POWER, 70, 18, 3) }],
+    sockets: SOCKETS, foot: 594.4,
   });
   const sides = ["left", "right"].map((face) => ({ face, box: [-130, 0, 130, HEIGHT], markup: sideArt[face]({ link: LINK, volume: VOLUME, power: POWER }) }));
   return [
@@ -70,7 +73,7 @@ function outside(form, shell) {
         holes: [...[at.lens, pad, ...caps, ...pills].map((path) => ({ path, plain: true })), ...open.map((spot) => ({ path: circle(...spot, 2.5), plain: true }))],
         sideHoles: [{ wall: "top", path: slotIn(EYES, 68, 16, 4) }],
       }),
-      art: [{ face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, form, edges, shell, holes: open, blind }) }, ...sides],
+      art: [{ face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, form, edges, shell, cuts: [at.lens, pad, ...caps, ...pills], holes: open, blind }) }, ...sides],
     },
     { id: "case-back", layer: "case", colour: "var(--back-film, var(--back, var(--case)))", clear: true, mesh: back.mesh, art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(SCREWS) }, ...sides] },
     // The battery door, with a finger notch in its lower edge and the latch in the notch.
@@ -106,10 +109,10 @@ function outside(form, shell) {
       mesh: blocks(facing.left, [{ path: mouth(LINK, 48, 27, 6), holes: [mouth(LINK, 43, 22, 5)], w: [-24, -1] }, { path: mouth(LINK, 48, 27, 6), w: [-28, -24.05] }]),
     },
     { id: "link-tongue", layer: "outside", colour: "#3a3844", mesh: blocks(facing.left, [{ path: slotIn(LINK, 30, 5.4, 1), w: [-24, -4] }]) },
-    // Sockets in the bottom edge: headphones, then the 3 volt supply.
-    ...[["phones-port", 199, 9, 6.5], ["dc-port", 146, 7, 4.5]].map(([id, x, r, hole]) => ({
-      id, layer: "outside", colour: "#34313f", sides: "#23212d",
-      mesh: blocks(facing.bottom(HEIGHT), [{ path: circle(x, -47, r), holes: [circle(x, -47, hole)], w: [-26, 1] }, { path: circle(x, -47, r), w: [-30, -26.05] }]),
+    // What shows inside the two holes in the underside.
+    ...SOCKETS.map(({ x, z, r }, i) => ({
+      id: ["phones-port", "dc-port"][i], layer: "outside", colour: "#34313f", sides: "#23212d",
+      mesh: blocks(facing.bottom(HEIGHT), [{ path: circle(x, z, r - .8), holes: [circle(x, z, r - 3.2)], w: [-18, -1.4] }, { path: circle(x, z, r - .8), w: [-18.4, -18.05] }, { path: rect(x - 12, z - 9.5, 24, 19, 2), w: [-44, -18.45] }]),
     })),
     { id: "infrared", layer: "outside", colour: "#4f2238", mesh: blocks(facing.top, [{ path: slotIn(EYES, 72, 17, 4), w: [-6, -3] }]) },
     ...SCREWS.map(([x, y], i) => screw(i + 1, x, y, back.depth(y) - WELL.sink, 14)), ...doorScrews([[42, 508], [316, 508]], 98, 45),

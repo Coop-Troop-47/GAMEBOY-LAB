@@ -1,4 +1,4 @@
-import { badge, box, flush, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
+import { badge, box, depths, flush, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
 import { onRealLayout, SHELL_PRINTS } from "../shellPrints";
 
 // Everything drawn flat on the Game Boy's case and lens: prints, stripes, ribs and the
@@ -65,7 +65,7 @@ const strip = [
   word("◀ OFF • ON ▶", 53, 11.2, "900 9px/1 'Space Grotesk', sans-serif", "var(--stamp, var(--groove, #918992))", { spacing: .86, shadow: [SHINE, 1, 1] }),
 ].join("");
 
-export function frontArt({ form, rubber: [long, high] = [53, 16], outline, face = outline, edges, shell, select, start, lens, tray, slots = [], slot }) {
+export function frontArt({ form, rubber: [long, high] = [53, 16], outline, cuts, face = outline, edges, shell, select, start, lens, tray, slots = [], slot }) {
   const at = PLACES[form], wide = form === "wide", plain = shell === "heart";
   const print = SHELL_PRINTS[shell]?.case;
   const letter = (name, [x, y]) => word(name, x, y, "12.3px/1 'Lab Squared'", PRINT, { turn: at.letters.turn });
@@ -77,7 +77,7 @@ export function frontArt({ form, rubber: [long, high] = [53, 16], outline, face 
     ...[select, start].flatMap(([x, y]) => [set(x, y, -25, box(-long / 2 - 3, -high / 2 - 3, long + 6, high + 6, high / 2 + 3), 0, 1, "#ffffff77"), set(x, y, -25, box(-long / 2 - 2, -high / 2 - 2, long + 4, high + 4, high / 2 + 2), 0, 0, "#34243333")]),
     // Light along the crease where the corner over the speaker slopes back. The corner itself is in shade.
     verge(outline, face, wide ? "" : `<path fill="color-mix(in srgb, var(--plastic-shadow) 7%, transparent)" d="M224 652.6L397 562.6V653H224Z"/>${slots.map(([x, y]) => set(x, y, slot[1], box(-4, -slot[0] / 2, 8, slot[0], 4), 1, 2)).join("")}<path fill="none" stroke="${SHINE}" stroke-width="2.4" opacity=".68" d="M224 652.6L397 562.6"/>`),
-    sheen(outline, wide ? [700, 300] : [397, 652]),
+    depths(outline, cuts), sheen(outline, wide ? [700, 300] : [397, 652]),
     flush(lens), edges,
     !print ? "" : wide ? badge(print, [530, 24, 158, 66], SHELL_PRINTS[shell].badge, ' preserveAspectRatio="xMinYMin"') : form === "real" ? onRealLayout("dmg", print) : print,
     wide ? strip : top(at.pill),

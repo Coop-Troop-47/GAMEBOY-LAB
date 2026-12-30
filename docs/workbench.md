@@ -266,6 +266,7 @@ the DMG, 4.59 on the GBC. z is 0 at the front face and negative behind it.
 | Buttons, proud of the face | 2.7 \* | 2.6 \* |
 | Board behind the buttons, and its thickness | 9.7 \*, 1.2 | 7.2 \*, 1.0 |
 | Main board, and its thickness | 15.9, 1.0 | the same board |
+| Headphone socket | 15, on the seam | 9.8 \* |
 | Cartridge connector | 16.9 to 25.5 \* | 8.2 to 12.4 \* |
 | Batteries | four AA, 14.5 across, 50 long | two AA, the same |
 
@@ -274,7 +275,8 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
 [iFixit's teardown](https://www.ifixit.com/Teardown/122657). The sideways phone cases are our own.
 
 - Facing the player at rest, a console has to look like a flat drawing: plain colours, one
-  weight of ink, no gloss. Depth shows only when something moves. `render/camera.js` leans the
+  weight of ink, no gloss. Clear plastic is a thin tint, and deep where you look along it: at
+  its edges, holes and screw posts (`--deep` in `hardware.css`, `depths` in `models/art.js`). Depth shows only when something moves. `render/camera.js` leans the
   case just enough for its underside to show, and eases that off as it turns.
 - Ink is drawn as lines of a fixed width on the outside of each shape, wherever its outline is
   from that angle, and on edges marked as creases. The kinds of edge are listed in
@@ -293,7 +295,9 @@ routes come from:
 - GBC, both sides: [Natalie the Nerd's scans of a bare CGB-CPU-01](https://github.com/nataliethenerd/boardscans).
 - DMG main board, both sides: scans of a bare DMG-CPU-06 from the same collection. It is a
   later version of the DMG-CPU-01 drawn here, whose own routes are hidden under its parts.
-- DMG screen board and headphone board: photographs of console G01085686.
+- DMG screen board and headphone board: photographs of console G01085686, and [iFixit's
+  guide to the jack](https://www.ifixit.com/Guide/Game+Boy+Headphone+Jack+Replacement/3375),
+  which shows that board lies with its solder to the player.
 
 They were found by following thin light or dark lines in each scan, straightening them to
 the nearest 45 degrees and moving them onto the drawing by its holes and pads. No scan is

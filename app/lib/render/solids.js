@@ -211,8 +211,8 @@ const UNDER = 0.02;
 
 // Where two triangles meet, with the way each one faces. An edge is drawn when only one
 // of them is towards the player, or where the surface breaks and creases are wanted. Its
-// last number says which: 1 for a crease, 2 for the edge a case's face meets its underside
-// at, 3 for the end of a groove, -1 for where the two halves of a case meet there or a socket opens, and 0 for the rest.
+// last number says which: 1 for a crease, 3 for the end of a groove, -1 for where the two
+// halves of a case meet or a socket opens in its underside, and 0 for the rest.
 function edgesOf({ points, normals, plain, level, lip }) {
   const known = new Map(), ids = new Map(), out = [];
   const id = (i) => {
@@ -240,17 +240,16 @@ function edgesOf({ points, normals, plain, level, lip }) {
       known.delete(key);
       if ((mine.plain || other.plain) && !mine.lip && !other.lip) continue;
       const wall = mine.lip ? mine : other;
-      if (mine.lip !== other.lip && (wall.level || wall.flat[1] > UNDER)) {
-        out.push(...mine.a, ...mine.b, ...other.flat, ...flat, wall.level ? 3 : 2);
-        continue;
-      }
-      if (dot(other.flat, flat) > 0.99999) continue;
-      const [least, most] = [Math.min(flat[1], other.flat[1]), Math.max(flat[1], other.flat[1])];
-      if (mine.lip && other.lip && most > .99 && Math.abs(least) < .99) {
+      const both = (mark) => mine[mark] && other[mark];
+      if ((both("lip") || both("level") && wall.lip) && Math.max(flat[1], other.flat[1]) > .9 && dot(other.flat, flat) < .8) {
         out.push(...mine.a, ...mine.b, ...other.flat, ...flat, -1);
         continue;
       }
-      if (mine.level && other.level) continue;
+      if (mine.lip !== other.lip && (wall.level || wall.flat[1] > UNDER)) {
+        out.push(...mine.a, ...mine.b, ...other.flat, ...flat, wall.level ? 3 : 0);
+        continue;
+      }
+      if (dot(other.flat, flat) > 0.99999 || both("level")) continue;
       const sharp = dot(other.na, mine.na) < 0.8 && dot(other.nb, mine.nb) < 0.8;
       out.push(...mine.a, ...mine.b, ...other.flat, ...flat, sharp ? 1 : 0);
     }

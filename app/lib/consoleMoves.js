@@ -246,7 +246,7 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
 }
 
 // The LCD sits loosely in the console, so it follows each jolt this many
-// milliseconds late and the boards show around it.
+// milliseconds late and the boards show around it. Cooper likes the shake, so it stays.
 const LCD_SLACK = 65;
 
 // Where the LCD goes while it is still in a moving console.

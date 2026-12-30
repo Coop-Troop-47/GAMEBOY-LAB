@@ -160,12 +160,16 @@ in float aSharp;
 uniform mat4 uView, uTurn;
 uniform vec2 uHalf;
 uniform float uWidth, uCrease, uLip;
-${LEVEL}float slope(vec3 way) { return (uTurn * vec4(way, -dot(way, aFrom))).z; }
+${LEVEL}float slope(vec3 way) {
+  // Whatever faces back leans further from the player as it is drawn in.
+  if (way.z < 0.) way = normalize(vec3(way.xy, way.z / (1. - .999 * uLevel.y)));
+  return (uTurn * vec4(way, -dot(way, aFrom))).z;
+}
 void main() {
   // A wall that stops short has only one face there, and shows its end from everywhere.
   bool open = aWayB == -aWayA;
   float lean = slope(aWayA);
-  bool a = lean < -.05, b = open ? !a : slope(aWayB) < -.05;
+  bool a = lean < -.01, b = open ? !a : slope(aWayB) < -.01;
   float strength = a != b ? 1. : !a ? 0. : aSharp > 1.5 ? uLip : aSharp > 0. ? uCrease : 0.;
   if (aSharp > 2.5) strength *= .5;
   if (aSharp < 0.) strength *= 1. - uLip;
@@ -185,7 +189,7 @@ void main() {
   // A line round the outside of something lies outside it, and just laps over its edge.
   // Half of it on the surface would come and go with the slope.
   if (a != b) {
-    vec4 past = uView * vec4(aFrom + aWayA + (open ? vec3(0.) : aWayB), 1.);
+    vec4 past = uView * vec4(level(aFrom) + aWayA + (open ? vec3(0.) : aWayB), 1.);
     float way = dot(across, normalize(past.xy / past.w * uHalf - p + 1e-5));
     aside = across * clamp(way * 4., -1., 1.) * width * .5;
     // The end of a wall is only the outside of it from edge on.

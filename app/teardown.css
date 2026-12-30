@@ -15,6 +15,7 @@
   stroke: var(--pen);
   stroke-width: 2;
   --board-mask: #17865a;
+  --board-lit: #2b9c6b;
   --board-carbon: #23202c;
   --board-pour: #0f7350;
   --board-mask-dark: #0f6b48;
@@ -31,6 +32,9 @@
 }
 .part-board .pcb {
   fill: var(--board-mask);
+}
+.part-board .pcb-lit {
+  fill: var(--board-lit);
 }
 .part-board .pcb-dark {
   fill: #0e5c3f;
@@ -72,6 +76,15 @@
 .part-board .pour {
   fill: var(--board-pour);
   stroke: none;
+}
+.part-board .pour-dark {
+  fill: var(--board-mask);
+  stroke: none;
+}
+.part-board .tracks {
+  fill: none;
+  stroke: #0b5a3e;
+  stroke-linejoin: round;
 }
 .part-board .slab-edge {
   fill: #0b4a34;
@@ -296,6 +309,7 @@
 }
 .part-board .flex-dmg { --flex: #4a3a35; --flex-gap: #38292a; }
 .part-board .flex { fill: var(--flex); }
+.part-board .flex-shine { fill: #ffffff16; stroke: none; }
 .part-board .flex-line { stroke: var(--flex-gap); }
 .part-board .latch { fill: #efe9d6; }
 /* The arms, in page coordinates. */

@@ -102,14 +102,14 @@ export function cells(batteries, holder = () => "back") {
 
 // A plastic post from the front of the case to a board, and the screw that holds it there.
 export const boardPosts = (points, group, near, at, thick) => points.flatMap(([x, y], i) => [
-  { id: `post-${i + 1}`, group: "face", layer: "inside", at: [x, y, 0], colour: "var(--film, var(--case))", clear: true, lathe: { axis: "z", profile: [[10, -at], [10, near]] } },
+  { id: `post-${i + 1}`, group: "face", layer: "inside", at: [x, y, 0], colour: "var(--deep, var(--film, var(--case)))", clear: true, lathe: { axis: "z", profile: [[10, -at], [10, near]] } },
   { id: `board-screw-${i + 1}`, group, layer: "inside", at: [x, y, 0], colour: "#c9c7cf", lathe: { axis: "z", profile: [[6, -at - thick - 4], [7, -at - thick - 3], [7, -at - thick]] },
     art: [{ face: "back", box: [-7, -7, 14, 14], markup: '<path d="M-4 0H4M0 -4V4" stroke="#2b2937" stroke-width="2"/>' }] },
 ]);
 // The two halves of the case meet inside its screws.
 export const casePosts = (points, seam, floor) => points.flatMap(([x, y], i) => [
-  { id: `case-post-${i + 1}`, group: "face", layer: "inside", at: [x, y, 0], colour: "var(--film, var(--case))", clear: true, lathe: { axis: "z", profile: [[8, -seam], [8, -4]] } },
-  { id: `back-post-${i + 1}`, group: "back", layer: "inside", at: [x, y, 0], colour: "var(--back-film, var(--back, var(--case)))", clear: true, lathe: { axis: "z", profile: [[9.5, -floor], [9.5, -seam]] } },
+  { id: `case-post-${i + 1}`, group: "face", layer: "inside", at: [x, y, 0], colour: "var(--deep, var(--film, var(--case)))", clear: true, lathe: { axis: "z", profile: [[8, -seam], [8, -4]] } },
+  { id: `back-post-${i + 1}`, group: "back", layer: "inside", at: [x, y, 0], colour: "var(--back-deep, var(--back-film, var(--back, var(--case))))", clear: true, lathe: { axis: "z", profile: [[9.5, -floor], [9.5, -seam]] } },
 ]);
 
 // The paper cone on the front of a speaker.
