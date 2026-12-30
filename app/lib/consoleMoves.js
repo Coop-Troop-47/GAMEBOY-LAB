@@ -160,13 +160,14 @@ function isNarrow({ left, top, width }, size) {
   return beside < 110 * size && top > Math.min(beside, HAND_LENGTH * size);
 }
 
-// How far along the ribbon a hand takes it, and the room the hand needs beside it. The
-// Color's is short, so an open jaw reaches further past it.
-const FROM_ROOT = 46, BESIDE = { dmg: 46, cgb: 64 };
+// How far along the ribbon a hand takes it, or halfway if it is short.
+const alongRibbon = ({ offsetHeight }) => Math.min(46, Math.max(offsetHeight - 20, offsetHeight / 2));
+// The room the hand needs beside it. The Color's is short, so an open jaw reaches further past it.
+const BESIDE = { dmg: 46, cgb: 64 };
 // How far the LCD slides up or down the page, whichever is nearer, so that a hand gets to the
 // ribbon beside it.
-function clearOfRibbon({ ribbon: { offsetTop, offsetHeight }, pull, lcd, bounds, scale }) {
-  const along = Math.min(offsetHeight - 20, FROM_ROOT);
+function clearOfRibbon({ ribbon, pull, lcd, bounds, scale }) {
+  const { offsetTop, offsetHeight } = ribbon, along = alongRibbon(ribbon);
   const held = bounds.top + (pull < 0 ? offsetTop + along : offsetTop + offsetHeight - along) * scale;
   const beside = (pull < 0 ? BESIDE.dmg : BESIDE.cgb) * scale;
   const [down, up] = [held + beside - lcd.top, held - beside - lcd.top - lcd.height];
@@ -231,9 +232,9 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
     const [edge, inside] = faceFromAbove ? [[x * 0.6, y], [x * 0.6, middle]] : [[x, middle], [0, middle]];
     return holdAt(side, (point, time) => onPart(steps, point, time), edge, inside, { ...overAll(parts.lens), isOverLcd: true });
   };
-  const top = (steps, side, edge, node, reach = 0.2) => {
-    const x = side * width * reach;
-    return Object.assign(holdAt(side, (point, time) => onPart(steps, point, time), [x, edge], [x, edge + 100], underLcd(node)), { side: "under" });
+  const top = (steps, side, node, reach = 0.2) => {
+    const [x, y] = node.rimAt(width * (0.5 + side * reach)).map((along, axis) => along - [width, height][axis] / 2);
+    return Object.assign(holdAt(side, (point, time) => onPart(steps, point, time), [x, y], [x, y + 100], underLcd(node)), { side: "under" });
   };
   // The LCD, which flies between its `toss` and its `caught` time.
   const screen = (side, toss, caught) => {
@@ -253,7 +254,7 @@ function layoutOf(parts, stageSteps, lcdSteps, fullScreen) {
       const [x, y] = rotated([across, along * s], r);
       return onPart([[0, REST], [1, REST]], [root[0] + x, root[1] + y], time);
     };
-    const along = down * Math.min(offsetHeight - 20, FROM_ROOT);
+    const along = down * alongRibbon(parts.ribbon);
     return holdAt(side, place, [side * offsetWidth / 2, along], [0, along],
       (time) => overAll(time > bared && time < covered ? parts.ribbon : "top"));
   };
@@ -345,17 +346,14 @@ function edges({ scale, bounds, width, height }) {
   };
 }
 
-// The top edge of a board, from the middle of the console.
-const topOf = ({ node }, { height }) => node.offsetTop - height / 2;
-
 // The big parts inside the console, nearest the player first. The hands take turns
 // with them, so each has a hand of its own. The headphone board stays on the shell.
 function insideParts(parts) {
   const { front, main, jack } = parts.boards;
   return [
-    { node: front.node, turn: front.turn, edge: topOf(front, parts) },
-    ...(main ? [{ node: main.node, turn: main.turn, edge: topOf(main, parts) }] : []),
-    { node: parts.shell, attached: jack?.node, edge: parts.height * -0.5 },
+    { node: front.node, turn: front.turn },
+    ...(main ? [{ node: main.node, turn: main.turn }] : []),
+    { node: parts.shell, attached: jack?.node },
   ];
 }
 
@@ -423,7 +421,8 @@ export function takeApart(parts, target) {
   ];
 
   // While it is in the air the hands take turns to lift out whatever is left.
-  const RIPS = [1550, 1730, 1865];
+  // A sideways DMG's main board is held near its middle, so the front board has to be past there.
+  const RIPS = isWide(parts) && parts.boards.main ? [1520, 1765, 1865] : [1550, 1730, 1865];
   const RIP_TIME = 135;
   const inside = insideParts(parts).map((part, index) => {
     const side = index % 2 ? 1 : -1;
@@ -443,7 +442,7 @@ export function takeApart(parts, target) {
   const lensHand = byLens(lensSteps, -1);
   const ribbonHand = byRibbon(ribbonSteps, -1, HELD + 35, Infinity);
   const lifts = (side) => inside.filter((part) => part.side === side)
-    .map(({ node, steps, edge, start, release }) => [top(steps, side, edge, node, isWide(parts) && side > 0 ? APART : undefined), start, release]);
+    .map(({ node, steps, start, release }) => [top(steps, side, node, isWide(parts) && side > 0 ? APART : undefined), start, release]);
 
   const animations = parts.stages.map((stage) => animate(stage, duration, stageSteps));
   animations.push(
@@ -601,7 +600,7 @@ export function putTogether(parts, source, looseCartridge) {
   const lensHand = byLens(lensSteps, -1);
   const ribbonHand = byRibbon(ribbonSteps, -1, -Infinity, PLUGGED + 37);
   const brings = (side) => inside.filter((part) => part.side === side)
-    .map(({ node, steps, edge, start, land }) => [top(steps, side, edge, node, isWide(parts) ? APART : undefined), start, land, true]);
+    .map(({ node, steps, start, land }) => [top(steps, side, node, isWide(parts) ? APART : undefined), start, land, true]);
 
   const animations = parts.stages.map((stage) => animate(stage, duration, stageSteps));
   animations.push(

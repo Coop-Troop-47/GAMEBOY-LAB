@@ -246,7 +246,8 @@ one jaw in front of the part and one behind it, with a rubber stop against the
 edge. Every part has a depth of its own, and a hand works at the depth of what it
 holds, so an arm working inside the console passes under the LCD in the air. The
 hands take the sides of a part, or its top edge when there is no room beside it,
-as on a phone. The DMG has three boards (LCD, main and headphone jack), and the
+as on a phone. `rimAt` in `render/workshop.js` finds that edge on the plate itself,
+because ports and switches stand out past it. The DMG has three boards (LCD, main and headphone jack), and the
 GBC has one. The main boards turn over as they leave to show their chips. The
 LCD stays live and redraws at every size and angle, but the game stands still
 and silent until the cartridge is back in. It is held, not paused, so no pause
@@ -307,7 +308,8 @@ figures, and the rest is measured from photographs in the Game Boy hardware data
 - `tests/browser/clipping.mjs` looks through every solid and lists parts that fill the same
   space. It also lists what only looks wrong: a loose button or pad that something hides, and a
   part that appears, vanishes or changes its size on the page, and an arm that jumps to the
-  other side of a part it is over, or a claw with one jaw on each side of a part it doesn't hold. The arms tests use it on both
+  other side of a part it is over, or a claw with one jaw on each side of a part it doesn't hold, or that
+  shuts without its part between the jaws. The arms tests use it on both
   consoles and every layout, 20 ms at a time. After any change to a path, run all three.
 - Parts come and go over the edge of the page. The ribbon stays on its board. After either move
   the cartridge flies in from above the page (`ARRIVAL_MS` in `seatImpact.js`), then slides home.

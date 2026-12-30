@@ -28,6 +28,8 @@ const levelOf = (group) => ORDER.indexOf(BUTTONS.includes(group) ? "button" : /^
 // Between one piece and the next, with room for the jaw behind whatever a hand holds.
 const GAP = 6;
 const LOOSE = 12;
+// Half of a shut claw, which has to fit on the edge of what it takes.
+const CLAW = 30;
 // Moved this far, something has left its shadow.
 const DESK = 40;
 const DOOR = 1300;
@@ -87,6 +89,21 @@ function pieceOf(group, items, { width, height, bounds, scale }) {
       const [l, t] = [bounds.left + left * scale, bounds.top + top * scale];
       const [w, h] = [(right - left) * scale, (bottom - top) * scale];
       return { left: l, top: t, width: w, height: h, right: l + w, bottom: t + h };
+    },
+    // Where a hand takes its upper edge, as near `across` as it goes. The plate alone counts:
+    // the switch and the ports that stand out of a board are no place to lift it by.
+    rimAt(across) {
+      const { shape: { points }, seat } = items.find(({ part }) => part.id === (group === "back" ? "case-back" : group));
+      const spots = Array.from({ length: points.length / 3 }, (_, i) => [0, 1].map((axis) => (
+        seat[axis] * points[i * 3] + seat[axis + 4] * points[i * 3 + 1] + seat[axis + 8] * points[i * 3 + 2] + seat[axis + 12])));
+      const along = spots.map(([x]) => x);
+      const x = Math.max(edge(along, Math.min) + CLAW, Math.min(edge(along, Math.max) - CLAW, across));
+      let y = Infinity;
+      for (let i = 0; i < spots.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        const [[ax, ay], [bx, by]] = [spots[i + a], spots[i + b]];
+        if (ax !== bx && Math.min(ax, bx) <= x && x <= Math.max(ax, bx)) y = Math.min(y, ay + (by - ay) * (x - ax) / (bx - ax));
+      }
+      return [x, y];
     },
     track(next) { steps = next; },
     flip(next) { turns = next; },

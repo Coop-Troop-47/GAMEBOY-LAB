@@ -166,6 +166,31 @@ export function installClipping() {
     return { swaps, splits, hands: [...found].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`) };
   }
 
+  // A shut claw that isn't on what it holds. Along the middle of the hand the rubber stop is at
+  // 56 and the finger tips just past 90, so the part has to start well before those.
+  const SHUT = 3 * Math.PI / 180, STOP = 56, GRASP = 74;
+  function emptyClaws({ cards, hole, land, find, nearness, angleOf }) {
+    const isOnLcd = ([x, y]) => {
+      const [w, h] = hole.size.map((side) => side / 2);
+      const corners = [[-w, -h], [w, -h], [w, h], [-w, h]].map((corner) => land(hole.view, corner));
+      const turns = corners.map(([ax, ay], i) => {
+        const [bx, by] = corners[(i + 1) % 4];
+        return Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax));
+      });
+      return Math.abs(turns.reduce((sum, turn) => sum + turn)) === 4;
+    };
+    return cards.filter(({ name, holds }) => name === "rear" && holds).flatMap(({ hand, view, holds }) => {
+      const palm = cards.find((card) => card.name === "palm" && card.hand === hand);
+      if (Math.abs(Math.sin(angleOf(view) - angleOf(palm.view))) > Math.sin(SHUT)) return [];
+      const group = holds === "deep" ? "face" : holds, held = find(group).filter(({ item }) => !item.hidden);
+      for (let along = STOP - 30; along <= GRASP; along += 2) {
+        const spot = land(palm.view, [along, 0]);
+        if (group === "lcd" ? isOnLcd(spot) : held.some((part) => nearness(part, spot) > -Infinity)) return [];
+      }
+      return [`${hand < 0 ? "left" : "right"} claw misses ${group}`];
+    });
+  }
+
   window.clippingNow = (isLcdInAir = false, withHidden = false) => {
     const drawing = window.drawingIn(), { parts, land, viewOf, hole } = drawing, views = viewsOf(drawing);
     const columns = Math.ceil(window.innerWidth / SPOT), rows = Math.ceil(window.innerHeight / SPOT);
@@ -225,6 +250,6 @@ export function installClipping() {
         }
       }
     }
-    return { pops: popping(drawing, views, rays, columns), covered: [...covered].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`), ...handClips(drawing, rays, [columns, rows], at, isLcdInAir), cut: [...cut], pairs: [...pairs].filter(([name, found]) => (withHidden || found.spots > 2) && !isNested(name, rest.get(name), found)).map(([name, found]) => ({ name, ...found })) };
+    return { empty: emptyClaws(drawing), pops: popping(drawing, views, rays, columns), covered: [...covered].filter(([, spots]) => spots > 2).map(([name, spots]) => `${name}, ${spots} spots`), ...handClips(drawing, rays, [columns, rows], at, isLcdInAir), cut: [...cut], pairs: [...pairs].filter(([name, found]) => (withHidden || found.spots > 2) && !isNested(name, rest.get(name), found)).map(([name, found]) => ({ name, ...found })) };
   };
 }

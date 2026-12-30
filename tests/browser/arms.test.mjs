@@ -836,6 +836,7 @@ for (const [form, options] of [["desk", {}], ["upright phone", { viewport: { wid
         assert.deepEqual(clips, [], `${model}, ${name}: parts go through each other`);
         assert.deepEqual(poses.flatMap(({ time, hands }) => hands.map((hand) => `${time}: ${hand}`)), [], `${model}, ${name}: a hand goes through a part`);
         assert.deepEqual(poses.flatMap(({ time, splits }) => splits.map((split) => `${time}: ${split}`)), [], `${model}, ${name}: a claw is cut in two`);
+        assert.deepEqual(poses.flatMap(({ time, empty }) => empty.map((claw) => `${time}: ${claw}`)), [], `${model}, ${name}: a claw closes on nothing`);
         assert.deepEqual(poses.flatMap(({ time, swaps }) => swaps.map((swap) => `${time}: ${swap}`)), [], `${model}, ${name}: an arm jumps to the other side of a part it is over`);
         assert.deepEqual(poses.flatMap(({ time, covered }) => covered.map((part) => `${time}: ${part}`)), [], `${model}, ${name}: a loose part is cut off by another`);
         assert.deepEqual(poses.flatMap(({ time, pops }) => pops.map((part) => `${time}: ${part}`)), [], `${model}, ${name}: a part comes from nowhere, or changes its size`);
