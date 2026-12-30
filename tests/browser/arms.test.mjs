@@ -614,7 +614,7 @@ test("the LCD stays in the console when full screen is pressed as a drawer slide
       const next = () => window.requestAnimationFrame(() => settled.port2.postMessage(null));
       // The shell is only the same shape around the LCD while its lens is on.
       const [first, last] = label === "Screen only" ? [0, 200] : [2280, 2350];
-      let started = false;
+      let started = false, held = [];
       const look = () => {
         if (!document.querySelector(".workshop")) return started ? undefined : next();
         started = true;
@@ -622,9 +622,14 @@ test("the LCD stays in the console when full screen is pressed as a drawer slide
         const time = window.movingNow()[0]?.currentTime ?? 0;
         if (time >= first && time <= last) {
           window.lcdGap = Math.max(window.lcdGap ?? 0, window.lensGap());
+          for (const animation of held.splice(0)) animation.play();
         } else if (time > last && window.lcdGap === null) {
-          // One slow frame can step right over it.
-          for (const animation of window.movingNow()) animation.currentTime = first;
+          // One slow frame can step right over it, so go back and hold still for the next.
+          held = window.movingNow();
+          for (const animation of held) {
+            animation.pause();
+            animation.currentTime = first;
+          }
         }
         return next();
       };
