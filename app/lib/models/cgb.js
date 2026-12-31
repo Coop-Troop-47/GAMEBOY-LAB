@@ -9,7 +9,7 @@ import { casePath, CGB_LENS } from "../caseShape";
 
 // The Game Boy Color, in shell units: 358 wide is 78 mm. See dmg.js.
 const WIDTH = 358, HEIGHT = 612, SEAM = 30;
-const PROFILE = [[0, 59], [99, 59], [107, 83], [114, 90], [124, 92], [280, 92], [304, 94], [360, 108], [406, 120], [442, 125], [469, 126], [496, 124],
+const PROFILE = [[0, 59], [93, 59], [99.5, 84], [103, 89], [109, 92], [280, 92], [304, 94], [360, 108], [406, 120], [442, 125], [469, 126], [496, 124],
   [525, 118], [552, 109], [565, 103], [578, 94], [584, 85], [589, 75], [592.5, 67], [594, 59], [612, 59]];
 // The link socket is behind the board, clear of the parting line, and the volume wheel is
 // level with the case, as in Nintendo's own drawings (USD416291).
