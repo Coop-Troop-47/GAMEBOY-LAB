@@ -3,7 +3,7 @@ import { CGB_COMPATIBILITY_PALETTES, GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib
 import { modelLabel } from "./lib/format";
 import { describeSkipped } from "./lib/saveArchive";
 import { saveStore } from "./lib/saveStore";
-import { ARRIVAL_MS, INSERTION_MS } from "./lib/seatImpact";
+import { ARRIVAL_MS, HOLD_MS, INSERTION_MS } from "./lib/seatImpact";
 import { createEmulator } from "./lib/session";
 import { CartridgeDock } from "./CartridgeControls";
 import { CataloguingOverlay } from "./CataloguingOverlay";
@@ -47,6 +47,7 @@ import { useSession } from "./useSession";
 import { useVolumeDial } from "./useVolumeDial";
 import { useShellColour } from "./useShellColour";
 import { useUpdateCheck } from "./useUpdateCheck";
+import { slotOf } from "./lib/render/carts";
 
 const TOUCH_MEDIA = "(pointer: coarse)";
 const PHONE_MEDIA = "(pointer: coarse) and (max-width: 740px), (pointer: coarse) and (max-height: 530px)";
@@ -266,6 +267,7 @@ export default function Emulator() {
   });
   const [availableUpdate, setAvailableUpdate] = useUpdateCheck();
 
+  const slot = slotOf(model, shell);
   return (
     <main
       className={`app-shell theme-${resolvedTheme} ${viewMode === "screen" ? "screen-only" : ""} ${phone ? "phone" : ""} ${sideways ? "sideways" : ""} ${touch && preferences.touchControls ? `controls-${controlsBeside ? "beside" : "below"}` : ""} ${paused ? "is-paused" : ""} ${cartridgeSwitching ? "is-cartridge-switching" : ""} ${cartridgeStarting ? "is-cartridge-starting" : ""} ${anyDrawerOpen ? "drawer-open" : ""} ${showTechnicalReadout ? "technical-open" : ""}`}
@@ -360,13 +362,15 @@ export default function Emulator() {
           className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
           style={{
             "--insert-duration": `${INSERTION_MS}ms`,
-            "--insert-delay": insertionHoldsGame ? `${ARRIVAL_MS}ms` : undefined,
+            "--insert-delay": `${insertionHoldsGame ? ARRIVAL_MS : HOLD_MS}ms`,
             "--console-scale": consoleScale,
             "--screen-only-scale": integerScaling ? 1 : manualScale / 100,
             "--console-offset-y": `${consoleOffsetY}px`,
             "--console-offset-local": `${consoleOffsetY / Math.max(consoleScale, 0.001)}px`,
             "--shell-base-height": `${shell.height}px`,
             "--shell-base-width": `${shell.width}px`,
+            "--slot-width": `${slot.width}px`,
+            "--slot-top": `${slot.top}px`,
             "--lens-left": `${shell.lens[0]}px`,
             "--lens-top": `${shell.lens[1]}px`,
             "--lens-width": `${shell.lens[2]}px`,

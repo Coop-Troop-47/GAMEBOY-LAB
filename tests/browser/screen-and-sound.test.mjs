@@ -392,10 +392,8 @@ test("mute turns the right dial on DMG and the left on Color, without stacking a
     await button.click();
     await page.locator(`.dial-arm .arm-${side}`).waitFor({ state: "attached" });
     assert.equal(await button.getAttribute("aria-label"), "Unmute");
-    // The line along the front of the resting console fades as the case leans away.
-    const shape = await page.waitForFunction(() => {
+    const shape = await page.evaluate(() => {
       const { find } = window.drawingIn(), front = find("case-front")[0].item;
-      if (front.lip > 0.25) return null;
       const { points } = front.shape, spots = Array.from({ length: points.length / 3 }, (_, i) => points.slice(i * 3, i * 3 + 3));
       const nearest = (list) => Math.max(...list.map((spot) => spot[2]));
       // Round the outside of the back half, where it meets the front one.
@@ -418,7 +416,7 @@ test("mute turns the right dial on DMG and the left on Color, without stacking a
         corner: nearest(spots.filter(([x, y]) => x > 370 && y > 600)), face: nearest(spots.filter(([x, y]) => x < 200 && y > 300)),
         slots: (find("case-front")[0].item.part.art[0].markup + find("speaker-cloth")[0].item.part.art?.[0]?.markup).match(/var\(--groove, #817785\)/g)?.length,
       };
-    }).then((handle) => handle.jsonValue());
+    });
     assert.ok(shape.cut < 0.5, `the back's corners are round, with flats no more than ${shape.cut} deep`);
     if (side === "right") {
       assert.ok(shape.corner < -5 && shape.face > -1, `the speaker corner slopes back: ${shape.corner} against ${shape.face}`);
@@ -435,7 +433,6 @@ test("mute turns the right dial on DMG and the left on Color, without stacking a
     await waitForControls(page);
     assert.equal(await page.locator(".dial-arm").count(), 0);
     assert.equal(await page.locator(".handheld").evaluate(node => node.style.clipPath), "");
-    assert.equal(await page.evaluate(() => window.drawingIn().find("case-front")[0].item.lip), 1, "square on, its lines are back");
   }
   await button.click();
   await page.locator(".dial-arm").waitFor();

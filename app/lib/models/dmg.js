@@ -1,7 +1,7 @@
 import { casePath, DMG_FACE } from "../caseShape";
 import { wideParts } from "./wide";
-import { flush, rim } from "./art";
-import { button, CASE_SCREWS, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, MM, rubber, screw, wellsOf } from "./controls";
+import { rim } from "./art";
+import { button, CASE_SCREWS, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, linkSocket, MM, rubber, screw, wellsOf, wheel } from "./controls";
 import { dmgInsides } from "./dmgInsides";
 import { backArt, DOOR, doorArt, frontArt, lensArt, sideArt, slotArt } from "./dmgPrints";
 import { blocks, caseBack, caseFront, circle, cross, facing, lensPath, mouth, panel, pill, polygon, rect, slotIn, turned } from "./solid";
@@ -39,8 +39,11 @@ const middle = ([x, y, width, height]) => rect(x - width / 2, y - height / 2, wi
 const past = (x, y) => (x - 224) * 90 / 173 + y - 652;
 const FALL = .34;
 
-// Sockets and wheels in the sides: how far down, and how far behind the face.
-const LINK = [128, -84], VOLUME = [228, -76], CONTRAST = [200, -51], DC = [118, -86], SWITCH = [68, -75.5];
+// Sockets and wheels in the sides: how far down, and how far behind the face. The volume
+// wheel is where the DMGC-CPU-01 board's design file has it, which puts its rim level with
+// the case. Nintendo's own drawings (USD318884) show neither wheel past the case either. The
+// link socket stands behind the main board.
+const LINK = [128, -89], VOLUME = [222, -76], CONTRAST = [200, -51], DC = [112, -90], SWITCH = [68, -75.5];
 // The headphone socket is on the parting line, half in each half of the case.
 const PHONES = { x: 189, z: -SEAM, r: 12.5 };
 
@@ -57,11 +60,10 @@ function outside(form, shell) {
   const lens = lensPath(at.lens), [dx, dy, size] = at.dpad;
   const scale = size / 100;
   const tray = pill(...at.tray);
-  const plain = (path) => ({ path, plain: true });
+  const plain = (path) => ({ path, plain: true }), filled = (path) => ({ path, plain: "filled" });
   const pad = cross(dx, dy, 98 * scale, 32 * scale, 3 * scale, 3 * scale), pills = [at.select, at.start].map(([x, y]) => pill(x, y, 53, 16, -25));
-  const edges = flush(pad) + pills.map((path) => flush(path)).join("");
   const back = caseBack({
-    path: at.outline, nick: NICK, profile: PROFILE, seam: SEAM, round: 10, slot: SLOT, door: HATCH, wells: wellsOf(CASE_SCREWS.dmg), width: WIDTH, height: HEIGHT,
+    path: at.outline, profile: PROFILE, seam: SEAM, round: 10, slot: SLOT, door: HATCH, wells: wellsOf(CASE_SCREWS.dmg), width: WIDTH, height: HEIGHT,
     sideHoles: [
       { wall: "right", path: mouth(LINK, 60, 31, 7) },
       { wall: "right", path: rect(VOLUME[0] - 27, -87.5, 54, 21, 2) },
@@ -70,14 +72,14 @@ function outside(form, shell) {
     ],
     sockets: [PHONES],
   });
-  const cloth = polygon([[-62, -36], [62, -36], [62, 36], [-62, 36]].map((p) => turned((at.slots[0][0] + at.slots[5][0]) / 2, (at.slots[0][1] + at.slots[5][1]) / 2, at.slot[1])(...p)));
+  const cloth = polygon([[-68, -40], [68, -40], [68, 24], [56, 37], [-62, 36]].map((p) => turned((at.slots[0][0] + at.slots[5][0]) / 2, (at.slots[0][1] + at.slots[5][1]) / 2, at.slot[1])(...p)));
   const sides = ["left", "right"].map((face) => ({ face, box: SIDE_BOX, markup: sideArt[face]({ link: LINK, volume: VOLUME, contrast: CONTRAST, dc: DC }) }));
   return [
     {
-      id: "case-front", layer: "case", ledge: NICK[0], colour: "var(--film, var(--case))", clear: true, outline: at.outline,
+      id: "case-front", layer: "case", colour: "var(--film, var(--case))", clear: true, outline: at.outline,
       mesh: () => caseFront({
         path: at.outline, nick: NICK, seam: SEAM, round: 3, past, fall: FALL, width: WIDTH, height: HEIGHT,
-        holes: [plain(lens), plain(pad), plain(tray), ...pills.map(plain),
+        holes: [plain(tray), ...[lens, pad, ...pills].map(filled),
           ...at.slots.map(([x, y]) => plain(pill(x, y, at.slot[0], 8, 90 + at.slot[1])))],
         sideHoles: [
           { wall: "left", path: slotIn(CONTRAST, 54, 19) },
@@ -85,12 +87,12 @@ function outside(form, shell) {
         sockets: [PHONES],
       }),
       art: [
-        { face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, face: at.face ?? DMG_FACE, edges, form, shell, lens, cuts: [lens, pad, tray, ...pills] }) },
+        { face: "front", box: [0, 0, WIDTH, HEIGHT], markup: frontArt({ ...at, face: at.face ?? DMG_FACE, form, shell, lens, cuts: [lens, pad, tray, ...pills] }) },
         ...sides,
       ],
     },
     {
-      id: "case-back", layer: "case", ledge: NICK[0], colour: PLASTIC, clear: true, mesh: back.mesh,
+      id: "case-back", layer: "case", colour: PLASTIC, clear: true, mesh: back.mesh,
       art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(CASE_SCREWS.dmg) }, ...sides],
     },
     // The door drops into its opening with a gap all round, on a lip that rests inside.
@@ -100,14 +102,14 @@ function outside(form, shell) {
     {
       id: "button-tray", layer: "case", colour: "var(--recess, #c9c2c5)", clear: true, ink: false,
       plate: { path: tray, z: [-10, -3], holes: [at.b, at.a].map(([x, y]) => circle(x + LEAN[0] / 2, y + LEAN[1] / 2, at.cap)) },
-      art: [{ face: "front", box: [230, 360, 167, 160], markup: `<g transform="translate(${at.tray[0]} ${at.tray[1]}) rotate(${at.tray[4]})">${rim(pill(0, 0, at.tray[2], at.tray[3]), ["var(--groove, #a59da6)", 2, 4], ["none", 0])}</g>${[at.b, at.a].map(([x, y]) => flush(circle(x + LEAN[0] / 2, y + LEAN[1] / 2, at.cap))).join("")}` }],
+      art: [{ face: "front", box: [230, 360, 167, 160], markup: `<g transform="translate(${at.tray[0]} ${at.tray[1]}) rotate(${at.tray[4]})">${rim(pill(0, 0, at.tray[2], at.tray[3]), ["var(--groove, #a59da6)", 2, 4], ["none", 0])}</g>` }],
     },
     {
       id: "lens", layer: "outside", colour: "var(--lens, #6a6679)", plate: { path: lens, z: [-5, .4], holes: [middle(at.window), { path: circle(...at.lamp, 3.9), plain: true }] },
       art: [{ face: "front", box: at.lens.box, markup: lensArt({ form, path: lens, box: at.lens.box, lamp: at.lamp, window: at.window }) }, lampGlow(at.lamp)],
     },
     // The running game goes on the front of this, and the glass round it is black.
-    { id: "screen", layer: "outside", live: true, colour: "#121719", plate: { path: middle([at.window[0], at.window[1], ...PICTURE]), z: [GLASS - .4, GLASS] } },
+    { id: "screen", layer: "outside", live: true, ink: false, colour: "#121719", plate: { path: middle([at.window[0], at.window[1], ...PICTURE]), z: [GLASS - .4, GLASS] } },
     // It runs on behind the lens, so nothing inside the case shows past the picture as the console turns.
     { id: "screen-surround", layer: "outside", colour: "#121719", plate: { path: rect(at.lens.box[0] + 5, at.window[1] - 111, at.lens.box[2] - 10, 222), z: [GLASS - 3, GLASS - .4], holes: [circle(...at.lamp, 7)] } },
     // The battery light, right behind its hole and standing on the board by two legs.
@@ -118,25 +120,16 @@ function outside(form, shell) {
     dpad(at.dpad),
     button("b", at.b, at.cap, LEAN, DMG_TONES), button("a", at.a, at.cap, LEAN, DMG_TONES),
     rubber("select", at.select, [53, 16, -25], [.9, -2], "#898592"), rubber("start", at.start, [53, 16, -25], [.9, -2], "#898592"),
-    // A thumb wheel is one piece: its rim comes out through the slot in the side.
-    { id: "volume", layer: "outside", at: [367, VOLUME[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[36, -85.5], [36, -67.5]] } },
-    { id: "contrast", layer: "outside", at: [30, CONTRAST[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[36, -59.5], [36, -41.5]] } },
+    wheel("volume", [WIDTH - 37.5, VOLUME[0], 0], 36, [-85.5, -67.5], "dmg"), wheel("contrast", [37.5, CONTRAST[0], 0], 36, [-59.5, -41.5], "dmg"),
     {
-      id: "power-switch", layer: "outside", colour: "#36354a", sides: "#23212d",
-      mesh: () => blocks(facing.top, [{ path: rect(43, -83, 50, 16, 2), w: [-14, -8] },
-        ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(45 + i * 5, -81, 4.95, 12), w: [-8, i % 2 ? 1 : 3] }))]),
+      id: "power-switch", layer: "outside", colour: "#36354a", sides: "#3d3a49", crease: true,
+      mesh: () => blocks(facing.top, [{ path: rect(43, -83, 50, 16, 2), w: [-14, -8.2] },
+        ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(45 + i * 5, -81, 4.95, 12), w: [-8.15, i % 2 ? 1 : 3] }))]),
     },
+    ...linkSocket("right", WIDTH, LINK, [60, 31, 7], [37, 6]),
     {
-      id: "link-port", layer: "outside", colour: "#a4a2a8", sides: "#1a1921",
-      mesh: () => blocks(facing.right(WIDTH), [
-        { path: mouth(LINK, 60, 31, 7), holes: [mouth(LINK, 54, 25, 6)], w: [-26, -1] },
-        { path: mouth(LINK, 60, 31, 7), w: [-30, -26.05] },
-      ]),
-    },
-    { id: "link-tongue", layer: "outside", colour: "#3a3844", mesh: () => blocks(facing.right(WIDTH), [{ path: slotIn(LINK, 37, 6, 1), w: [-26, -4] }]) },
-    {
-      id: "dc-port", layer: "outside", colour: "var(--shade)", sides: "#23212d",
-      mesh: () => blocks(facing.left, [{ path: circle(...DC, 13), holes: [circle(...DC, 8)], w: [-24, -8] }, { path: circle(...DC, 13), w: [-28, -24.05] }]),
+      id: "dc-port", layer: "outside", colour: "#34313f", sides: "#23212d",
+      mesh: () => blocks(facing.left, [{ path: circle(...DC, 13), holes: [circle(...DC, 8)], w: [-24, -8.2] }, { path: circle(...DC, 13), w: [-28, -24.05] }]),
     },
     { id: "dc-pin", layer: "outside", colour: "#b2a082", mesh: () => blocks(facing.left, [{ path: circle(...DC, 2.5), w: [-24, -6] }]) },
     // The headphone socket is on the far side of its little board, and its barrel fills the opening.

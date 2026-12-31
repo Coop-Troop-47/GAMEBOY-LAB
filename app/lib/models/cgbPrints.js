@@ -1,4 +1,4 @@
-import { badge, box, depths, flush, labPrint, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
+import { badge, box, depths, inset, labPrint, moulded, onSide, pressed, raised, reversed, rim, sheen, streaks, verge, word } from "./art";
 import { bar, outlined, seam, well } from "./dmgPrints";
 import { onRealLayout, SHELL_PRINTS } from "../shellPrints";
 
@@ -15,7 +15,7 @@ const PLACES = {
 };
 export const LAMP_ON_BALL = ["sunny", "sky"];
 
-export function frontArt({ form, size: [long, high], outline, cuts, edges, shell, lens, select, start, blind, holes }) {
+export function frontArt({ form, size: [long, high], outline, cuts, shell, lens, select, start, blind, holes }) {
   const at = PLACES[form], prints = SHELL_PRINTS[shell], print = prints?.case, plain = shell === "heart";
   const halo = ([x, y]) => `<path fill="#ffffff77" d="${box(x - long / 2 - 3, y - high / 2 - 2, long + 6, high + 6, high / 2 + 3)}"/><path fill="#34243333" d="${box(x - long / 2 - 2, y - high / 2 - 2, long + 4, high + 4, high / 2 + 2)}"/>`;
   const under = (name, [x, y]) => word(name, x, y + at.under, "14.7px/1 'Lab Moulded'", "var(--groove, #462f91)", { anchor: "middle", spacing: .44, shadow: ["var(--shine, #a288e4)", .6, .8] });
@@ -26,7 +26,6 @@ export function frontArt({ form, size: [long, high], outline, cuts, edges, shell
     halo(select), halo(start), ...holes.map(dot),
     ...blind.map((at) => `<g opacity=".4">${dot(at)}</g><circle cx="${at[0]}" cy="${at[1]}" r="2.5" fill="color-mix(in srgb, var(--hole, #24194f) 40%, var(--case))"/>`),
     verge(outline, outline), depths(outline, cuts), sheen(outline, form === "wide" ? [700, 300] : [358, 612]),
-    flush(lens), edges,
     // A sideways lens has no room above the screen, so a print from there joins the case.
     form === "wide" ? badge(print ?? prints?.lens?.top, [530, 16, 158, 80], prints?.badge) : !print ? "" : form === "real" ? onRealLayout("cgb", print) : print,
     word("▲ COMM.", ...at.comm, "900 10px/1 'Space Grotesk', sans-serif", PRINT, { spacing: .6 }),
@@ -42,7 +41,7 @@ export function lensArt({ form, box: area, path, shell, lamp: [lx, ly], window: 
   const ink = "var(--lettering)";
   return [
     streaks(path, area, [["#ffffff10", 0, .17], ["#ffffff09", .21, .28]]),
-    rim(path, ["#ffffff30", 5], ["#201c3750", 6]), flush(path),
+    rim(path, ["#ffffff30", 5], ["#201c3750", 6]),
     ...prints.map(([side, art]) => `<g transform="translate(${side === "right" ? bx + area[2] - 318 * size : bx} ${by}) scale(${size})">${art}</g>`),
     `<circle cx="${lx}" cy="${ly + 1}" r="6" fill="#ffffff75"/><circle cx="${lx}" cy="${ly}" r="6" fill="#37253c"/>`,
     LAMP_ON_BALL.includes(shell) ? "" : word("❯❯❯", lx + 8.3, ly + 3, "900 8px/1 sans-serif", ink) + word("POWER", lx - 1.7, ly + 16.8, `800 7.5px/1 ${ARIAL}`, ink),
@@ -78,10 +77,18 @@ export const collar = (long, deep) => {
   const x = long / 2, y = deep / 2;
   return pressed(`M${-x - 7} ${-y}V${y - 10}Q${-x - 6} ${y + 3} ${9 - x} ${y + 3}H${x - 9}Q${x + 6} ${y + 3} ${x + 7} ${y - 10}V${-y}`);
 };
-// The names lie in a row 21 units back.
+// The parting line is 30 back. Shapes are from Nintendo's drawings (USD416291, figs 2 and 3)
+// and straight photographs of both sides (Charles Cros collection, on Wikimedia Commons).
+// The slab along each side stands proud of the back, up to 59 deep, but for a gap at the
+// sockets and wheels.
+const LINE = 30, SLAB = 59;
+const step = (from, to) => bar(-SLAB - .75, from, 1.5, to - from, "var(--edge)") + bar(-SLAB + .75, from, 1.5, to - from, SHINE);
 export const sideArt = {
-  left: ({ link: [ly, lz], volume: [vy, vz] }) => grips
+  left: ({ link: [ly, lz], volume: [vy] }) => grips + step(93, 118) + step(246, 594)
     + `<path fill="var(--edge)" d="${box(-39, 22, 18, 20, 5)}"/>`
-    + onSide("left", ly, lz, collar(48, 27) + moulded("EXT.", 50, -21 - lz)) + onSide("left", vy, vz, moulded("VOL.", 54, -21 - vz, true)),
-  right: ({ power: [y, z] }) => grips + onSide("right", y, z, moulded("OFF • ON", 0, -16 - z)),
+    // A round of the back is let in behind the link socket, as far as the slab stands out.
+    + onSide("left", ly, 0, pressed(`M-37 ${SLAB}A41.5 41.5 0 0 0 34 ${SLAB}V${LINE}`)) + onSide("left", ly, lz, moulded("EXT.", 50, lz + LINE - 9.5))
+    + onSide("left", vy - 4, 0, pressed(`M27.5 ${LINE}V${SLAB}`) + moulded("VOL.", 55, LINE - 9.5, true)),
+  right: ({ power: [y] }) => grips + step(93, 131) + step(204, 594)
+    + onSide("right", y, 0, inset(`M-36 ${SLAB}V17Q-36 12.5 -31.5 12.5H31.5Q36 12.5 36 17V${SLAB}`) + raised("OFF •", -18, 24.5) + raised("• ON", 21, 24.5)),
 };

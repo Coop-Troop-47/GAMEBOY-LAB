@@ -57,13 +57,19 @@ export const box = (x, y, width, height, r = 3) =>
 export const pressed = (d) => `<path d="${d}" transform="translate(0 1)" fill="none" stroke="var(--shine)" stroke-width="1.5"/>
   <path d="${d}" fill="none" stroke="var(--edge)" stroke-width="1.5"/>`;
 
-const NAME = "700 10px/1 var(--font-mono)", NAME_INK = "color-mix(in srgb, var(--case), #151428 46%)";
-// Names are moulded into the plastic, not printed on it. The word for the volume wheel is
+const NAME_INK = "color-mix(in srgb, var(--case), #151428 46%)", RAISED = "var(--shine)";
+// Names are moulded into the plastic, not printed on it.
+export const raised = (text, x, y, size = 10, spacing = 0) =>
+  word(text, x, y, `700 ${size}px/1 var(--font-mono)`, NAME_INK, { anchor: "middle", spacing, shadow: [RAISED, 0, .8] });
+export const raisedLine = (d, thick = 1.2) => `<path fill="none" stroke="${RAISED}" stroke-width="${thick}" transform="translate(0 .8)" d="${d}"/><path fill="none" stroke="${NAME_INK}" stroke-width="${thick}" d="${d}"/>`;
+// A smooth panel let into the grain of the case, open along the parting line.
+export const inset = (d) => `<path d="${d}Z" fill="var(--edge)" opacity=".18"/>${pressed(d)}`;
+// A name on a tab that stands on the parting line. The word for the volume wheel is
 // followed by the wedge that grows with it.
 export const moulded = (label, tab, y, wedge = false) => {
-  const plate = tab ? `<path fill="var(--name-plate, none)" d="${box(-tab / 2, y - 8.5, tab, 17)}"/>${pressed(box(-tab / 2, y - 8.5, tab, 17))}` : "";
-  return plate + word(label, wedge ? -9 : 0, y + 3.5, NAME, NAME_INK, { anchor: "middle", shadow: ["var(--shine)", 0, .8] })
-    + (wedge ? `<path fill="${NAME_INK}" d="M5 ${y + 4}H20V${y - 4}Z"/>` : "");
+  const x = tab / 2, foot = y + 9.5, d = `M${-x} ${foot}V${y - 3}Q${-x} ${y - 9} ${6 - x} ${y - 9}H${x - 6}Q${x} ${y - 9} ${x} ${y - 3}V${foot}`;
+  const plate = tab ? `<path fill="var(--name-plate, none)" d="${d}Z"/>${pressed(d)}` : "";
+  return plate + raised(label, wedge ? -9 : 0, y + 3.5) + (wedge ? raisedLine(`M4 ${y + 3.4}H20V${y - 3.6}Z`) : "");
 };
 // Side art is drawn as you'd see it with the front of the console upwards, then laid on
 // the wall: [z, y] is what the wall's own coordinates are.
@@ -73,8 +79,6 @@ export const onSide = (side, y, z, markup) =>
 // Everything on the back is drawn as it is read, then turned over.
 export const reversed = (width, markup) => `<g transform="matrix(-1 0 0 1 ${width} 0)">${markup}</g>`;
 
-// The ink round a part that sits flush in the case, half on the part and half on the case.
-export const flush = (path) => `<path fill="none" stroke="var(--pen, #1a1b24)" stroke-width="2" d="${path}"/>`;
 // A sideways case has its print in the clear space above the buttons.
 export const badge = (print, box, view, align = "") => (print
   ? `<svg x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" viewBox="${view}"${align}>${print}</svg>` : "");

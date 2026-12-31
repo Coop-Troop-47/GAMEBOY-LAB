@@ -1,4 +1,3 @@
-import { SHOULDER } from "./camera";
 import { facing, fill, inset, loopsOf } from "./outline";
 
 // Every solid is a list of triangles: nine numbers for the corners and nine for the
@@ -12,7 +11,7 @@ const unit = (a) => {
 };
 
 function builder() {
-  const points = [], normals = [], plain = new Set(), level = new Set(), lip = new Set(), bare = new Set();
+  const points = [], normals = [], plain = new Set(), level = new Set(), lip = new Set(), filled = new Set();
   // Corners are put in order by the way they face, so callers needn't mind the winding.
   function triangle(a, b, c, na, nb, nc) {
     const flat = crossed(minus(b, a), minus(c, a));
@@ -23,7 +22,7 @@ function builder() {
     normals.push(na[0], na[1], na[2], nb[0], nb[1], nb[2], nc[0], nc[1], nc[2]);
   }
   return {
-    points, normals, plain, level, lip, bare, triangle,
+    points, normals, plain, level, lip, filled, triangle,
     quad(a, b, c, d, na, nb, nc, nd) {
       triangle(a, b, c, na, nb, nc);
       triangle(a, c, d, na, nc, nd);
@@ -68,7 +67,7 @@ function plate({ path, z: [back, front], holes = [], round = 0, dish = 0, pocket
   cut.forEach((loop, i) => {
     const from = out.points.length / 9;
     walls(loop, [[0, back, 0], [0, front, 0]]);
-    if (inner[i][1]) for (let t = from; t < out.points.length / 9; t++) out.plain.add(t);
+    for (let t = from; t < out.points.length / 9; t++) (inner[i][1] ? out.plain : out.level).add(t);
   });
   const hollow = pocket && facing(loopsOf(pocket.path)[0], true);
   if (pocket) walls(hollow, pocket.face === "back" ? [[0, back, 0], [0, pocket.floor, 0]] : [[0, pocket.floor, 0], [0, front, 0]]);
@@ -196,11 +195,11 @@ function sweep({ points, radius, width, thick }) {
 // Faces are lists of points, wound clockwise as seen from outside. `ways` gives each
 // point its own facing where the surface is curved. The faces numbered in `plain` get no
 // ink along any of their edges, and those in `level` none where they meet each other.
-// Those in `bare` take it off whatever they touch, too.
-// Those in `lip` are the walls of a case, which keep theirs.
-function mesh({ points, faces, ways, plain = [], level = [], lip = [], bare = [], loose = false }) {
+// Those in `lip` are the walls of a case, which keep theirs, and those in `filled` line a
+// hole with something in it.
+function mesh({ points, faces, ways, plain = [], level = [], lip = [], filled = [], loose = false }) {
   const out = Object.assign(builder(), { loose });
-  const marks = [[plain, out.plain], [level, out.level], [lip, out.lip], [bare, out.bare]].filter(([list]) => list.length).map(([list, own]) => [new Set(list), own]);
+  const marks = [[plain, out.plain], [level, out.level], [lip, out.lip], [filled, out.filled]].filter(([list]) => list.length).map(([list, own]) => [new Set(list), own]);
   faces.forEach((face, number) => {
     const from = out.points.length / 9;
     for (let i = 2; i < face.length; i++) {
@@ -212,18 +211,18 @@ function mesh({ points, faces, ways, plain = [], level = [], lip = [], bare = []
   return out;
 }
 
+// Away from the light.
+const SHADE = [.6, .8, 0];
 const SHAPES = { plate, lathe, sweep, mesh };
 
-// Which walls look down at all.
-const UNDER = 0.02;
-
-// Where two triangles meet, with the way each one faces. An edge is drawn when only one
-// of them is towards the player, or where the surface breaks and creases are wanted. Its
-// last number says which: 1 for a crease, 3 for the end of a groove, -1 for where the two
-// halves of a case meet or a socket opens in its underside, -6 for what only shows on a loose
-// part, and 0 for the rest.
-function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
-  const known = new Map(), columns = new Map(), out = [], steps = [];
+// Where two triangles meet, with the way each one faces. Three kinds of edge get ink. An
+// `outline` shows wherever only one of its sides is towards the player, whatever the angle.
+// `rims` are lines that are always there, round every opening and along the sharp edges of
+// parts with a crease. `seats` go round the holes that something else fills. The last number
+// of an outline's edge is 2 for what only shows on a loose part, 3 for the edge of an
+// opening, which only needs it where that is the outside of the whole model, or 0.
+function edgesOf({ points, normals, plain, level, lip, filled, loose }, crease) {
+  const known = new Map(), columns = new Map(), outline = [], rims = [], seats = [];
   // Corners are the same one if they are within a 500th of a unit.
   let count = 0;
   const id = (i) => {
@@ -239,7 +238,7 @@ function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
     const corners = [t, t + 3, t + 6];
     const flat = unit(crossed(minus(take(points, t + 3), take(points, t)), minus(take(points, t + 6), take(points, t))));
     const names = corners.map(id), face = t / 9;
-    const marks = { plain: plain.has(face), level: level.has(face), lip: lip.has(face), bare: bare.has(face) };
+    const marks = { plain: plain.has(face), level: level.has(face), lip: lip.has(face), filled: filled.has(face) };
     for (let e = 0; e < 3; e++) {
       const f = (e + 1) % 3;
       if (names[e] === names[f]) continue;
@@ -253,49 +252,35 @@ function edgesOf({ points, normals, plain, level, lip, bare, loose }) {
         continue;
       }
       known.delete(key);
-      if (mine.bare || other.bare) {
-        if (mine.a[2] === mine.b[2]) steps.push(mine);
+      const bend = dot(other.flat, flat), edge = [...mine.a, ...mine.b, ...other.flat, ...flat];
+      if (bend > 0.99999) continue;
+      if (mine.filled || other.filled) {
+        if (mine.filled !== other.filled) seats.push(...edge, 1);
         continue;
       }
       if ((mine.plain || other.plain) && !mine.lip && !other.lip) {
-        if (loose && dot(other.flat, flat) < 0.99999) out.push(...mine.a, ...mine.b, ...other.flat, ...flat, -6);
+        if (loose) outline.push(...edge, 2);
         continue;
       }
-      const wall = mine.lip ? mine : other;
-      const isLevel = mine.level && other.level;
-      if ((mine.lip && other.lip || isLevel && wall.lip) && Math.max(flat[1], other.flat[1]) > .9 && dot(other.flat, flat) < .8) {
-        out.push(...mine.a, ...mine.b, ...other.flat, ...flat, -1);
+      // An underside counts as the lining of its sockets.
+      const isUnder = (mine.lip || other.lip) && Math.max(flat[1], other.flat[1]) > .9 && bend < .8;
+      if (mine.level && other.level && !isUnder) continue;
+      if (mine.level !== other.level || mine.level) {
+        rims.push(...edge, 1);
+        outline.push(...edge, 3);
         continue;
       }
-      if (mine.lip !== other.lip && (wall.level || wall.flat[1] > UNDER)) {
-        out.push(...mine.a, ...mine.b, ...other.flat, ...flat, wall.level ? 3 : 0);
-        continue;
-      }
-      if (dot(other.flat, flat) > 0.99999 || isLevel) continue;
       const sharp = dot(other.na, mine.na) < 0.8 && dot(other.nb, mine.nb) < 0.8;
-      out.push(...mine.a, ...mine.b, ...other.flat, ...flat, sharp ? 1 : 0);
+      outline.push(...edge, 0);
+      if (sharp && crease) rims.push(...edge, 1);
     }
   }
-  // An edge with nothing on its other side always shows.
-  for (const { a, b, flat, plain: unlined, bare: ledge, level: groove, lip: wall } of known.values()) {
-    if (ledge) steps.push({ a, b });
-    else if (!unlined) out.push(...a, ...b, ...flat, ...flat.map((n) => -n), (wall && groove) || (lip.size && flat[1] > UNDER) ? -1 : 0);
+  // An edge with nothing on its other side is an outline from everywhere, but the inner
+  // end of a lining is only where it stops.
+  for (const { a, b, flat, plain: unlined, filled: within, level: lining, lip: wall } of known.values()) {
+    if (!unlined && !within && !(lining && wall)) outline.push(...a, ...b, ...flat, ...flat.map((n) => -n), 0);
   }
-  // The short side of a nick shows whenever the outline it joins does. Square on, only the
-  // front of a nick has ink: the camera sees a little of its upper side, right to the back.
-  const met = (p, i) => Math.abs(p[0] - out[i]) < .01 && Math.hypot(p[0] - out[i], p[1] - out[i + 1], p[2] - out[i + 2]) < .01;
-  for (let end = out.length, k = 0; k < steps.length; k++) {
-    const { a, b } = steps[k], behind = a[2] < -SHOULDER;
-    let joined = false;
-    for (let i = 0; i < end; i += EDGE_SIZE) {
-      const kind = out[i + 12];
-      if ((kind !== 0 && kind !== 1 && kind !== -2) || !(met(a, i) || met(b, i) || met(a, i + 3) || met(b, i + 3))) continue;
-      if (!joined) out.push(...a, ...b, ...out.slice(i + 6, i + 12), behind ? -4 : 4);
-      joined = true;
-      if (behind && !out[i + 12]) out[i + 12] = -2;
-    }
-  }
-  return out;
+  return { outline: new Float32Array(outline), rims: new Float32Array(rims), seats: new Float32Array(seats) };
 }
 export const EDGE_SIZE = 13;
 
@@ -314,8 +299,13 @@ export function solidOf(part) {
   if (!kind) throw new Error(`Part ${part.id} has no shape`);
   // A shape that takes a while to work out comes as a function.
   const shape = part[kind], solid = SHAPES[kind](typeof shape === "function" ? shape() : shape);
+  // The openings in a case's walls are in shade all the way round, however bright its front is.
+  const shaded = [...solid.level].filter((face) => solid.lip.has(face)), normals = new Float32Array(solid.normals);
+  for (const face of shaded) for (let corner = 0; corner < 3; corner++) normals.set(SHADE, face * 9 + corner * 3);
   return {
-    points: new Float32Array(solid.points), normals: new Float32Array(solid.normals),
-    edges: new Float32Array(part.ink === false ? [] : edgesOf(solid)),
+    points: new Float32Array(solid.points), normals,
+    // The linings of its holes, which no art lands on.
+    linings: solid.loose ? null : new Set([...solid.plain, ...solid.filled, ...shaded]),
+    ...(part.ink === false ? { outline: new Float32Array(), rims: new Float32Array(), seats: new Float32Array() } : edgesOf(solid, part.crease)),
   };
 }

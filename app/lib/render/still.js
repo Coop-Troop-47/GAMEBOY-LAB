@@ -38,7 +38,7 @@ export function showStill(handheld, home, canvas, parts) {
     for (const { part, path } of layers) {
       const [x = 0, y = 0] = part.at ?? [], weight = weightOf(part, [[0, Infinity]]);
       ink.strokeStyle = css(INK);
-      ink.lineWidth = weight;
+      ink.lineWidth = weight * 2;
       if (weight) ink.stroke(path);
       ink.fillStyle = ink.strokeStyle = css(part.colour);
       // Closes the hairs between its triangles.

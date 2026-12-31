@@ -1,8 +1,7 @@
 import { FRAME, KNUCKLE, armPieces, solveArms } from "../robotArms";
 import { valuesAt } from "../timeline";
 import { areaOf, paintArt } from "./art";
-import { landingOf, lensOf, restOf, SHOULDER } from "./camera";
-import { tuck } from "./console";
+import { landingOf, lensOf, poseOf } from "./camera";
 import { move, recede, size, still, times, turnX, turnY, turnZ } from "./matrix";
 import { endsOf, sizeTo } from "./stage";
 
@@ -146,7 +145,7 @@ export function openConsole(view, frame) {
   const lcd = frame.getBoundingClientRect();
   const density = window.devicePixelRatio || 1;
   const { stage, canvas, items, home, line, giveBack } = view.lend(scale * density, [bounds.left * density, bounds.top * density]);
-  const room = { width, height, bounds, scale };
+  const room = { width, height, bounds, scale }, atRest = poseOf({}, { width, height, side });
   const groups = Map.groupBy(items.filter(({ part }) => !part.live && part.id !== "screen-surround"), ({ part }) => part.group);
   const pieces = new Map([...groups].map(([group, list]) => [group, pieceOf(group, list, room)]));
   function shakenBy(time) {
@@ -166,8 +165,8 @@ export function openConsole(view, frame) {
 
   const roundness = parseFloat(window.getComputedStyle(frame).borderTopLeftRadius) / frame.offsetWidth || 0;
   const isClear = items.some(({ part, colour }) => part.id === "case-front" && colour[3] < 1);
-  // Loose, the glass slides right behind the lens, over the posts. Lying still, its surround laps over the edge.
-  const glass = piece("lens").rear - .5, flush = piece("lens").front + 1;
+  // The glass slides right behind the lens, over the posts.
+  const glass = piece("lens").rear - .5;
   const shell = items.find(({ part }) => part.outline).part.outline;
   let arms = [], textures = [], cloakroom = null, shadow = null, clock = null, frameId = 0, start = bounds;
 
@@ -192,8 +191,6 @@ export function openConsole(view, frame) {
     shadow = { texture: stage.picture(sheet), area };
   }
 
-  // In the console the buttons have the finest line. Out of it, they have the same as any part.
-  const inkOf = (each, time) => (BUTTONS.includes(each.group) ? 1 + each.out(time) : 1);
   const frameAt = ({ tracks }, time) => Math.min(tracks.length - 1, Math.round(time / FRAME));
 
   // How far towards the player each piece has to come so that it is in front of whatever is
@@ -274,7 +271,7 @@ export function openConsole(view, frame) {
     const page = times(move(now.left - start.left * zoom, now.top - start.top * zoom), size(zoom));
     const seen = (view, by = 0) => times(sight, move(0, 0, by), view);
     const desk = times(page, move(bounds.left, bounds.top), size(scale, scale));
-    const base = times(desk, stand.matrix(time), restOf(side));
+    const base = times(desk, stand.matrix(time), atRest);
     const shaken = times(base, shakenBy(time));
     const places = new Map([...pieces.values()].map((each) => [each, times(SHAKEN.test(each.group) && each.isHome(time) ? shaken : base, each.matrix(time))]));
     // The ribbon is joined to the first board.
@@ -285,28 +282,20 @@ export function openConsole(view, frame) {
     // LCD leaves a gap. It follows each jolt a little late.
     const isShut = !isClear && [stand, piece("face"), piece("lens")].every((each) => each.isHome(time))
       && stand.isHome(Math.max(0, time - 100));
-    const apart = piece("face").out(time);
     for (const item of items) {
       // The screws under the battery door may still be on their way.
       item.hidden = isShut && item.part.layer === "inside" && pieces.get(item.part.group).isHome(time);
-      // Open, each half of the case has an edge of its own, and the back is as deep as what
-      // lies in it.
-      if (item.part.layer === "case") Object.assign(item, { lip: (1 - apart) ** 6, level: [SHOULDER - side, 1 - apart, item.part.ledge ?? 0] });
     }
-    // Wheels and ports come out to where they really are as their board leaves.
-    for (const each of pieces.values()) for (const item of each.items) tuck(item, 1 - each.out(time));
-    const isSeated = [stand, piece("lens")].every((each) => each.isHome(time))
-      && ["left", "top", "width"].every((name) => Math.abs(screen[name] - lcd[name]) < .01) && Math.abs(Math.sin(screen.roll * Math.PI / 180)) < 1e-4;
-    const low = isSeated ? flush : glass, isLoose = time < seated || time >= freed;
-    const lcdAt = times(page, move(screen.left + screen.width / 2, screen.top + screen.height / 2, low), turnZ(screen.roll));
+    const isLoose = time < seated || time >= freed;
+    const lcdAt = times(page, move(screen.left + screen.width / 2, screen.top + screen.height / 2, glass), turnZ(screen.roll));
     // A hair inside its edge, so nothing shows between them.
     const across = [screen.width, screen.height].map((n) => n - 1 / density);
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => landingOf(lcdAt, [x * across[0] / 2, y * across[1] / 2, 0]));
-    const lcdBox = [...[0, 1].map((i) => [Math.min(...corners.map((at) => at[i])), Math.max(...corners.map((at) => at[i]))]), [low, low]];
+    const lcdBox = [...[0, 1].map((i) => [Math.min(...corners.map((at) => at[i])), Math.max(...corners.map((at) => at[i]))]), [glass, glass]];
     const { lifts, screen: up, nearness, desk: deep } = stack(time, places, lcdBox, isLoose);
     stage.draw(
       [...pieces.values()].filter((each) => !each.isGone(time))
-        .map((each) => ({ parts: each.items, view: seen(places.get(each), lifts.get(each)), ink: scale * zoom * density * inkOf(each, time), loose: each.out(time), line, over: OVER.has(each.group) })),
+        .map((each) => ({ parts: each.items, view: seen(places.get(each), lifts.get(each)), ink: scale * zoom * density, loose: each.out(time), line, over: OVER.has(each.group) })),
       [...shadowAt(time, desk, deep), ...handsAt(time, page, nearness)].map((card) => ({ ...card, view: seen(card.view) })),
       {
         view: seen(lcdAt, up),

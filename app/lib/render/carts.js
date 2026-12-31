@@ -1,11 +1,11 @@
 import { backArt, flatCartridge, labelBox, saveArt } from "../cartArt";
 import { toneOf } from "../cartPlastic";
 import { shellPath } from "../cartShell";
-import { DEPTH, HEIGHT, WIDTH, backFace, cartridgeModel, classOf } from "../models/cartridge";
+import { DEPTH, HEIGHT, WIDTH, backFace, cartridgeModel, classOf, seated } from "../models/cartridge";
 import { colourOf, isLoaded, loadPicture, onOnePalette, paintArt } from "./art";
-import { lensOf } from "./camera";
+import { DISTANCE, EYE, lensOf, restingAt } from "./camera";
 import { INK } from "./ink";
-import { move, recede, size, squareOn, times, turnY } from "./matrix";
+import { move, recede, size, times, turnY } from "./matrix";
 import { solidOnce } from "./solids";
 import { returnStage, sizeTo, takeStage } from "./stage";
 
@@ -16,10 +16,6 @@ export const PERSPECTIVE = 1200;
 
 // From a cartridge's own units to a box `width` wide about its middle.
 export const cartIn = (width) => times(size(width / WIDTH, width / WIDTH, width / WIDTH), move(-WIDTH / 2, -HEIGHT / 2, DEPTH / 2));
-
-// How square on it is, turned this far round and tipped this far over. A quarter of the way
-// to its side it has all of its perspective back.
-export const facing = (yaw, pitch = 0) => (Math.cos(yaw * Math.PI / 180) * Math.cos(pitch * Math.PI / 180)) ** 40;
 
 const SHEEN = `<linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="28" y1="292" x2="544" y2="532">
   <stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/>
@@ -104,6 +100,19 @@ function scaleOf(node) {
   return rig.getBoundingClientRect().width / (rig.offsetWidth || 1) * (window.devicePixelRatio || 1);
 }
 
+// Where a console's cartridge shows on the page, in the console's units, and where it is seen
+// from: how far below its top edge and how far off, against its own width there.
+export function slotOf(model, { width, height }) {
+  const { width: across, rise, deep } = seated(model, width > height), { scale, to } = restingAt(deep, { width, height });
+  return { width: across * scale, top: to([0, -rise])[1], eye: (height * EYE + rise) / across, away: (DISTANCE + deep) / across };
+}
+function sightOf(node) {
+  const size = node.closest(".console-wrap");
+  if (!size) return null;
+  const style = window.getComputedStyle(size), [width, height] = ["width", "height"].map((name) => parseFloat(style.getPropertyValue(`--shell-base-${name}`)));
+  return slotOf(size.classList.contains("model-cgb") ? "cgb" : "dmg", { width, height });
+}
+
 function paint(node) {
   const seen = worn.get(node), { look, angle } = seen;
   const scale = scaleOf(node), pixels = scale * node.clientWidth, k = pixels / WIDTH;
@@ -134,11 +143,13 @@ function paint(node) {
     bench.sets.delete(oldest);
   }
   sizeTo(canvas, w, h);
-  // Turned either way, its face lies in the page at the size it is drawn.
+  // Turned either way, its near face lies in the page at the size it is drawn, seen from
+  // where the console is, so that it looks just as it does in the console's own drawing.
+  const { eye, away } = seen.sight = sightOf(node) ?? seen.sight ?? { eye: HEIGHT / WIDTH / 2, away: PERSPECTIVE * scale / pixels };
   stage.draw([{
     parts: items, ink: bench.ink(pixels), line,
-    view: times(lensOf(1, [room, room], w, h), move(pixels / 2, tall / 2), recede(PERSPECTIVE * scale), move(0, 0, -DEPTH / 2 * k),
-      squareOn(facing(angle), DEPTH / 2 * k, PERSPECTIVE * scale + DEPTH / 2 * k), turnY(angle), cartIn(pixels)),
+    view: times(lensOf(1, [room, room], w, h), move(pixels / 2, eye * pixels), recede(away * pixels), move(0, tall / 2 - eye * pixels, -DEPTH / 2 * k),
+      turnY(angle), cartIn(pixels)),
   }]);
   ink.drawImage(canvas, 0, 0);
   if (stage.gl.isContextLost()) seen.shown = null;
@@ -155,6 +166,7 @@ function settle(node) {
 export function showCart(node, look, angle) {
   const { sheet, shown } = worn.get(node) ?? {}, view = { look, angle, sheet, shown };
   worn.set(node, view);
+  node.dataset.yaw = angle;
   // It may be turned at once, so it is painted when whoever asked has finished.
   if (!due.has(node)) window.queueMicrotask(() => settle(node));
   due.add(node);
@@ -163,6 +175,7 @@ export function showCart(node, look, angle) {
 export function turnCart(node, angle) {
   if (!worn.has(node)) return;
   worn.get(node).angle = angle;
+  node.dataset.yaw = angle;
   if (!due.has(node)) paint(node);
 }
 // Paints it again if it has changed size.

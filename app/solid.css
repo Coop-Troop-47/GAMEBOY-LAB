@@ -33,9 +33,12 @@
   position: absolute;
   overflow: visible;
 }
-/* While it turns, the picture is on the solid console's own screen. */
-.device-rig[data-turning] .handheld .screen-frame {
-  opacity: 0;
+/* The live screen is behind the drawing, which has a hole for it. See render/console.js. */
+.handheld .display-bezel {
+  z-index: -1;
+}
+.device-rig[data-turning] .screen-frame {
+  transform-origin: 0 0;
 }
 .device-rig[data-held] {
   cursor: grabbing;

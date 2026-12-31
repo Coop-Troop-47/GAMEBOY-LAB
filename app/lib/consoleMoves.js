@@ -1,4 +1,4 @@
-import { BACK, turnCartridge } from "./turnCartridge";
+import { BACK, clearOfSlot, turnCartridge } from "./turnCartridge";
 import { playAlong, playSound } from "./deskSounds";
 import { swing } from "./mover";
 import { HAND_LENGTH, restGrip } from "./robotArms";
@@ -506,12 +506,14 @@ export function takeApart(parts, target) {
       [start + 730, at({ x: x * 2.2, y: below, r: spun * 3, s: 1.32, tip: BUTTON_TUMBLES[index] })],
     ]));
   });
-  // The hands jerk the console down, and the cartridge stays up and flies out.
+  // The hands jerk the console down, and the cartridge pops straight up out of its slot
+  // before the wrench tips the case. Only then does it fly off and turn.
   if (cartridge) {
+    const out = HOLD + 130;
     animations.push(run(cartridge, [
-      [HOLD + 20, REST, "in"], [285, at({ y: -34 }), "linear"], [600, at({ x: 60, y: above, r: 34 })],
+      [HOLD, REST, "out"], [out, at({ y: -clearOfSlot(cartridge) - 40 }), "linear"], [600, at({ x: 60, y: above, r: 34 })],
     ]));
-    const turn = turnCartridge(cartridge, BACK, BACK * 2, { delay: HOLD + 20, duration: 400 });
+    const turn = turnCartridge(cartridge, BACK, BACK * 2, { delay: out, duration: 270 });
     if (turn) animations.push(turn);
   }
 
@@ -671,18 +673,20 @@ export function putTogether(parts, source, looseCartridge) {
     // Clear the far corner even at the largest screen-only scale.
     const clearance = Math.hypot(width, height) / 2 - height / 2 + 32;
     const hidden = Number(looseCartridge.dataset.hiddenBottom);
+    // It comes straight up until none of it is behind the screen, and only then turns.
+    const lifted = Number(looseCartridge.dataset.inSlot) + 16;
     if (hidden > 0) animations.push(animate(cart, duration, [
-      [210, { cut: hidden }], [380, { cut: 0 }],
+      [210, { cut: hidden }, "in"], [380, { cut: 0 }],
     ], ({ cut }) => ({ clipPath: `inset(-5% -5% ${cut}px)` })));
     animations.push(cartridge
       // It flies out when the hands jerk the LCD down.
       ? run(cart, [
-        [210, REST, "in"], [270, at({ y: -30 }), "linear"], [560, at({ x: 50, y: -bottom - clearance, r: 30 })],
+        [210, REST, "in"], [380, at({ y: -lifted }), "linear"], [620, at({ x: 50, y: -bottom - clearance - lifted, r: 30 })],
       ])
       // With its animation off, tuck it behind the LCD. The board brings it back.
       : run(cart, [[0, { x: 0, y: 0, opacity: 1 }, "in"], [120, { x: 0, y: 40, opacity: 1 }], [121, { x: 0, y: 40, opacity: 0 }]],
         ({ y, opacity }) => ({ translate: `0 ${y}px`, opacity })));
-    const turn = cartridge && turnCartridge(cart, BACK, BACK * 2, { delay: 210, duration: 350 });
+    const turn = cartridge && turnCartridge(cart, BACK, BACK * 2, { delay: 380, duration: 240 });
     if (turn) animations.push(turn);
   }
 

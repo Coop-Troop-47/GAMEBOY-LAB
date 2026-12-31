@@ -1,14 +1,14 @@
 import { consoleInsides } from "../consoleBoards";
-import { flush, moulded, onSide, reversed, rim, word } from "./art";
+import { moulded, onSide, reversed, rim, word } from "./art";
 import { collar as cgbCollar, frontArt as cgbFront, LAMP_ON_BALL, lensArt as cgbLens } from "./cgbPrints";
 import { collar as dmgCollar, bar, DOOR, frontArt as dmgFront, lensArt as dmgLens, scoop, seam, well } from "./dmgPrints";
-import { button, CASE_SCREWS, CGB_PAD, CGB_TONES, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, MM, rubber, screw, wellsOf } from "./controls";
-import { board, boardPosts, casePosts, cells, mat } from "./insides";
+import { button, CASE_SCREWS, CGB_PAD, CGB_TONES, DMG_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, linkSocket, MM, rubber, screw, wellsOf, wheel } from "./controls";
+import { AMBER, board, boardPosts, casePosts, cells, mat, WHITE } from "./insides";
 import { blocks, caseBack, caseFront, circle, cross, facing, lensPath, mouth, panel, pill, rect, slotIn } from "./solid";
 
 // Both consoles in the sideways case of a phone held flat. No real console has this
 // shape, so its depths are our own: half as deep as a Game Boy, with the seam half way.
-const WIDTH = 700, HEIGHT = 300, SIDE = 78, SEAM = 39, GLASS = -13, DEEP = 17;
+const WIDTH = 700, HEIGHT = 300, SIDE = 88, SEAM = 39, GLASS = -13, DEEP = 17;
 const HATCH = { x: [220, 480], y: [156, 268], notch: { x: [332, 368], y: [144, 156] } };
 const SLOT = { from: 223, to: 477, foot: 109, floor: 48 };
 // The front board, the Game Boy's second one behind it, and the batteries.
@@ -53,10 +53,10 @@ function insides(model, at) {
     inside("lcd-frame", back, at.trim, { plate: { path: middle([x, y, width + 26, height + 22], 3), z: [-FRONT, GLASS - 3.1] } }),
     // The Game Boy's ribbon joins its boards. The Color's folds over the top of its one.
     ...(rear ? [
-      inside("ribbon", "ribbon", "#f4f1e8", { sweep: { points: [[350, 200, -31.8], [350, 208, -32.4], [350, 211, -34.5], [350, 208, -37.5], [350, 198, -40]], width: 132, thick: 1 } }, { sides: "#d5d0c2", root: [350, 200, -31.8] }),
+      inside("ribbon", "ribbon", "#f4f1e8", { sweep: { points: [[350, 200, -31.8], [350, 208, -32.4], [350, 211, -34.5], [350, 208, -37.5], [350, 198, -40]], width: 132, thick: 1 } }, { sides: "#d5d0c2", art: WHITE([350, 196, 213, -41]), root: [350, 200, -31.8] }),
       inside("ribbon-socket", "main-board", "#efe6d3", { plate: { path: rect(278, 176, 144, 12, 2), z: [-42, -REAR - THICK] } }),
     ] : [
-      inside("ribbon", "ribbon", "#e8923a", { sweep: { points: [[350, 34, -22], [350, 22, -23], [350, 17, -26], [350, 17, -30], [350, 22, -33], [350, 36, -33]], width: 128, thick: 1.2 } }, { sides: "#b9621f", root: [350, 34, -22] }),
+      inside("ribbon", "ribbon", "#e8923a", { sweep: { points: [[350, 34, -22], [350, 22, -23], [350, 17, -26], [350, 17, -30], [350, 22, -33], [350, 36, -33]], width: 128, thick: 1.2 } }, { sides: "#b9621f", art: AMBER([350, 15, 38, -34]), root: [350, 34, -22] }),
       inside("ribbon-socket", back, "#efe9d6", { plate: { path: rect(281, 32, 138, 16, 2), z: [-39, -31] } }),
     ]),
     ...mat("mat-dpad", [circle(px, py, 72)], [[px, py - 41, 15], [px + 41, py, 15], [px, py + 41, 15], [px - 41, py, 15], [px, py, 8]], depths, colours[0]),
@@ -89,10 +89,8 @@ export function wideParts(model, shell) {
   const [dx, dy, size] = PAD, k = size / 100;
   const pad = cross(dx, dy, 98 * k, 32 * k, 3 * k, 3 * k), pills = [SELECT, START].map((spot) => pill(...spot, ...RUBBER, at.tilt));
   const caps = [at.b, at.a].map(([x, y]) => circle(x + lean[0] / 2, y + lean[1] / 2, at.cap)), tray = at.tray && pill(...at.tray);
-  const capLines = caps.map((path) => flush(path)).join("");
-  const edges = flush(pad) + pills.map((path) => flush(path)).join("") + (tray ? "" : capLines);
   const [linkY, long, high, cut] = sockets.link, link = [linkY, -54], volume = [sockets.volume, -48], contrast = [sockets.contrast, -48], dc = [sockets.dc, -53], power = [sockets.power, -50];
-  const linkSide = dmg ? "right" : "left", linkView = dmg ? facing.right(WIDTH) : facing.left, volumeView = linkSide;
+  const linkSide = dmg ? "right" : "left", volumeView = linkSide;
   const back = caseBack({
     path: outline, profile: [[0, SIDE], [HEIGHT, SIDE]], seam: SEAM, round: 9, slot: SLOT, door: HATCH, wells: wellsOf(CASE_SCREWS.wide), width: WIDTH, height: HEIGHT,
     sideHoles: [
@@ -101,7 +99,7 @@ export function wideParts(model, shell) {
     ],
   });
   // The names lie in a row along the front half.
-  const named = (side, spot, art, name, tab, wedge) => onSide(side, ...spot, art + moulded(name, tab, -20 - spot[1], wedge));
+  const named = (side, spot, art, name, tab, wedge) => onSide(side, ...spot, art + moulded(name, tab, spot[1] + SEAM - 9.5, wedge));
   const grips = [27, 35, 43, 51].map((y) => bar(-68, y - 2, 58, 4, "var(--edge)") + bar(-68, y + .5, 58, 2, "var(--shine)")).join("");
   const walls = dmg ? {
     right: named("right", link, dmgCollar(long, high), "EXT.", 44) + named("right", volume, scoop(36, 15), "VOL", 50, true),
@@ -111,18 +109,16 @@ export function wideParts(model, shell) {
     right: grips + named("right", power, "", "OFF • ON", 0),
   };
   const sides = Object.entries(walls).map(([face, markup]) => ({ face, box: [-SIDE, 0, SIDE, HEIGHT], markup }));
-  const face = { ...at, form: "wide", outline, edges, shell, lens, cuts: [lens, pad, ...(tray ? [tray] : caps), ...pills], select: SELECT, start: START };
-  const plain = (path) => ({ path, plain: true });
+  const face = { ...at, form: "wide", outline, shell, lens, cuts: [lens, pad, ...(tray ? [tray] : caps), ...pills], select: SELECT, start: START };
+  const filled = (path) => ({ path, plain: "filled" });
   const lensMarkup = { form: "wide", path: lens, box: at.lens.box, shell, lamp: light, window: at.window };
-  const wheel = (id, [y, z], right) => ({
-    id, group: dmg ? "front-board" : "main-board", layer: "outside", at: [right ? WIDTH - 21 : 21, y, 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 44, profile: [[24, z - 5.5], [24, z + 5.5]] },
-  });
+  const dial = (id, [y, z], right) => ({ ...wheel(id, [right ? WIDTH - 25 : 25, y, 0], 24, [z - 5.5, z + 5.5], model, 44), group: dmg ? "front-board" : "main-board" });
   const main = "main-board", near = dmg ? "front-board" : main;
   return [
     {
       id: "case-front", group: "face", layer: "case", colour: "var(--film, var(--case))", clear: true, outline,
       mesh: () => caseFront({
-        path: outline, seam: SEAM, round: 3, width: WIDTH, height: HEIGHT, holes: [lens, pad, ...(tray ? [tray] : caps), ...pills].map(plain),
+        path: outline, seam: SEAM, round: 3, width: WIDTH, height: HEIGHT, holes: [lens, pad, ...(tray ? [] : caps), ...pills].map(filled).concat(tray ? { path: tray, plain: true } : []),
         sideHoles: [{ wall: "top", path: dmg ? slotIn([82, -20], 50, 22, 3) : slotIn([70, -12], 66, 16, 4) }],
       }),
       art: [{ face: "front", box: [0, 0, WIDTH, HEIGHT], markup: dmg ? dmgFront({ ...face, rubber: RUBBER }) : cgbFront({ ...face, size: RUBBER, holes: [], blind: [] }) }, ...sides],
@@ -136,29 +132,25 @@ export function wideParts(model, shell) {
     { id: "door-latch", group: "back", layer: "case", colour: DOOR, clear: true, mesh: () => panel(back.depth, { x: [338, 362], y: [146, 159], inner: -4, outer: -1.5 }) },
     ...(tray ? [{
       id: "button-tray", group: "face", layer: "case", colour: "var(--recess, #c9c2c5)", clear: true, ink: false, plate: { path: tray, z: [-10, -3], holes: caps },
-      art: [{ face: "front", box: [525, 60, 170, 170], markup: `<g transform="translate(${at.tray[0]} ${at.tray[1]}) rotate(${at.tray[4]})">${rim(pill(0, 0, at.tray[2], at.tray[3]), ["var(--groove, #a59da6)", 2, 4], ["none", 0])}</g>${capLines}` }],
+      art: [{ face: "front", box: [525, 60, 170, 170], markup: `<g transform="translate(${at.tray[0]} ${at.tray[1]}) rotate(${at.tray[4]})">${rim(pill(0, 0, at.tray[2], at.tray[3]), ["var(--groove, #a59da6)", 2, 4], ["none", 0])}</g>` }],
     }] : []),
     {
       id: "lens", layer: "outside", colour: dmg ? "var(--lens, #6a6679)" : "var(--lens, #302d40)", plate: { path: lens, z: [-5, .4], holes: [middle(at.window, dmg ? 0 : 2), { path: circle(...light, 3.9), plain: true }] },
       art: [{ face: "front", box: at.lens.box, markup: dmg ? dmgLens(lensMarkup) : cgbLens(lensMarkup) }, lampGlow(light)],
     },
-    { id: "screen", layer: "outside", live: true, colour: "#0d0f13", plate: { path: middle([at.window[0], at.window[1], ...at.picture]), z: [GLASS - .4, GLASS] } },
+    { id: "screen", layer: "outside", live: true, ink: false, colour: "#0d0f13", plate: { path: middle([at.window[0], at.window[1], ...at.picture]), z: [GLASS - .4, GLASS] } },
     { id: "screen-surround", group: near, layer: "outside", colour: dmg ? "#121719" : "#0d0f13", plate: { path: middle([at.window[0], at.window[1], at.picture[0] + 60, at.picture[1] + 50]), z: [GLASS - 3, GLASS - .4] } },
     ...[lamp(light), ...lampLegs(light, -FRONT)].map((part) => ({ ...part, group: near })), ...insides(model, at),
     dpad(PAD, at.pad, DEEP, !dmg),
     button("b", at.b, at.cap, lean, at.tones, DEEP, at.letter), button("a", at.a, at.cap, lean, at.tones, DEEP, at.letter),
     rubber("select", SELECT, [...RUBBER, at.tilt], at.lift, at.rubber, DEEP), rubber("start", START, [...RUBBER, at.tilt], at.lift, at.rubber, DEEP),
-    wheel("volume", volume, dmg), ...(dmg ? [wheel("contrast", contrast, false)] : []),
+    dial("volume", volume, dmg), ...(dmg ? [dial("contrast", contrast, false)] : []),
     {
-      id: "power-switch", group: main, layer: "outside", colour: "#36354a", sides: "#23212d",
-      mesh: () => dmg ? blocks(facing.top, [{ path: slotIn([82, -20], 54, 21, 2), w: [-14, -8] }, ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(59 + i * 5, -29, 4.95, 18), w: [-8, i % 2 ? 1 : 3] }))])
-        : blocks(facing.right(WIDTH), [{ path: slotIn(power, 48, 18, 3), w: [-13, -8] }, ...Array.from({ length: 6 }, (_, i) => ({ path: rect(power[0] - 21 + i * 4, power[1] - 6, 3.95, 12), w: [-7.95, i % 2 ? 1 : 3] }))]),
+      id: "power-switch", group: main, layer: "outside", colour: "#36354a", sides: "#3d3a49", crease: true,
+      mesh: () => dmg ? blocks(facing.top, [{ path: slotIn([82, -20], 54, 21, 2), w: [-14, -8.2] }, ...[0, 1, 2, 3, 4].map((i) => ({ path: rect(59 + i * 5, -29, 4.95, 18), w: [-8.15, i % 2 ? 1 : 3] }))])
+        : blocks(facing.right(WIDTH), [{ path: slotIn(power, 48, 18, 3), w: [-13, -8.2] }, ...Array.from({ length: 6 }, (_, i) => ({ path: rect(power[0] - 21 + i * 4, power[1] - 6, 3.95, 12), w: [-8.15, i % 2 ? 1 : 3] }))]),
     },
-    {
-      id: "link-port", group: main, layer: "outside", colour: "#a4a2a8", sides: "#1a1921",
-      mesh: () => blocks(linkView, [{ path: mouth(link, long, high, cut), holes: [mouth(link, long - 5, high - 5, cut - 1)], w: [-18, -1] }, { path: mouth(link, long, high, cut), w: [-20, -18.05] }]),
-    },
-    { id: "link-tongue", group: main, layer: "outside", colour: "#3a3844", mesh: () => blocks(linkView, [{ path: slotIn(link, long * .62, 5, 1), w: [-18, -4] }]) },
+    ...linkSocket(linkSide, WIDTH, link, [long, high, cut], [long * .62, 5], -18).map((part) => ({ ...part, group: main })),
     ...(dmg ? [
       { id: "dc-port", group: main, layer: "outside", colour: "var(--shade)", sides: "#23212d", mesh: () => blocks(facing.left, [{ path: circle(...dc, 10), holes: [circle(...dc, 6)], w: [-20, -4] }, { path: circle(...dc, 10), w: [-22, -20.05] }]) },
       { id: "dc-pin", group: main, layer: "outside", colour: "#b2a082", mesh: () => blocks(facing.left, [{ path: circle(...dc, 2), w: [-20, -5] }]) },

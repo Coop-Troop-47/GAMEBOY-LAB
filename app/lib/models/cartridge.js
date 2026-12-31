@@ -18,12 +18,10 @@ const BOARD_AT = -DEPTH / 2;
 const whole = [0, 0, WIDTH, HEIGHT];
 
 // Where a seated cartridge stands, in the console's shell units: how wide it is, how far
-// its top edge is above the case, and how far behind the case's front face its label
-// lies. It rests on the floor of the slot and faces out of the back.
+// its top edge is above the case, and how far behind the case's front face it is. It rests
+// on the floor of the slot and faces out of the back.
 export function seated(model, wide = false) {
-  const width = model === "cgb" ? 262 : 252, scale = width / WIDTH;
-  const floor = wide || model === "cgb" ? 48 : 86;
-  return { width, scale, rise: 20, behind: floor + 1 + DEPTH * scale };
+  return { width: model === "cgb" ? 262 : 252, rise: 20, deep: (wide || model === "cgb" ? 48 : 86) + 1 };
 }
 
 // The open mouth along the bottom, with the board's contacts showing in it. It is
@@ -52,7 +50,7 @@ export function cartridgeModel({ plastic, artwork, open = false, blank = false, 
   const outline = shellPath(plastic);
   const see = clear ? { clear: true } : {};
   const colour = clear ? "color-mix(in srgb, var(--cart-shell) calc(var(--cart-see) * 100%), transparent)" : "var(--cart-shell)";
-  const shell = (id, z, plate, art) => ({ id, group: id, layer: "case", colour, sides: clear ? colour : "var(--cart-notch)", crease: .5, plate: { path: outline, z, ...plate }, art, ...see });
+  const shell = (id, z, plate, art) => ({ id, group: id, layer: "case", colour, sides: clear ? colour : "var(--cart-notch)", crease: true, plate: { path: outline, z, ...plate }, art, ...see });
   const front = { face: "front", box: whole, markup: frontArt(plastic) };
   const room = rect(16, 40, 538, 590, 14);
   const shape = boardShape(cell);

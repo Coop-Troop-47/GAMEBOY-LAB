@@ -1,6 +1,6 @@
 import { PERSPECTIVE, cartIn, openCarts, shedCart } from "./carts";
 import { lensOf } from "./camera";
-import { inverse, move, recede, squareOn, times, turnY } from "./matrix";
+import { inverse, move, recede, times, turnY } from "./matrix";
 import { DEPTH, WIDTH } from "../models/cartridge";
 import { sizeTo } from "./stage";
 
@@ -55,7 +55,6 @@ export function createBuildView(scrim, look, { hasBattery } = {}) {
     const eye = times(move(own[12], own[13]), recede(PERSPECTIVE));
     const page = times(lensOf(density, [0, 0], w, h), move(box.left + box.width / 2, box.top + box.height / 2), eye);
     const turned = times(inverse(eye), own, matrixOf(window.getComputedStyle(tilt)));
-    const grown = Math.hypot(...turned.slice(8, 11)) || 1, way = turned[10] / grown, face = DEPTH / 2 * width / WIDTH;
     if (change) {
       const t = Math.min(1, (now - change.start) / change.duration);
       const shade = whole.find(({ part }) => part.id === "label-shade");
@@ -70,7 +69,7 @@ export function createBuildView(scrim, look, { hasBattery } = {}) {
       const at = node && window.getComputedStyle(node);
       if (at?.visibility === "hidden") return null;
       const place = at ? seat(matrixOf(at)) : move();
-      return { parts, ink, line: carts.line, view: times(page, squareOn(way ** 2, (face + place[14] * way) * grown, PERSPECTIVE), turned, place, inward) };
+      return { parts, ink, line: carts.line, view: times(page, turned, place, inward) };
     };
     const loose = (group) => model(pieces.filter(({ part }) => part.group === group), group);
     const isScrew = ({ part }) => part.group === "screw";

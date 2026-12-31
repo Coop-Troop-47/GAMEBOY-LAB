@@ -166,7 +166,7 @@ export function fill(outline, holes = []) {
 // Collects faces, sharing every point. Each face is turned so that (b - a) x (c - a),
 // in these axes, points along `out`, which is a direction or a function of the middle.
 export function builder() {
-  const points = [], faces = [], plain = [], level = [], lip = [], bare = [], columns = new Map();
+  const points = [], faces = [], plain = [], level = [], lip = [], filled = [], columns = new Map();
   const add = ([x, y, z]) => {
     const key = Math.round(x * 500) * 2 ** 24 + Math.round(y * 500), at = Math.round(z * 500);
     let column = columns.get(key);
@@ -178,9 +178,8 @@ export function builder() {
     }
     return k;
   };
-  // `unlined` leaves out all its ink, or with "level" only the lines that run back,
-  // and with "bare" those of everything it touches as well. The top
-  // edge of a `wall` is inked along the underside of a console lying square on.
+  // `unlined` leaves out all its ink, or with "level" only the lines that run back. With
+  // "filled" it lines a hole that something fills, with a line along its near edge alone. A `wall` is one of a case's, which an opening always marks.
   function face(corners, out, unlined = false, wall = false) {
     const at = corners.map(add).filter((v, i, all) => v !== all[(i + 1) % all.length]);
     if (at.length < 3) return;
@@ -192,11 +191,11 @@ export function builder() {
       normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
     });
     if (Math.hypot(...normal) < 1e-6) return;
-    if (unlined) ({ level, bare }[unlined] ?? plain).push(faces.length);
+    if (unlined) ({ level, filled }[unlined] ?? plain).push(faces.length);
     if (wall) lip.push(faces.length);
     faces.push(normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] < 0 ? [at[0], ...at.slice(1).reverse()] : at);
   }
-  return { face, mesh: () => ({ points, faces, plain, level, lip, bare }) };
+  return { face, mesh: () => ({ points, faces, plain, level, lip, filled }) };
 }
 
 const middleOf = (corners) => [0, 1, 2].map((axis) => corners.reduce((sum, p) => sum + p[axis], 0) / corners.length);
@@ -279,8 +278,8 @@ function lineSocket(make, points, { x, z }, height, closed) {
 }
 
 // The outline follows the groove round the case at `nick`, two heights: in, along its floor
-// and back out. Its two ledges are only shaded, as their lines would fill it in.
-const onLedge = (nick, corners) => !!nick && nick.some((y) => corners.every((p) => Math.abs(p[1] - y) < .51)) && "bare";
+// and back out. Its two ledges stay level however the walls round over.
+const onLedge = (nick, corners) => !!nick && nick.some((y) => corners.every((p) => Math.abs(p[1] - y) < .51));
 
 // The front half of a case: its face, with a rounded edge and holes, and the walls back
 // to the parting line. `past` is how far a point is beyond a crease, and `fall` how much
@@ -313,7 +312,7 @@ export function caseFront({ path, holes, sideHoles = [], sockets = [], nick, sea
     const j = (i + 1) % ring.length;
     for (let k = 1; k <= steps; k++) {
       const corners = [edges[k - 1][i], edges[k - 1][j], edges[k][j], edges[k][i]];
-      make.face(corners, minus(middleOf(corners), centre), onLedge(nick, corners));
+      make.face(corners, minus(middleOf(corners), centre));
     }
     const [a, b] = [edges[steps][i], edges[steps][j]];
     const name = Object.keys(WALLS).find((key) => WALLS[key].on(a, width, height) && WALLS[key].on(b, width, height));
@@ -327,7 +326,7 @@ export function caseFront({ path, holes, sideHoles = [], sockets = [], nick, sea
     } else if (mine.length) wall(make, name, [[a[u], a[2]], [b[u], b[2]], [b[u], -seam], [a[u], -seam]], mine, width, height);
     else {
       const corners = [a, b, [b[0], b[1], -seam], [a[0], a[1], -seam]];
-      make.face(corners, [...minus(middleOf(corners), centre).slice(0, 2), 0], onLedge(nick, corners), true);
+      make.face(corners, [...minus(middleOf(corners), centre).slice(0, 2), 0], false, true);
     }
   });
   cuts.forEach((cut, which) => {
@@ -369,7 +368,7 @@ export function caseBack({ profile, ...how }) {
   const depth = depthOf(profile);
   return { depth, mesh: () => backMesh({ profile, depth, ...how }) };
 }
-function backMesh({ path, profile, depth, nick, seam, round, slot, sideHoles = [], sockets = [], foot, wells = [], door, width, height }) {
+function backMesh({ path, profile, depth, seam, round, slot, sideHoles = [], sockets = [], foot, wells = [], door, width, height }) {
   const make = builder();
   const ring = rings(path)[0];
   const heights = new Set([slot.foot, ...ring.map(([, y]) => n(y)), ...(door ? [...door.y, ...door.notch.y, Math.min(door.y[0], door.notch.y[0]) - 6] : [])]);
@@ -432,7 +431,7 @@ function backMesh({ path, profile, depth, nick, seam, round, slot, sideHoles = [
       const whole = k === 0 ? straight[0] : k === last - 1 ? straight[1] : [];
       if (whole.includes(i) && whole.includes(i + 1)) continue;
       const corners = [above[k], above[k + 1], row[k + 1], row[k]];
-      make.face(corners, minus(middleOf(corners), centre), onLedge(nick, corners));
+      make.face(corners, minus(middleOf(corners), centre));
     }
   });
   for (const [name, which, a, b] of [["left", straight[0], 0, 1], ["right", straight[1], last, last - 1]]) {
@@ -510,13 +509,13 @@ function backMesh({ path, profile, depth, nick, seam, round, slot, sideHoles = [
     if (row[0][1] > slot.foot + .01) return;
     for (const [k, way] of [[notch, 1], [notch + 1, -1]]) {
       const [a, b] = [rows[i][k], row[k]];
-      make.face([a, b, [b[0], b[1], -slot.floor], [a[0], a[1], -slot.floor]], [way, 0, 0]);
+      make.face([a, b, [b[0], b[1], -slot.floor], [a[0], a[1], -slot.floor]], [way, 0, 0], "level");
     }
   });
   const z = -depth(slot.foot);
-  make.face([[slot.from, slot.foot, z], [slot.to, slot.foot, z], [slot.to, slot.foot, -slot.floor], [slot.from, slot.foot, -slot.floor]], [0, -1, 0]);
+  make.face([[slot.from, slot.foot, z], [slot.to, slot.foot, z], [slot.to, slot.foot, -slot.floor], [slot.from, slot.foot, -slot.floor]], [0, -1, 0], "level");
   // A floor in front of the parting line belongs to a part of its own.
-  if (slot.floor > seam) make.face([[slot.from, 0, -slot.floor], [slot.to, 0, -slot.floor], [slot.to, slot.foot, -slot.floor], [slot.from, slot.foot, -slot.floor]], [0, 0, -1]);
+  if (slot.floor > seam) make.face([[slot.from, 0, -slot.floor], [slot.to, 0, -slot.floor], [slot.to, slot.foot, -slot.floor], [slot.from, slot.foot, -slot.floor]], [0, 0, -1], "level");
   return make.mesh();
 }
 

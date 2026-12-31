@@ -545,6 +545,5 @@
   display: none;
 }
 .console-wrap:has(.device-rig[data-turning]) {
-  overflow: visible;
   z-index: 6;
 }

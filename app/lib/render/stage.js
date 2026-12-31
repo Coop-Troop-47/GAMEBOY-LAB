@@ -1,6 +1,5 @@
 import { colourOf, paintArt } from "./art";
-import { LIP } from "./camera";
-import { FAINT, weightOf } from "./ink";
+import { FAINT, weightOf, withinOf } from "./ink";
 import { inverse, move, size, still, times, turnX, turnY, turnZ } from "./matrix";
 import { EDGE_SIZE, solidOf } from "./solids";
 
@@ -8,26 +7,15 @@ import { EDGE_SIZE, solidOf } from "./solids";
 // only when draw() is called, so a console at rest costs nothing.
 
 // Light from the upper left is fixed to the part, so its shading never crawls as it turns.
-// This draws in whatever is deeper than a console's sides while it lies square on, so
-// that no more than their depth shows under it.
-// Under the overhang of a groove round the case, at the height uLevel.z, the case leaning
-// back would show plastic in the gap. That edge rises with depth to clear it.
-const LEVEL = `uniform vec3 uLevel;
-vec3 level(vec3 p) {
-  float past = min(0., p.z - uLevel.x), z = p.z - .999 * uLevel.y * past;
-  bool ledge = uLevel.z > 0. && abs(p.y - uLevel.z) < .51;
-  return vec3(p.x, ledge ? p.y - uLevel.y * ${LIP}. * z / uLevel.x : p.y, z);
-}
-`;
 const SOLID = [`#version 300 es
 in vec3 aPoint, aWay, aFace;
 uniform mat4 uView, uTurn;
 uniform float uThin;
-${LEVEL}out vec3 vPoint, vWay;
+out vec3 vPoint, vWay;
 void main() {
   vPoint = aPoint;
   vWay = aWay;
-  gl_Position = uView * vec4(level(aPoint), 1.);
+  gl_Position = uView * vec4(aPoint, 1.);
   // A face seen exactly from its edge has no area, yet can leave specks in front of
   // everything. All three corners agree on this, so nothing tears.
   vec4 plane = uTurn * vec4(aFace, -dot(aFace, aPoint));
@@ -88,8 +76,8 @@ for (const face of Object.values(FACES)) {
   face.lay[face.down * 3 + 1] = 1;
 }
 
-// Its art, then whatever is playing on its front.
-const printsOn = ({ prints, live, shine }) => [...prints, ...[live, shine].filter(Boolean).map((each) => ({ ...FACES.front, ...each }))];
+// Its art, then the shine that is crossing it.
+const printsOn = ({ prints, shine }) => shine ? [...prints, { ...FACES.front, ...shine }] : prints;
 
 // The box round a shape: its least and greatest on each axis.
 export function endsOf(shape) {
@@ -126,9 +114,10 @@ function isOnCanvas({ area: [x, y, w, h], view }) {
 
 // The triangles of a shape that a print can land on.
 function under(shape, { way, across, down }, [x, y, w, h]) {
-  const { points, normals } = shape, axis = way.findIndex(Boolean);
+  const { points, normals, linings } = shape, axis = way.findIndex(Boolean);
   const keep = [], sign = way[axis];
   for (let i = 0; i < points.length; i += 9) {
+    if (linings?.has(i / 9)) continue;
     if (normals[i + axis] * sign < .2 && normals[i + 3 + axis] * sign < .2 && normals[i + 6 + axis] * sign < .2) continue;
     const u = i + across, v = i + down;
     if (Math.max(points[u], points[u + 3], points[u + 6]) < x || Math.min(points[u], points[u + 3], points[u + 6]) > x + w) continue;
@@ -172,60 +161,43 @@ void main() {
   if (colour.a < uLeast) discard;
 }`];
 
-// Each edge becomes a rounded stroke, as wide on the screen wherever it is. It shows
-// where one of its two faces is towards the player and the other is not. uTurn carries
-// a face's plane to the screen, so this holds under any slope or perspective.
+// Each edge becomes a stroke with round ends, as wide on the screen wherever it is, with
+// the edge along its middle. An outline shows where one of its two faces is towards the
+// player and the other is not. uTurn carries a face's plane to the screen, so this holds
+// under any perspective. Nothing draws its outline on itself (see draw), so only the
+// outer half is left, and strokes that meet at a corner, inside or out, end as one.
+// `uReach` is how far to each side of the edge it goes, in pixels.
 const INK = [`#version 300 es
 in vec2 aCorner;
 in vec3 aFrom, aTo, aWayA, aWayB;
-in float aSharp;
+in float aSort;
 uniform mat4 uView, uTurn;
 uniform vec2 uHalf;
-uniform float uWidth, uCrease, uLip, uLoose;
-${LEVEL}float slope(vec3 way) {
-  // Whatever faces back leans further from the player as it is drawn in.
-  if (way.z < 0.) way = normalize(vec3(way.xy, way.z / (1. - .999 * uLevel.y)));
-  return (uTurn * vec4(way, -dot(way, aFrom))).z;
-}
+uniform float uReach, uLoose, uOutside;
+uniform bool uRims;
+const float NEAREST = .003;
+vec4 plane(vec3 way) { return uTurn * vec4(way, -dot(way, aFrom)); }
+// How much nearer a face is this far from the edge, if it went on past it.
+float rise(vec4 face, vec2 by) { return face.z < 0. ? -dot(face.xy, by) / face.z : 0.; }
 void main() {
   // A wall that stops short has only one face there, and shows its end from everywhere.
-  bool open = aWayB == -aWayA;
-  float lean = slope(aWayA);
-  bool a = lean < -.01, b = open ? !a : slope(aWayB) < -.01;
-  float strength = a != b ? 1. : !a ? 0. : aSharp > 1.5 ? uLip : aSharp > 0. ? uCrease : 0.;
-  bool jog = abs(aSharp) > 3.5 && aSharp > -5.;
-  if (aSharp < -5.) strength = a != b ? uLoose : 0.;
-  else if (jog) strength = a != b ? 1. : 0.;
-  else if (aSharp > 2.5) strength *= .5;
-  if (aSharp < 0. && aSharp > -5.) strength *= 1. - (aSharp < -1.5 ? smoothstep(.9, 1., uLip) : uLip);
-  bool shown = strength > 0.;
-  vec4 from = uView * vec4(level(aFrom), 1.), to = uView * vec4(level(aTo), 1.);
-  if (!shown || from.w <= 0. || to.w <= 0.) {
+  vec4 one = plane(aWayA), other = plane(aWayB);
+  bool a = one.z < 0., b = aWayB == -aWayA ? !a : other.z < 0.;
+  float reach = uReach * (aSort > 2.5 ? uOutside : aSort > 1.5 ? uLoose : 1.);
+  vec4 from = uView * vec4(aFrom, 1.), to = uView * vec4(aTo, 1.);
+  if ((uRims ? !a && !b : a == b) || reach <= 0. || from.w <= 0. || to.w <= 0.) {
     gl_Position = vec4(2., 2., 2., 1.);
     return;
   }
-  vec2 p = from.xy / from.w * uHalf, q = to.xy / to.w * uHalf;
-  vec2 along = q - p;
+  vec2 p = from.xy / from.w * uHalf, q = to.xy / to.w * uHalf, along = q - p;
   float run = length(along);
   along = run > 1e-4 ? along / run : vec2(1., 0.);
   float end = step(0., aCorner.x);
-  float width = uWidth * strength;
-  vec2 across = vec2(-along.y, along.x), aside = vec2(0.);
-  // A line round the outside of something lies outside it, and just laps over its edge.
-  // Half of it on the surface would come and go with the slope.
-  if (a != b) {
-    vec4 past = uView * vec4(level(aFrom) + aWayA + (open ? vec3(0.) : aWayB), 1.);
-    float way = dot(across, normalize(past.xy / past.w * uHalf - p + 1e-5));
-    aside = across * clamp(way * 4., -1., 1.) * width * .5;
-    // The side of a nick joins the line before it to the one along the floor.
-    if (jog) aside = along * sign(dot(along, past.xy / past.w * uHalf - p)) * width * .5;
-    // The end of a wall is only the outside of it from edge on.
-    if (open) aside *= 1. - smoothstep(.05, .3, abs(lean));
-    width *= .62;
-  }
-  vec2 at = mix(p, q, end) + aside + (along * aCorner.x + across * aCorner.y) * width;
+  vec2 by = (along * aCorner.x + vec2(-along.y, along.x) * aCorner.y) * reach / uHalf;
   vec4 own = mix(from, to, end);
-  gl_Position = vec4(at / uHalf * own.w, own.z - .0004 * own.w, own.w);
+  // Half of a stroke lies over a face that may slope up in front of the edge.
+  float near = clamp(min(rise(one, by), rise(other, by)), -NEAREST, 0.);
+  gl_Position = vec4((mix(p, q, end) / uHalf + by) * own.w, own.z + (near - .0004) * own.w, own.w);
 }`, `#version 300 es
 precision mediump float;
 uniform vec4 uColour, uAir;
@@ -283,7 +255,7 @@ function finish(gl, program) {
 // How far a face has to be from edge on to be drawn. The rims of buttons, which lie just
 // under the case, need more.
 const THIN = 14;
-const AS_IS = [0, 0, 0];
+const BARE = [0, 0, 0];
 const NO_AIR = [0, 0, 0, 0];
 
 // The way each triangle really faces, whatever its shading says.
@@ -318,7 +290,7 @@ const NOWHERE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 1];
 
 function createStage(canvas) {
   // The drawing is kept, so a copy of the console can be made at any time.
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, stencil: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
   if (!gl) return null;
   let kit = null, cover = null, coverSize = [0, 0, 0], programs = null;
   const solids = new Map(), landings = new Map(), pictures = new Set();
@@ -331,7 +303,7 @@ function createStage(canvas) {
     const faces = ["aPoint", "aWay", "aFace"];
     const making = {
       solid: programOf(gl, SOLID, faces), print: programOf(gl, PRINT, faces),
-      ink: programOf(gl, INK, ["aCorner", "aFrom", "aTo", "aWayA", "aWayB", "aSharp"]),
+      ink: programOf(gl, INK, ["aCorner", "aFrom", "aTo", "aWayA", "aWayB", "aSort"]),
       card: programOf(gl, CARD, ["aCorner"]), hole: programOf(gl, HOLE, ["aCorner"]),
     };
     programs = {};
@@ -384,22 +356,25 @@ function createStage(canvas) {
   function load(shape) {
     const known = solids.get(shape);
     if (known) return known;
-    const { edges } = shape;
     const { body, corners } = bodyOf(shape);
-    const lines = gl.createVertexArray();
-    gl.bindVertexArray(lines);
-    gl.bindBuffer(gl.ARRAY_BUFFER, kit.stroke);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, edges, gl.STATIC_DRAW);
-    [3, 3, 3, 3, 1].forEach((count, i) => {
-      gl.enableVertexAttribArray(i + 1);
-      gl.vertexAttribPointer(i + 1, count, gl.FLOAT, false, EDGE_SIZE * 4, i * 12);
-      gl.vertexAttribDivisor(i + 1, 1);
+    const [outline, rims, seats] = [shape.outline, shape.rims, shape.seats].map((edges) => {
+      if (!edges.length) return null;
+      const strokes = gl.createVertexArray();
+      gl.bindVertexArray(strokes);
+      gl.bindBuffer(gl.ARRAY_BUFFER, kit.stroke);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, edges, gl.STATIC_DRAW);
+      [3, 3, 3, 3, 1].forEach((count, i) => {
+        gl.enableVertexAttribArray(i + 1);
+        gl.vertexAttribPointer(i + 1, count, gl.FLOAT, false, EDGE_SIZE * 4, i * 12);
+        gl.vertexAttribDivisor(i + 1, 1);
+      });
+      return { strokes, count: edges.length / EDGE_SIZE };
     });
     gl.bindVertexArray(null);
-    const loaded = { body, lines, corners, edges: edges.length / EDGE_SIZE };
+    const loaded = { body, corners, outline, rims, seats };
     solids.set(shape, loaded);
     return loaded;
   }
@@ -456,7 +431,7 @@ function createStage(canvas) {
     if (gl.isContextLost()) return false;
     if (!kit) start();
     if (!unproven) {
-      const { body, lines } = load({ points: new Float32Array(9), normals: new Float32Array(9), edges: new Float32Array(EDGE_SIZE) });
+      const { body, outline: { strokes: lines } } = load({ points: new Float32Array(9), normals: new Float32Array(9), outline: new Float32Array(EDGE_SIZE), rims: [], seats: [] });
       const over = [gl.ONE, gl.ONE_MINUS_SRC_ALPHA], soak = [gl.ZERO, gl.SRC_COLOR];
       unproven = [
         ["solid", body], ["print", body, over], ["ink", lines], ["solid", body, over], ["solid", body, soak], ["solid", body, over, false], ["ink", lines, over],
@@ -543,22 +518,25 @@ function createStage(canvas) {
 
   // Cuts a rounded hole through everything drawn so far: { view, size, round }. What is
   // drawn after it stays out of it too, unless it is nearer.
-  function cut({ view, size: across, round }) {
+  function cut({ view, size: across, round, isInside }) {
     const { program, at } = kit.hole;
     gl.useProgram(program);
-    gl.depthFunc(gl.ALWAYS);
+    if (!isInside) gl.depthFunc(gl.ALWAYS);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
     gl.uniformMatrix4fv(at.uView, false, view);
     gl.uniform2fv(at.uSize, across);
     gl.uniform1f(at.uRound, round);
     gl.bindVertexArray(kit.square);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.depthFunc(gl.LEQUAL);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
   }
 
   // `models` are drawn together: { parts: dressed parts, view: matrix to the screen, line,
   // ink: pixels to one of the console's units, air: the haze in front of it }.
   // `cards` are flat drawings among them, furthest first: { texture, area, view }.
-  // `hole` is where the page shows through all but the models marked `over`. See cut().
+  // `hole` is where the page shows through all but the models marked `over`, or if it
+  // `isInside`, all but what is in front of it. See cut().
   function draw(models, cards = [], hole = null) {
     // The browser tests read this, since they can't tell the parts of a picture apart.
     canvas.drawn = { models, cards, hole };
@@ -568,9 +546,12 @@ function createStage(canvas) {
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
     gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.ALWAYS, 0, 255);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearStencil(0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const all = models.flatMap((model) => model.parts.filter((item) => !item.hidden).map((item) => ({
       item, model, view: times(model.view, item.pushed ?? still(), item.pose ?? still(), item.seat),
@@ -580,7 +561,6 @@ function createStage(canvas) {
       const loaded = load(item.shape);
       gl.uniformMatrix4fv(at.uView, false, view);
       gl.uniformMatrix4fv(at.uTurn, true, inverse(view));
-      gl.uniform3fv(at.uLevel, item.level ?? AS_IS);
       gl.uniform1f(at.uThin, item.part.thin ?? THIN);
       gl.uniform4fv(at.uColour, item.colour);
       gl.uniform4fv(at.uSides, item.sides);
@@ -589,7 +569,7 @@ function createStage(canvas) {
       gl.uniform1f(at.uShade, item.part.shade ?? 1);
       gl.uniform1f(at.uDim, item.dim ?? 0);
       const painted = cover && item.painted;
-      gl.uniform3fv(at.uCover, painted ? coverSize : AS_IS);
+      gl.uniform3fv(at.uCover, painted ? coverSize : BARE);
       if (painted) gl.bindTexture(gl.TEXTURE_2D, cover);
       gl.bindVertexArray(loaded.body);
       gl.drawArrays(gl.TRIANGLES, 0, loaded.corners);
@@ -608,7 +588,6 @@ function createStage(canvas) {
         const loaded = landing(item.shape, print);
         gl.uniformMatrix4fv(at.uView, false, view);
         gl.uniformMatrix4fv(at.uTurn, true, inverse(view));
-        gl.uniform3fv(at.uLevel, item.level ?? AS_IS);
         gl.uniform1f(at.uThin, item.part.thin ?? THIN);
         gl.uniform3fv(at.uFace, way);
         gl.uniformMatrix3fv(at.uLay, false, lay);
@@ -622,29 +601,65 @@ function createStage(canvas) {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     };
-    const lines = ({ item, model, view }, colour = model.line) => {
-      if (!item.ink) return;
-      const { at } = kit.ink;
-      const loaded = load(item.shape);
-      if (!loaded.edges) return;
-      gl.uniformMatrix4fv(at.uView, false, view);
-      const back = inverse(view);
-      // Planes move by the inverse, turned on its side.
-      gl.uniformMatrix4fv(at.uTurn, true, back);
-      gl.uniform1f(at.uWidth, model.ink / 2 * item.ink);
-      gl.uniform1f(at.uCrease, item.part.crease ?? 0);
-      gl.uniform1f(at.uLip, item.lip ?? 0);
-      gl.uniform1f(at.uLoose, model.loose ?? 0);
-      gl.uniform3fv(at.uLevel, item.level ?? AS_IS);
-      gl.uniform1f(at.uThin, item.part.thin ?? THIN);
-      gl.uniform4fv(at.uColour, colour);
-      gl.uniform4fv(at.uAir, model.air ?? NO_AIR);
-      gl.bindVertexArray(loaded.lines);
-      gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, STROKE.length, loaded.edges);
+    // Everything leaves its own number in the stencil, its model's in the upper bits and its
+    // part's in the lower ones. An outline goes round the pixels that have its number, so
+    // it is one even band however its edges meet. Round a whole model it has its full
+    // weight. Where a part lies against others of its own model, no line is bolder than theirs.
+    const bits = 8 - Math.ceil(Math.log2(models.length + 1)), low = 2 ** bits - 1, numbers = new Map();
+    for (const entry of all) {
+      const own = (models.indexOf(entry.model) + 1) * 2 ** bits, count = numbers.get(entry.model) ?? 0;
+      numbers.set(entry.model, count + 1);
+      entry.number = own + count % (low + 1);
+    }
+    const leaveNumber = (list) => {
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+      for (const entry of list) {
+        gl.stencilFunc(gl.ALWAYS, entry.number, 255);
+        solid(entry);
+      }
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      gl.stencilFunc(gl.ALWAYS, 0, 255);
     };
-    const inks = () => {
-      gl.useProgram(kit.ink.program);
-      gl.uniform2f(kit.ink.at.uHalf, width / 2, height / 2);
+    const lines = (list, { colourFor = ({ model }) => model.line, isFar = false } = {}) => {
+      const { program, at } = kit.ink;
+      gl.useProgram(program);
+      gl.uniform2f(at.uHalf, width / 2, height / 2);
+      for (const entry of list) {
+        const { item, model, view, number } = entry;
+        if (!item.ink) continue;
+        const { outline, rims, seats } = load(item.shape);
+        const stroke = ({ strokes, count }, reach, isRims) => {
+          gl.uniform1f(at.uReach, reach * model.ink);
+          gl.uniform1i(at.uRims, isRims);
+          gl.bindVertexArray(strokes);
+          gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, STROKE.length, count);
+        };
+        gl.uniformMatrix4fv(at.uView, false, view);
+        // Planes move by the inverse, turned on its side.
+        gl.uniformMatrix4fv(at.uTurn, true, inverse(view));
+        gl.uniform1f(at.uLoose, model.loose ?? 0);
+        gl.uniform4fv(at.uColour, colourFor(entry));
+        gl.uniform4fv(at.uAir, model.air ?? NO_AIR);
+        const within = withinOf(item.ink);
+        if (outline) {
+          if (!isFar) gl.stencilFunc(gl.NOTEQUAL, number, 255);
+          gl.uniform1f(at.uOutside, 0);
+          stroke(outline, within, false);
+          if (!isFar && item.ink > within) {
+            gl.stencilFunc(gl.NOTEQUAL, number, 255 - low);
+            gl.uniform1f(at.uOutside, 1);
+            stroke(outline, item.ink, false);
+          }
+          gl.stencilFunc(gl.ALWAYS, 0, 255);
+        }
+        if (rims) stroke(rims, item.ink / 4, true);
+        // On its own pixels alone, or it would go over whatever is in the hole.
+        if (seats && !isFar) {
+          gl.stencilFunc(gl.EQUAL, number, 255);
+          stroke(seats, within, true);
+          gl.stencilFunc(gl.ALWAYS, 0, 255);
+        }
+      }
     };
     const see = (entry) => entry.item.part.clear && entry.item.colour[3] < 1;
     const [clear, whole] = [all.filter(see), all.filter((entry) => !see(entry))];
@@ -652,13 +667,13 @@ function createStage(canvas) {
     gl.disable(gl.CULL_FACE);
     const isOver = ({ model }) => Boolean(model.over);
     for (const list of [whole.filter((entry) => !isOver(entry)), whole.filter(isOver)]) {
-      if (hole && list.every(isOver)) cut(hole);
+      if (hole && !hole.isInside && list.every(isOver)) cut(hole);
       gl.useProgram(kit.solid.program);
-      list.forEach(solid);
+      leaveNumber(list);
       prints(list);
-      inks();
-      list.forEach((entry) => lines(entry));
+      lines(list);
     }
+    if (hole?.isInside) cut(hole);
     const seen = cards.filter(isOnCanvas);
     if (seen.length) {
       const { program, at } = kit.card;
@@ -696,12 +711,8 @@ function createStage(canvas) {
       gl.cullFace(far);
       clear.forEach(solid);
       // Lines on the far side show through, much fainter.
-      inks();
       gl.disable(gl.CULL_FACE);
-      for (const entry of clear) {
-        const { colour } = entry.item, { line } = entry.model;
-        lines(entry, colour.map((n, i) => i < 3 ? n + (line[i] - n) * FAINT : 1));
-      }
+      lines(clear, { isFar: true, colourFor: ({ item: { colour }, model: { line } }) => colour.map((n, i) => i < 3 ? n + (line[i] - n) * FAINT : 1) });
       gl.enable(gl.CULL_FACE);
       gl.useProgram(kit.solid.program);
       gl.cullFace(near);
@@ -716,13 +727,12 @@ function createStage(canvas) {
       // Its near side hides the lines behind it, so only its own are drawn in full.
       gl.colorMask(false, false, false, false);
       gl.depthMask(true);
-      clear.forEach(solid);
+      leaveNumber(clear);
       gl.colorMask(true, true, true, true);
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.BLEND);
       prints(clear);
-      inks();
-      clear.forEach((entry) => lines(entry));
+      lines(clear);
     }
     gl.bindVertexArray(null);
   }

@@ -1,3 +1,4 @@
+import { HOLD_MS, INSERTION_MS } from "./lib/seatImpact";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect } from "react";
 import { powerOnCartridge } from "./lib/bootSequence";
 import { CARTRIDGE_FOLLOW_DELAY } from "./lib/consoleSwap";
@@ -38,7 +39,7 @@ export function useResumeMenu({
       // before time starts again.
       if (captureConsoleSwap()) {
         setCartridgePreflight(true);
-        wait = CARTRIDGE_FOLLOW_DELAY + 560;
+        wait = CARTRIDGE_FOLLOW_DELAY + HOLD_MS + INSERTION_MS;
       }
       setModelState(offer.model);
       modelRef.current = offer.model;

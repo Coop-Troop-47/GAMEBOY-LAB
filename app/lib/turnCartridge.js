@@ -5,6 +5,13 @@ import { turnCart } from "./render/carts";
 export const BACK = 180;
 export const FRONT = 0;
 
+// Air left under a cartridge before it may turn, in its own element's units.
+const GAP = 16;
+
+// How far a seated cartridge has to come straight up to be clear of its slot. Its top
+// stands above the case by as much as `top` is negative.
+export const clearOfSlot = (cart) => cart.offsetHeight + cart.offsetTop + GAP;
+
 // Returns the animation that times it.
 export function turnCartridge(cart, from, to, { duration, delay = 0 }) {
   if (!cart?.animate) return null;

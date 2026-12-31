@@ -1,17 +1,15 @@
 import { casePath } from "../caseShape";
 import { cgbParts } from "../models/cgb";
 import { dmgParts } from "../models/dmg";
-import { LIP, lensOf, likenessOf, poseOf, SHOULDER, slopeOf } from "./camera";
+import { lensOf, poseOf, restingAt } from "./camera";
 import { colourOf, onOnePalette } from "./art";
 import { INK } from "./ink";
-import { lean, move, size, times, turnX, turnY, turnZ } from "./matrix";
+import { move, size, times, turnX, turnY, turnZ } from "./matrix";
 import { DEPTH, WIDTH, seated } from "../models/cartridge";
-import { loopsOf } from "./outline";
 import { solidOnce } from "./solids";
-import { endsOf, readySpare, sizeTo, takeStage } from "./stage";
+import { readySpare, sizeTo, takeStage } from "./stage";
 import { showStill } from "./still";
 import { cartOn, fitCart, shedCart, wearCart } from "./carts";
-import { lcdOn } from "../lcdShader";
 import { sharePaint } from "../shellPaint";
 
 const MODELS = { dmg: dmgParts, cgb: cgbParts };
@@ -35,8 +33,8 @@ export function partsOf(model, form, shell) {
 export const outlineOf = (model, form, shell) => partsOf(model, form, shell).find((part) => part.outline)?.outline ?? casePath(model);
 
 // How deep the front half and the walls behind it are.
-const SIDES = { dmg: 121, cgb: 59 }, SIDEWAYS = 78;
-// Room round the case for its lip, wheels and ink, and for a turn in the air.
+const SIDES = { dmg: 121, cgb: 59 }, SIDEWAYS = 88;
+// Room round the case for its wheels and ink, and for a turn in the air.
 const ROOM = 24;
 const AIR = 150;
 // How long to spend in one go on getting things ready, in milliseconds.
@@ -57,52 +55,8 @@ const DIRECTIONS = { up: [1, 0], down: [-1, 0], left: [0, -1], right: [0, 1] };
 const views = new WeakMap();
 export const solidOn = (handheld) => views.get(handheld);
 
-// The part that shows the running game, which covers all of its face.
-function areaOn(part) {
-  const points = loopsOf(part.plate.path)[0];
-  const [x, y] = ["x", "y"].map((axis) => points.map((p) => p[axis]));
-  const [left, top] = [Math.min(...x), Math.min(...y)];
-  return [left, top, Math.max(...x) - left, Math.max(...y) - top];
-}
-
-// How far a wheel, a switch or a port reaches past the case. The drawing seen square on
-// has none of that, so they sit back until the console turns.
-function tuckOf(item, [width, height]) {
-  const { part, seat } = item;
-  if (part.layer === "inside" || /^(case|lens)/.test(part.id) || (part.group === "back" && part.id !== "power-switch") || part.id.startsWith("screw")) return null;
-  const { shape } = item;
-  // Most lie well inside it, box and all.
-  const [xs, ys, zs] = endsOf(shape);
-  const isInside = [[0, width], [1, height]].every(([axis, far]) => {
-    let [low, high] = [seat[axis + 12], seat[axis + 12]];
-    [xs, ys, zs].forEach(([from, to], i) => {
-      const k = seat[axis + i * 4];
-      low += Math.min(k * from, k * to);
-      high += Math.max(k * from, k * to);
-    });
-    return low >= 0 && high <= far;
-  });
-  if (isInside) return null;
-  let [left, right, top, bottom] = [0, 0, 0, 0];
-  for (let i = 0; i < shape.points.length; i += 3) {
-    const [x, y, z] = [shape.points[i], shape.points[i + 1], shape.points[i + 2]];
-    const across = seat[0] * x + seat[4] * y + seat[8] * z + seat[12], down = seat[1] * x + seat[5] * y + seat[9] * z + seat[13];
-    left = Math.min(left, across);
-    right = Math.max(right, across - width);
-    top = Math.min(top, down);
-    bottom = Math.max(bottom, down - height);
-  }
-  // The underside shows a little, so whatever opens there sits right up behind the face.
-  const past = [-left - right, bottom > .5 ? -bottom - LIP : -top];
-  return Math.hypot(...past) > .5 && Math.hypot(...past) < height / 8 ? past.map((n) => n + 2 * Math.sign(n)) : null;
-}
-
-export const tuck = (item, much) => {
-  if (item.tuck) item.pushed = move(item.tuck[0] * much, item.tuck[1] * much);
-};
-
-// All that a closed case leaves no sign of while it lies on the desk.
-const UNSEEN = /^(screw-|link-|dc-pin|volume|contrast|power-switch|battery-door|door-latch)/;
+// The LCD lies this much in front of the screen that is there without it.
+const OVER_GLASS = .3;
 
 // What the living paint covers. See shellPaint.js.
 const PAINTED = /^(case-|battery-door|door-latch|door-lip)/;
@@ -132,14 +86,13 @@ export function showConsole(handheld, { model, form, lit }) {
   canvas.className = "solid-console";
   const side = form === "wide" ? SIDEWAYS : SIDES[model];
   const rig = handheld.parentElement;
-  const wrap = rig.parentElement;
   let home = document.createElement("span");
   home.className = "solid-home";
   home.setAttribute("aria-hidden", "true");
   handheld.append(canvas, home);
   if (!stage) return showStill(handheld, home, canvas, partsOf(model, form, handheld.dataset.shell));
 
-  let cart = null, parts = [], place = null, dressedFor = "", pose = {}, turning = false, live = null, frame = 0, until = 0, lent = false, shine = null, warming = 0, heir = null, next = null, isUnderway = false;
+  let cart = null, parts = [], place = null, dressedFor = "", pose = {}, turning = false, frame = 0, until = 0, lent = false, shine = null, warming = 0, heir = null, next = null, isUnderway = false;
   const held = new Set(), glow = { from: +lit, to: +lit, at: +lit, start: 0, duration: 1 };
   const moves = new Map(), spins = new Map();
 
@@ -157,13 +110,22 @@ export function showConsole(handheld, { model, form, lit }) {
     const [x, y] = [box.left * density, box.top * density];
     const [left, top] = [Math.floor(x - room), Math.floor(y - room)];
     const across = Math.ceil(x + width * px + room) - left, down = Math.ceil(y + height * px + room) - top;
-    const middle = wrap.getBoundingClientRect();
     return {
-      width, height, px, across, down, origin: [x - left, y - top],
+      width, height, px, across, down, lcd: turning ? place?.lcd : lcdIn(box, scale), origin: [x - left, y - top],
       // Its pixels are laid out as whole ones and then scaled, or the browser rounds its
       // box and blurs them.
       css: `translate(${(left - x) / px}px, ${(top - y) / px}px) scale(${1 / px})`,
-      foot: (box.bottom - middle.top - middle.height / 2) / scale,
+    };
+  }
+
+  // Where the LCD lies on the page, in the console's units, and how deep its glass is.
+  function lcdIn(box, scale) {
+    const frame = handheld.querySelector(".screen-frame"), at = frame?.getBoundingClientRect();
+    if (!at?.width) return null;
+    const { part } = parts.find((item) => item.part.live) ?? { part: partsOf(model, form, handheld.dataset.shell).find(({ live }) => live) };
+    return {
+      left: (at.left - box.left) / scale, top: (at.top - box.top) / scale, width: at.width / scale, height: at.height / scale,
+      round: parseFloat(window.getComputedStyle(frame).borderTopLeftRadius) || 0, z: part.plate.z[1] + OVER_GLASS,
     };
   }
 
@@ -199,15 +161,8 @@ export function showConsole(handheld, { model, form, lit }) {
     const poured = handheld.querySelector(":scope > .shell-paint canvas");
     if (poured) stage.paint(poured, ...measured, side);
     for (const item of parts) item.painted = Boolean(poured) && PAINTED.test(item.part.id);
-    for (const item of parts) {
-      item.pose = spins.get(item.part.id) ?? null;
-      let tucked;
-      const [...within] = measured;
-      // Worked out when it is first drawn, as that needs its shape.
-      Object.defineProperty(item, "tuck", { get: () => (tucked === undefined ? (tucked = tuckOf(item, within)) : tucked) });
-    }
+    for (const item of parts) item.pose = spins.get(item.part.id) ?? null;
     pressed(window.performance.now());
-    live = null;
   }
 
   // The shell it is turning to is dressed on a stand-in for the console, a little in each
@@ -265,7 +220,7 @@ export function showConsole(handheld, { model, form, lit }) {
   }
 
   // The cartridge in the slot turns with the console, its label out of the back, as one
-  // more solid in the scene. Square on, it is exactly over its picture on the page.
+  // more solid in the scene. At rest it is exactly over its picture on the page.
   function seat(on) {
     if (cart) shedCart(stage, cart.items);
     cart = null;
@@ -274,11 +229,11 @@ export function showConsole(handheld, { model, form, lit }) {
     // Measured, because offsetTop and the others are rounded.
     const [box, desk] = [node, handheld].map((el) => el.getBoundingClientRect()), scale = desk.width / handheld.offsetWidth;
     const [x, y, wide] = [box.left - desk.left, box.top - desk.top, box.width].map((n) => n / scale);
-    const at = seated(model, form === "wide"), k = wide / WIDTH, deep = at.behind - DEPTH * k / 2;
+    const { deep } = seated(model, form === "wide"), { scale: far, from } = restingAt(deep, place);
+    const k = wide / far / WIDTH, [middle, top] = from([x + wide / 2, y]);
     cart = {
       items: wearCart(stage, home, look, place.px * k), ink: place.px * k * 2,
-      // The case leans back to show its underside, and the cartridge doesn't.
-      at: (tucked) => times(lean(tucked * slopeOf(side)), move(x + wide / 2, y, -deep), size(k, k, k), turnY(180), move(-WIDTH / 2, 0, DEPTH / 2)),
+      at: times(move(middle, top, -deep - DEPTH * k / 2), size(k, k, k), turnY(180), move(-WIDTH / 2, 0, DEPTH / 2)),
     };
   }
 
@@ -325,39 +280,30 @@ export function showConsole(handheld, { model, form, lit }) {
     return busy;
   }
 
-  // How much everything is as in the drawing seen square on: all of it at 1. Tipping
-  // the case opens its ends sooner, as they are square to the eye until then.
-  function settle(tucked, pitch = 0) {
-    const shut = tucked * Math.cos(Math.min(90, Math.abs(pitch) * 6) * Math.PI / 180);
-    for (const item of parts) {
-      if (!item.hidden) tuck(item, shut);
-      if (item.part.layer === "case") {
-        item.lip = tucked ** 6;
-        item.level = [SHOULDER - side, tucked ** 8, item.part.ledge ?? 0];
-      }
-    }
+  // The page's own LCD lies behind the canvas and shows through a hole, at rest as in any
+  // other pose, so its pixels are never copied or drawn again. This puts it where the
+  // console's glass is. At rest that is where it lies already.
+  function showLcd() {
+    if (!place.lcd) return null;
+    const { left, top, width, height, round } = place.lcd, { scale, from } = restingAt(-place.lcd.z, place);
+    const posed = poseOf(pose, { ...place, side });
+    const frame = handheld.querySelector(".screen-frame");
+    const [x, y] = from([0, 0]);
+    const seen = times(posed, move(x, y, place.lcd.z), size(1 / scale));
+    frame.style.transform = turning ? `matrix3d(${times(move(-left, -top), seen, move(left, top)).map((n) => n.toFixed(9)).join()})` : "";
+    return { view: times(seen, move(left + width / 2, top + height / 2)), size: [width, height], round };
   }
 
   function draw() {
     if (lent || !place || !parts.length) return;
-    const screen = parts.find((item) => item.part.live);
-    const lcd = lcdOn(handheld.querySelector(".lcd-output"));
-    if (turning && screen && lcd?.lastFrame) {
-      // WebGL forgets its picture between tasks, so have it drawn again first.
-      lcd.render();
-      live = stage.picture(lcd.canvas, live);
-      screen.live = { texture: live, area: areaOn(screen.part) };
-    } else if (screen) screen.live = null;
     // Nothing inside shows through a solid case.
     const clear = parts.some(({ part, colour }) => part.id === "case-front" && colour[3] < 1);
-    for (const item of parts) item.hidden = !clear && (item.part.layer === "inside" || (!turning && UNSEEN.test(item.part.id)));
-    const tucked = likenessOf(pose);
-    settle(tucked, pose.pitch);
-    const view = times(lensOf(place.px, place.origin, place.across, place.down), poseOf(pose, { ...place, side }));
-    const line = colourOf(home, INK);
+    for (const item of parts) item.hidden = !clear && item.part.layer === "inside";
+    const lens = lensOf(place.px, place.origin, place.across, place.down), view = times(lens, poseOf(pose, { ...place, side }));
+    const line = colourOf(home, INK), lcd = showLcd();
     const models = [{ parts, ink: place.px, line, view }];
-    if (cart) models.unshift({ parts: cart.items, ink: cart.ink, line, view: times(view, cart.at(tucked)) });
-    stage.draw(models);
+    if (cart) models.unshift({ parts: cart.items, ink: cart.ink, line, view: times(view, cart.at) });
+    stage.draw(models, [], lcd && { ...lcd, view: times(lens, lcd.view), isInside: true });
   }
 
   function tick(now) {
@@ -444,7 +390,6 @@ export function showConsole(handheld, { model, form, lit }) {
       measured.splice(0, 2, handheld.offsetWidth, handheld.offsetHeight);
       if (fitFor(px, origin) !== dressedFor) dress({ px, origin });
       lent = true;
-      settle(1);
       handheld.dataset.lent = "true";
       canvas.removeAttribute("style");
       canvas.className = "workshop";
@@ -465,14 +410,14 @@ export function showConsole(handheld, { model, form, lit }) {
         },
       };
     },
-    // `turning` gives the canvas room for the whole move, and puts the live picture on
-    // the screen, which can then turn with the rest.
+    // `turning` gives the canvas room for the whole move, and the cartridge a place in it.
     turn(on) {
       if (turning === on) return;
       turning = on;
       isUnderway = false;
       if (!on) {
         pose = {};
+        handheld.querySelector(".screen-frame").style.transform = "";
         forget();
       }
       seat(on);

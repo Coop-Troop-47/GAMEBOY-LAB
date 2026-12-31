@@ -1,4 +1,4 @@
-import { badge, box, depths, flush, labPrint, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
+import { badge, box, depths, inset, labPrint, moulded, onSide, pressed, raised, raisedLine, reversed, rim, sheen, streaks, verge, word } from "./art";
 import { onRealLayout, SHELL_PRINTS } from "../shellPrints";
 
 // Everything drawn flat on the Game Boy's case and lens: prints, stripes, ribs and the
@@ -65,7 +65,7 @@ const strip = [
   word("◀ OFF • ON ▶", 53, 11.2, "900 9px/1 'Space Grotesk', sans-serif", "var(--stamp, var(--groove, #918992))", { spacing: .86, shadow: [SHINE, 1, 1] }),
 ].join("");
 
-export function frontArt({ form, rubber: [long, high] = [53, 16], outline, cuts, face = outline, edges, shell, select, start, lens, tray, slots = [], slot }) {
+export function frontArt({ form, rubber: [long, high] = [53, 16], outline, cuts, face = outline, shell, select, start, lens, tray, slots = [], slot }) {
   const at = PLACES[form], wide = form === "wide", plain = shell === "heart";
   const print = SHELL_PRINTS[shell]?.case;
   const letter = (name, [x, y]) => word(name, x, y, "12.3px/1 'Lab Squared'", PRINT, { turn: at.letters.turn });
@@ -79,7 +79,6 @@ export function frontArt({ form, rubber: [long, high] = [53, 16], outline, cuts,
     // Light along the crease where the corner over the speaker slopes back. The corner itself is in shade.
     verge(outline, face, wide ? "" : `<path fill="color-mix(in srgb, var(--plastic-shadow) 7%, transparent)" d="M224 652.6L397 562.6V653H224Z"/>${slots.map(([x, y]) => set(x, y, slot[1], box(-4, -slot[0] / 2, 8, slot[0], 4), 1, 2)).join("")}<path fill="none" stroke="${SHINE}" stroke-width="2.4" opacity=".68" d="M224 652.6L397 562.6"/>`),
     depths(outline, cuts), sheen(outline, wide ? [700, 300] : [397, 652]),
-    flush(lens), edges,
     !print ? "" : wide ? badge(print, [530, 24, 158, 66], SHELL_PRINTS[shell].badge, ' preserveAspectRatio="xMinYMin"') : form === "real" ? onRealLayout("dmg", print) : print,
     wide ? strip : top(at.pill),
     ...(plain ? [] : [
@@ -97,7 +96,7 @@ export function lensArt({ form, path, box: area, lamp: [lx, ly], window: [wx, wy
   const at = PLACES[form], cream = "var(--bezel-ink, #fff5ee)";
   return [
     streaks(path, area, [["#ffffff16", 0, .2], ["#ffffff0d", .23, .28]]),
-    rim(path, ["#ffffff30", 5], ["#201c3750", 6]), flush(path),
+    rim(path, ["#ffffff30", 5], ["#201c3750", 6]),
     ...at.stripes.map(([x, y, long]) => bar(x, y, long, 2, "var(--stripe, #cb3063)") + bar(x, y + 5, long, 2, "var(--stripe, #2a2663)")),
     word("DOT MATRIX WITH STEREO SOUND", at.claim[0], at.claim[1], `700 8px/1 ${ARIAL}`, cream, { spacing: at.claim[2] }),
     word("BATTERY", at.battery[0], at.battery[1], `800 7.5px/1 ${ARIAL}`, "var(--lettering)", { spacing: at.battery[2] }),
@@ -123,7 +122,7 @@ export const DOOR = "var(--back-film, var(--door, color-mix(in srgb, var(--back,
 export function backArt(wells) {
   const cut = RIBS.map((y, i) => (i < 4 ? `M0 ${y}H157M240 ${y}H397` : `M0 ${y}H50M347 ${y}H397`)).join("");
   return reversed(397, [
-    seam("M131.5 16V91M265.500 16V91M46 296V118Q46 109 55 109H342Q351 109 351 118V296"),
+    seam("M131.5 16V91M265.5 16V91M46 296V118Q46 109 55 109H342Q351 109 351 118V296"),
     outlined('<rect x="139.5" y="157" width="118" height="23" rx="2"/>', "#f3efe1", "var(--edge)"),
     word("G00000000", 198.5, 174, `600 16px/1 ${MONO}`, "#393642", { spacing: 2, anchor: "middle" }),
     `<g transform="translate(198.5 194)"><rect x="-97" width="194" height="86" rx="2" fill="none" stroke="var(--edge)" stroke-width="2"/>
@@ -135,18 +134,28 @@ export function backArt(wells) {
 
 export const doorArt = () => reversed(397, ribs(RIBS.slice(4).map((y) => `M58 ${y}H339`).join("")));
 
-// Side art runs across both halves, so each half is given the whole of it. The names lie
-// in a row, 55 units back, whatever the depth of what they name.
+// Side art runs across both halves, so each half is given the whole of it. Shapes, sizes and
+// words are from straight photographs of both sides, scaled to the case: b13rg.icecdn.tech
+// /Gameboy_DMG, and "Геймбой (левая боковина)" on Wikimedia Commons. The parting line is 66 back.
+const LINE = 66;
 const groove = bar(-66, 28.5, 70, 3, GROOVE) + bar(-66, 31.5, 70, 1, SHINE);
 const sideRibs = ribs(RIBS.map((y) => `M-69 ${y}h-60`).join(""));
 export const sideArt = {
-  left: ({ contrast: [cy, cz], dc: [dy, dz] }) => groove + sideRibs
-    + onSide("left", cy, cz, scoop(54, 19) + moulded("CONTRAST", 64, -21))
-    + onSide("left", dy, dz, `<circle r="15" fill="var(--shade)" stroke="var(--edge)" stroke-width="2"/>${moulded("DC 6V", 0, -29.5)}`),
-  right: ({ link: [ly, lz], volume: [vy, vz] }) => groove + sideRibs
-    + onSide("right", ly, lz, collar(60, 31) + moulded("EXT. CONNECTOR", 92, -55 - lz))
-    + onSide("right", vy, vz, scoop(54, 23) + moulded("VOL", 55, -55 - vz, true)),
+  left: ({ contrast: [cy], dc: [dy, dz] }) => groove + sideRibs
+    + onSide("left", cy, 0, inset(`M-42 ${LINE}V30Q-42 25 -37 25H37Q42 25 42 30V${LINE}`) + raised("CONTRAST", 0, 37, 10, .8) + supply)
+    + onSide("left", dy, dz, `<path d="${ARCH}Z" fill="var(--edge)" opacity=".18"/>${pressed(ARCH)}`),
+  right: ({ link: [ly, lz], volume: [vy] }) => groove + sideRibs
+    + onSide("right", ly, lz, moulded("EXT. CONNECTOR", 90, lz + LINE - 9.5))
+    + onSide("right", vy, 0, inset(`M-38 ${LINE}V109Q-38 114 -33 114H33Q38 114 38 109V${LINE}`) + moulded("VOL", 50, LINE - 9.5, true)),
 };
+// The recess of the power socket is an arch, open towards the back.
+const ARCH = "M-18.5 14V0A18.5 18.5 0 0 1 18.5 0V14";
+// The panel behind the contrast wheel: which supplies fit, an arrow to their socket, and
+// which way round its plug is wired.
+const supply = inset(`M-54.5 ${LINE}V79Q-54.5 87.5 -46 87.5H46Q54.5 87.5 54.5 79V${LINE}`)
+  + raised("USE ONLY DMG-03.-05", 0, 76.6, 7.4, 1)
+  + raisedLine("M-51 81.5L-46 79V84ZM-43.5 79V84M-41 79V84M-38.5 79V84M-36 79V84M-33.5 79V84", 1) + raised("DC6V", -19, 84.3, 7.4, 1)
+  + raisedLine("M1 81.5A3.5 3.5 0 1 0 8 81.5A3.5 3.5 0 1 0 1 81.5M2.5 81.5H6.5M4.5 79.5V83.5M8 81.5H12M18.5 79.300A3.300 3.300 0 1 0 18.5 83.700M15.5 81.5H23M23 81.5A3.5 3.5 0 1 0 30 81.5A3.5 3.5 0 1 0 23 81.5M24.5 81.5H28.5", 1);
 // The dished moulding behind a wheel, where the thumb rides, and the collar of the socket.
 export function scoop(long, deep) {
   const x = long / 2, y = deep / 2;

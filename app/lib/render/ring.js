@@ -1,7 +1,7 @@
-import { PERSPECTIVE, cartIn, facing, openCarts, shedCart } from "./carts";
+import { PERSPECTIVE, cartIn, openCarts, shedCart } from "./carts";
 import { lensOf } from "./camera";
-import { move, recede, size, squareOn, times, turnX, turnY, turnZ } from "./matrix";
-import { DEPTH, WIDTH } from "../models/cartridge";
+import { move, recede, size, times, turnX, turnY, turnZ } from "./matrix";
+import { WIDTH } from "../models/cartridge";
 import { sizeTo } from "./stage";
 
 // The save ring's cartridges, on one canvas over the whole ring. saveRing.js says where
@@ -78,7 +78,7 @@ export function createRingView(host, look) {
       };
       return {
         parts: (isNew ? dressed.blank : dressed.parts).map(own), line,
-        view: times(eye, move(x, y, z), squareOn(facing(yaw, pitch), across * scale / WIDTH * DEPTH / 2, PERSPECTIVE - z, [x, y]), turnZ(roll), turnX(pitch), turnY(yaw), size(scale, scale, scale), inward),
+        view: times(eye, move(x, y, z), turnZ(roll), turnX(pitch), turnY(yaw), size(scale, scale, scale), inward),
         ink: carts.ink(across * density) * scale * PERSPECTIVE / (PERSPECTIVE - z),
         air: [...paper.slice(0, 3), haze * (isNew ? NEW_HAZE : 1)],
       };

@@ -1,5 +1,5 @@
 import { solidOn } from "./console";
-import { DISTANCE, flattened, landingOf, poseOf } from "./camera";
+import { DISTANCE, landingOf, poseOf } from "./camera";
 
 // A console lifted off the desk to turn: the colour change and the volume dial both
 // pose it, against one clock that the motion lock waits on.
@@ -14,8 +14,7 @@ export function turnSolid(view, rig, level) {
   const [[radius, back], [, front]] = [lathe.profile[0], lathe.profile.at(-1)];
   rig.dataset.turning = "true";
   view.turn(true);
-  const { foot } = view.place();
-  const room = { width, height, side, foot };
+  const room = { width, height, side };
 
   // As wide as the case looks from here. Its far side is smaller.
   function castShadow({ angle, pitch = 0, y = 0, lift = 1 }) {
@@ -23,10 +22,9 @@ export function turnSolid(view, rig, level) {
     // The shadow lies on the desk, so it goes as the case leaves it.
     const grounded = Math.max(0, 1 + Math.min(0, y) / 40);
     const reach = side / 2 + (1 - cos ** 2) * width / 2;
-    const { near, flat } = flattened(Math.max(0, cos) ** 2 * grounded, reach);
     const edges = [-1, 1].flatMap((right) => [0, -side].map((z) => {
-      const x = right * width / 2, w = flat + near * (z + side / 2);
-      return (x * cos + (z + side / 2) * sin) / (w - ((z + side / 2) * cos - x * sin - reach * w) / DISTANCE);
+      const x = right * width / 2;
+      return (x * cos + (z + side / 2) * sin) / (1 - ((z + side / 2) * cos - x * sin - reach) / DISTANCE);
     }));
     const [left, right] = [Math.min(...edges), Math.max(...edges)];
     shadow.style.opacity = grounded;

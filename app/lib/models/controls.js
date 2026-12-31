@@ -1,5 +1,5 @@
 import { rim, word } from "./art";
-import { carried, circle, cross, pill, turned } from "./solid";
+import { blocks, carried, circle, cross, facing, mouth, pill, slotIn, turned } from "./solid";
 
 // Buttons, lights and screws, which both consoles have.
 
@@ -14,7 +14,7 @@ const RIM = 110;
 // middle of it, its rim, its hole and its contact are all in one line.
 export const button = (id, [x, y], r, lean, [cap, lip, gleam], deep = 30, letter = 0) => ({
   id, layer: "outside", at: [x - lean[0] / 2, y - lean[1] / 2, 0], press: [...lean, -9], thin: RIM, colour: `var(--cap-${id}, var(--cap, ${cap}))`, sides: `var(--lip-${id}, var(--cap-lip, ${lip}))`,
-  crease: 1,
+  crease: true,
   mesh: () => carried([{ path: circle(...lean.map((n) => n / 2), r + 6), steps: [[-deep], [-10.05]], plain: true }, { path: circle(0, 0, r), steps: [[-10, ...lean], [-1, ...lean], [12, 0, 0]] }]),
   art: [{
     face: "front", box: [-r, -r, 2 * r, 2 * r],
@@ -71,6 +71,43 @@ export const lampGlow = ([x, y]) => ({
 export const lampLegs = ([x, y], back) => [-2, 2].map((by, i) => ({
   id: `lamp-leg-${i + 1}`, layer: "inside", colour: "#b9b6b2", sweep: { points: [[x + by, y, -17], [x + by, y, back]], radius: .8 },
 }));
+
+// A thumb wheel is one piece: its rim comes out through the slot in the side. A step runs
+// round its face inside the teeth, and it turns on a hollow rivet. The Color's has the slot
+// and the small hole its maker's tools went into, and the Game Boy's a ring of dimples.
+const HUBS = {
+  dmg: Array.from({ length: 6 }, (_, i) => `<circle cx="${.36 * Math.cos(i * Math.PI / 3)}" cy="${.36 * Math.sin(i * Math.PI / 3)}" r=".055"/>`).join(""),
+  cgb: '<path d="M-.11 -.46H.11V.46H-.11Z"/><circle cx=".4" cy="-.08" r=".12"/>',
+};
+export const wheel = (id, at, r, z, model, notches = 60) => ({
+  id, layer: "outside", at, colour: "#34313f", sides: "#45414f", crease: true, lathe: { axis: "z", notches, profile: [[r, z[0]], [r, z[1]]] },
+  art: ["front", "back"].map((face) => ({
+    face, box: [-r, -r, 2 * r, 2 * r],
+    markup: `<g transform="scale(${r})"><circle r=".84" fill="#3e3a4b"/><circle r=".84" fill="none" stroke="#1d1b26" stroke-width=".045"/><path d="M-.7 -.2A.73 .73 0 0 1 -.2 -.7" fill="none" stroke="#6b667a" stroke-width=".05"/>
+      <g fill="#23212d">${HUBS[model]}</g><circle r=".12" fill="#b9b6c2"/><circle r=".055" fill="#1d1b26"/></g>`,
+  })),
+});
+
+// The link socket: a pressed metal shell set just behind the wall of the case, so the two
+// never share a surface, with a black tongue that carries three contacts on each side.
+const LINING = 8;
+export function linkSocket(face, width, spot, [long, high, cut], [length, thick], floor = -24) {
+  const view = face === "left" ? facing.left : facing.right(width), [y, z] = spot, front = -LINING - .2;
+  const shell = mouth(spot, long + 4, high + 4, cut + 1), open = mouth(spot, long - 3, high - 3, cut - .5);
+  const ends = [front - 2, floor].map((w) => view(y, z, w)[0]);
+  const pins = [-1, 0, 1].map((i) => `M${ends[0]} ${y + i * length * .28}H${ends[1]}`).join("");
+  return [
+    {
+      id: "link-port", layer: "outside", colour: "#b9b7c0", sides: "#8f8c99",
+      mesh: () => blocks(view, [{ path: shell, holes: [open], w: [floor, front] }, { path: shell, w: [floor - 4, floor - .05] }]),
+      art: [{ face, box: [z - high / 2, y - long / 2, high, long], markup: `<path transform="matrix(0 1 1 0 0 0)" fill="#23212d" d="${open}"/>` }],
+    },
+    {
+      id: "link-tongue", layer: "outside", colour: "#3a3844", mesh: () => blocks(view, [{ path: slotIn(spot, length, thick, 1), w: [floor, front - 2] }]),
+      art: ["front", "back"].map((side) => ({ face: side, box: [Math.min(...ends), y - length / 2, Math.abs(ends[0] - ends[1]), length], markup: `<path stroke="#d9b45c" stroke-width="3" d="${pins}"/>` })),
+    },
+  ];
+}
 
 // The case screws of both consoles are M2 and 8 mm long under the head, in shell units here.
 // See docs/workbench.md.

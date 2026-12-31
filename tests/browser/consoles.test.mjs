@@ -479,11 +479,13 @@ test("a turning console ends exactly as it lies, with its cartridge at the same 
     }
     await waitForControls(page);
     await page.evaluate(() => {
-      const corners = (land, view, width, height) => [[0, 0], [width, 0], [0, height], [width, height]].map((point) => land(view, point).slice(0, 2)).flat();
+      const corners = (land, view, width, height, z = 0) => [[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => land(view, [x, y, z]).slice(0, 2)).flat();
       window.lying = () => {
         const { land } = window.drawingIn(), { models } = document.querySelector(".solid-console").drawn;
         const { offsetWidth, offsetHeight } = document.querySelector(".handheld");
-        return { console: corners(land, models.at(-1).view, offsetWidth, offsetHeight), cart: models.length > 1 && corners(land, models[0].view, 570, 0) };
+        // Its back faces the player.
+        const back = models.length > 1 && Math.min(...models[0].parts.map(({ shape }) => shape.points.reduce((least, n, i) => i % 3 === 2 ? Math.min(least, n) : least, 0)));
+        return { console: corners(land, models.at(-1).view, offsetWidth, offsetHeight), cart: models.length > 1 && corners(land, models[0].view, 570, 0, back) };
       };
     });
     await page.locator(".shell-picker button").nth(2).click();
