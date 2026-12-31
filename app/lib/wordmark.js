@@ -18,3 +18,5 @@ const ink = rows => rows.map((row, y) => Array.from(row.matchAll(/#+/g),
   run => `M${run.index} ${y}h${run[0].length}v1h-${run[0].length}Z`).join("")).join("");
 export const GAME = ink(LAB_BADGE.map((_, y) => Array.from("GAMEBOY", c => glyphs[c][y]).join("..")));
 export const LAB = ink(LAB_BADGE.map(row => row.slice(15)));
+export const FLASK = ink(LAB_BADGE.map(row => row.slice(0, 15)));
+export const FLASK_LIQUID = ink(LAB_BADGE.map(row => row.replaceAll("#", ".").replaceAll("a", "#")));

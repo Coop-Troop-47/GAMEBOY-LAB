@@ -323,6 +323,30 @@ test("phone shell and model changes wait for the actual drawer and keep one owne
   }
 });
 
+test("the LAB shell's badge is on the front alone, so it never reads backwards", async (t) => {
+  const page = await openDesk(t);
+  await page.evaluate(() => {
+    localStorage.setItem("gbc-lab-preferences", JSON.stringify({ dmgShell: "lab", cgbShell: "lab" }));
+  });
+  await page.reload();
+  await page.locator(".handheld .shell-paint canvas").waitFor({ state: "attached" });
+  for (const model of ["dmg", "cgb"]) {
+    if (model === "cgb") await recordSwap(page, "cgb");
+    const worn = await page.evaluate(async () => {
+      // The paint runs on round the sides and back, so no lettering may be in it.
+      const { canvas } = window.drawingIn(document.querySelector(".device-rig"));
+      const paint = document.querySelector(".device-rig .shell-paint canvas");
+      const { data } = paint.getContext("2d").getImageData(0, 0, paint.width, paint.height);
+      let lime = 0;
+      for (let i = 0; i < data.length; i += 4) lime += data[i] === 0xc9 && data[i + 1] === 0xee && data[i + 2] === 0x62;
+      const faces = canvas.drawn.models.flatMap(({ parts }) => parts)
+        .flatMap(({ part, prints }) => prints.filter(({ art }) => art?.markup?.includes("#c9ee62")).map(({ art }) => `${part.id} ${art.face}`));
+      return { lime, faces };
+    });
+    assert.deepEqual(worn, { lime: 0, faces: ["case-front front"] }, model);
+  }
+});
+
 test("the LAB shell's bubbles and glitter never stop", async (t) => {
   const page = await openDesk(t);
   await page.evaluate(() => {

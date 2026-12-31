@@ -18,13 +18,13 @@ const LIQUIDS = {
 };
 const TONES = Object.fromEntries(Object.entries(LIQUIDS).map(([name, tones]) => [name, tones.map(rgb)]));
 const [SHEEN, CREST, RIM] = [4, 5, 6];
-const [CREAM, ACID] = ["#f6f0dd", "#c9ee62"].map(rgb);
+const CREAM = rgb("#f6f0dd");
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((value) => (value + 0.5) / 16);
 
 // Where each liquid's surface lies, as a share of the case's height. `upright` is a
 // whole console, whose levels keep clear of its lettering. Each of its streams has a
-// middle, the height its bubbles start at and how many there are, and its badge a
-// corner. `wide` also covers a phone's touch plates.
+// middle, the height its bubbles start at and how many there are. `wide` also covers a
+// phone's touch plates.
 const BEAKERS = {
   settled: {
     plastic: "indigo",
@@ -32,7 +32,6 @@ const BEAKERS = {
     wide: [0.5, 0.61, 0.75, 0.835],
     upright: [0.565, 0.7, 0.797, 0.887],
     streams: [[199, 506, 8], [60, 578, 3]],
-    badge: [40, 594],
   },
   poured: {
     plastic: "violet",
@@ -40,10 +39,10 @@ const BEAKERS = {
     wide: [0.56, 0.67, 0.76, 0.87],
     upright: [0.6, 0.7, 0.785, 0.91],
     streams: [[178, 484, 6], [325, 480, 3], [44, 590, 3]],
-    badge: [34, 508],
   },
 };
-// Share the pixel lettering with the header.
+// The pixel lettering of the header and of the badge on the case. The badge is a print
+// on the front, as this paint runs on round the sides and back, where it would be reversed.
 export const LAB_BADGE = [
   "..#########....###.........#####...########.",
   "...##...##.....###........#######..#########",
@@ -130,12 +129,6 @@ export function mixPaint(canvas, design, width, height) {
       // Liquid is brightest just under its surface.
       base[i] = 0.5 + noise(column / 35, row / 23) * 1.5 + (under < 0 ? 0.3 : Math.exp(-under / 13) * 1.5);
     }
-  }
-  if (upright) {
-    const [left, top] = beaker.badge.map((value) => value / CELL);
-    LAB_BADGE.forEach((line, row) => Array.from(line).forEach((mark, column) => {
-      if (mark !== ".") fixed[(top + row) * columns + left + column] = mark === "a" ? ACID : CREAM;
-    }));
   }
   // The scale runs down the left wall, from the top surface to the base.
   for (let mark = 0, y = levels[0] * height + 14; y < height - 24; mark++, y += 10) {

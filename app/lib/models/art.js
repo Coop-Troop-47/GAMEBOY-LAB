@@ -1,3 +1,5 @@
+import { FLASK, FLASK_LIQUID, LAB } from "../wordmark";
+
 // Flat drawing on the solid parts: SVG in the part's own units. render/art.js paints it
 // with the page's colours and fonts.
 const FAR = "M-400 -400H1100V1100H-400Z";
@@ -75,3 +77,6 @@ export const flush = (path) => `<path fill="none" stroke="var(--pen, #1a1b24)" s
 // A sideways case has its print in the clear space above the buttons.
 export const badge = (print, box, view, align = "") => (print
   ? `<svg x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" viewBox="${view}"${align}>${print}</svg>` : "");
+
+// The GAMEBOY LAB edition's badge, in the same chunky pixels as the paint it lies on.
+export const labBadge = (x, y) => `<g transform="translate(${x} ${y}) scale(2)"><path fill="var(--print)" d="${FLASK}"/><path fill="var(--print)" transform="translate(15 0)" d="${LAB}"/><path fill="#c9ee62" d="${FLASK_LIQUID}"/></g>`;
