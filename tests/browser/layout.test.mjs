@@ -196,3 +196,13 @@ test("the largest console's shadow stays on the screen", async (t) => {
   const shadow = 10 * await page.locator(".device-rig .handheld").evaluate((node) => node.getBoundingClientRect().width / node.offsetWidth);
   assert.ok(box.y + box.height + shadow <= 720, `the case ends at ${box.y + box.height}`);
 });
+
+test("the largest console's outline stays on an upright phone", async (t) => {
+  const page = await openDesk(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await openMenu(page, "Emulation");
+  await page.getByLabel("Manual Game Boy scale").fill("100");
+  await closeMenu(page);
+  const box = await settled(page, ".device-rig .handheld");
+  const outline = 3 * await page.locator(".device-rig .handheld").evaluate((node) => node.getBoundingClientRect().width / node.offsetWidth);
+  assert.ok(box.x >= outline && box.x + box.width + outline <= 390, `the case runs from ${box.x} to ${box.x + box.width}`);
+});

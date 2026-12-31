@@ -30,6 +30,8 @@ const SHELLS = {
 };
 // How far the case's outline and shadow are drawn below it, in shell coordinates.
 const FOOT = 11;
+// And to each side, where an upright phone has nothing beyond the console's room.
+const FLANK = 3.5;
 const LCD_BEZEL_RATIO = 0.03;
 const LCD_FRAME_RATIO = 1 + LCD_BEZEL_RATIO * 2;
 const LCD_FRAME_HEIGHT_RATIO = GAMEBOY_HEIGHT / GAMEBOY_WIDTH + LCD_BEZEL_RATIO * 2;
@@ -290,7 +292,7 @@ export function useConsoleLayout({
       // the shadow under the shell. Temporary reveals are still handled by the duck below.
       const insertedTipHeight = cartridgePresent ? 20 : 0;
       const fit = Math.min(
-        availableWidth / shell.width,
+        availableWidth / (shell.width + (form === "upright" ? 2 * FLANK : 0)),
         availableHeight / (shell.height + insertedTipHeight + FOOT),
       );
       if (integerScaling) {
@@ -310,7 +312,7 @@ export function useConsoleLayout({
     };
     resize();
     return onResize(resize, consoleWrapRef.current);
-  }, [anyDrawerOpen, cartridgePresent, integerScaling, manualScale, shell, viewMode]);
+  }, [anyDrawerOpen, cartridgePresent, form, integerScaling, manualScale, shell, viewMode]);
 
   useScaleZoom({
     wrapRef: consoleWrapRef, rigRef: deviceRigRef, percent: manualScale, setPercent: setManualScale,
