@@ -1,7 +1,10 @@
+import { BACK, FRONT, settleCartridge, turnCartridge } from "./lib/turnCartridge";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { INSERTION_MS, playSeatImpact } from "./lib/seatImpact";
+import { ARRIVAL_MS, INSERTION_MS, playSeatImpact } from "./lib/seatImpact";
 
 const SAVE_TOOLTIP_DURATION = 1500;
+// How far past the top of the page a turning cartridge starts, so that none of it shows.
+const ABOVE = 60;
 const SAVE_TOOLTIP_FADE_DURATION = 300;
 
 // The cartridge as an object: which one is out, whether it is moving, and the
@@ -26,6 +29,7 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
   const [cartridgeScreenCovered, setCartridgeScreenCovered] = useState(false);
   const [cartridgeName, setCartridgeName] = useState("GAME CARTRIDGE");
   const [cartridgeKind, setCartridgeKind] = useState("gb");
+  const [cartridgePlastic, setCartridgePlastic] = useState("grey");
   const [cartridgeArtwork, setCartridgeArtwork] = useState("");
   const [cartridgeAnimationKey, setCartridgeAnimationKey] = useState(0);
   const [showSaveTooltip, setShowSaveTooltip] = useState(false);
@@ -111,24 +115,33 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
     if (!cartridgeInserting || !pending) return;
     const rig = deviceRigRef.current;
     const cart = rig?.querySelector(".game-cartridge");
-    if (cart && insertionHoldsGame) {
-      // Returning from zoom has no preflight duck. Limit the replay to the
-      // space above the slot, including the high corner of the tilted cart.
-      const bounds = rig.getBoundingClientRect();
-      const scale = bounds.width / rig.offsetWidth || 1;
-      const room = (bounds.top - 10) / scale + cart.offsetTop - cart.clientWidth * 0.027;
-      cart.style.setProperty("--cart-return-limit", `${-Math.max(0, room)}px`);
-    }
     const slide = cart?.getAnimations?.()
       .find((animation) => animation.animationName === "cartridge-slide-in");
-    playSeatImpact(rig);
+    const wait = insertionHoldsGame ? ARRIVAL_MS : 0;
+    // Once the arms are gone it flies in from right off the page, faster and faster, until the
+    // slide takes it down into the slot.
+    const { bottom, width } = cart?.getBoundingClientRect() ?? {};
+    const flight = wait && width ? cart.animate(
+      { translate: [`0 ${-(bottom / (width / cart.offsetWidth) + ABOVE)}px`, "0 0"] },
+      { duration: wait, easing: "cubic-bezier(.35, .3, .8, .7)", fill: "backwards" },
+    ) : null;
+    playSeatImpact(rig, wait);
+    // Label to the player as it arrives, turned away before it is home.
+    const turn = turnCartridge(cart, FRONT, BACK, { duration: INSERTION_MS * 0.42, delay: wait });
     const finish = () => {
-      if (insertionRef.current === pending) cancelInsertion();
+      flight?.cancel();
+      if (insertionRef.current !== pending) return;
+      settleCartridge(cart, turn);
+      cancelInsertion();
     };
     // A hidden tab or a detached element may never report completion.
-    const timer = window.setTimeout(finish, slide ? INSERTION_MS * 2 : INSERTION_MS);
+    const timer = window.setTimeout(finish, slide ? INSERTION_MS * 2 + wait : INSERTION_MS);
     slide?.finished.then(finish, finish);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      flight?.cancel();
+      settleCartridge(cart, turn);
+    };
   }, [cancelInsertion, cartridgeAnimationKey, cartridgeInserting, deviceRigRef, insertionHoldsGame]);
 
   const replayCartridgeInsertion = useCallback(({ holdGame = false } = {}) => {
@@ -147,7 +160,7 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
     cartridgePresent, setCartridgePresent, cartridgeInserting, insertionHoldsGame,
     cartridgeSwitching, setCartridgeSwitching, cartridgeStarting, setCartridgeStarting, cartridgeBusy,
     cartridgePreflight, setCartridgePreflight, cartridgeScreenCovered, coverCartridgeScreen, revealCartridgeScreen,
-    cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgeArtwork, setCartridgeArtwork,
+    cartridgeName, setCartridgeName, cartridgeKind, setCartridgeKind, cartridgePlastic, setCartridgePlastic, cartridgeArtwork, setCartridgeArtwork,
     cartridgeAnimationKey, setCartridgeAnimationKey, replayCartridgeInsertion,
     showSaveTooltip, saveTooltipFading, hideSaveTooltip, offerSaveTooltip,
   };

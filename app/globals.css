@@ -15,9 +15,6 @@
   --ease-pop: cubic-bezier(.18, .86, .25, 1.12); /* library cartridge lift, tooltip, prompts */
   --ease-rise: cubic-bezier(.19, .89, .27, 1.45); /* shell picker marks */
   --ease-insert: cubic-bezier(.22, .82, .24, 1.08); /* cartridge entering the slot */
-  --ease-sweep: cubic-bezier(.42, 0, .2, 1); /* power cover */
-  --ease-warm: cubic-bezier(.45, 0, .35, 1); /* power light coming up */
-  --ease-ember: cubic-bezier(.12, .62, .3, 1); /* power light dying away */
   --ease-toss: cubic-bezier(.55, -.2, .85, .25); /* printed picture dropping away */
 
   /* Weight. The @supports block below replaces these with real rebounds. */
@@ -136,23 +133,11 @@ input:focus-visible {
   justify-content: center;
 }
 
-.power-label {
-  position: absolute;
-  text-align: center;
-}
-
-.power-label i {
-  margin: 0 auto 7px;
-  display: block;
-  border-radius: 50%;
-}
-
 .screen-frame {
   position: relative;
   container-type: inline-size;
   isolation: isolate;
   left: auto;
-  width: 274px;
   flex: 0 0 auto;
   aspect-ratio: auto;
   margin: 0;
@@ -192,14 +177,6 @@ input:focus-visible {
 }
 .screen-frame canvas.frame-source { display: none; }
 .screen-glass { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-
-.screen-caption {
-  justify-content: center;
-}
-
-.screen-caption em {
-  color: #d15c80;
-}
 
 .control-button {
   padding: 0;
@@ -246,7 +223,6 @@ input:focus-visible {
   /* Keep the live shell and LCD crisp while a drawer is open.  The scrim
      provides separation; blurring the entire viewport made large displays
      look soft and also made the drawer feel closer than it was. */
-  backdrop-filter: none;
   cursor: default;
 }
 
@@ -312,11 +288,9 @@ kbd {
   border: 1px solid currentColor;
   border-radius: 2px;
   background: transparent;
-  font: 800 9px/1 monospace;
 }
 
 .segmented {
-  --segment-count: 2;
   --segment-index: 0;
   position: relative;
   isolation: isolate;
@@ -555,7 +529,6 @@ kbd {
 
 .key-hint {
   color: #686b68;
-  font: 650 9px/1.65 monospace;
   letter-spacing: .02em;
 }
 
@@ -641,28 +614,6 @@ html[data-theme="dark"] body {
   color: var(--ink);
 }
 
-.dmg-bezel-label {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.dmg-lines {
-  flex: 1;
-  display: grid;
-  gap: 3px;
-}
-
-.dmg-lines.short {
-  flex: .42;
-}
-
-.dmg-lines i {
-  display: block;
-  height: 2px;
-}
-
 /* One-piece cross underneath transparent hit targets prevents sub-pixel seams.
    The complete physical cross tilts as one part when a direction is pressed;
    button hit areas never move, so keyboard and pointer feedback stay aligned. */
@@ -692,7 +643,6 @@ html[data-theme="dark"] body {
 .dpad .control-button.is-pressed {
   color: #a4a7ad;
   background: transparent;
-  box-shadow: none;
   transform: none;
 }
 
@@ -729,9 +679,10 @@ html[data-theme="dark"] body {
 
 .advanced-choice-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
+  margin-bottom: 10px;
 }
 
 .sound-toggle,
@@ -750,11 +701,6 @@ html[data-theme="dark"] body {
 
 .advanced-settings {
   display: grid;
-}
-
-.advanced-choice-heading {
-  margin-bottom: 10px;
-  align-items: center;
 }
 
 .backup-restore-actions {
@@ -972,7 +918,7 @@ html[data-theme="dark"] body {
   margin: 0;
 }
 .controls-key-hint b { color: var(--muted); font: inherit; }
-.controls-key-hint kbd { padding: 3px; white-space: normal; font: inherit; }
+.controls-key-hint kbd { padding: 3px; font: inherit; }
 @container (max-width: 390px) {
   .controls-key-hint { grid-template-columns: repeat(2, 1fr); }
 }
@@ -1021,10 +967,8 @@ html[data-theme="dark"] body {
 .cgb .screen-frame {
   position: absolute;
   left: 50%;
-  bottom: 48px;
   border-width: var(--lcd-bezel-width, 8px);
   border-color: var(--lcd-surround-gbc);
-  border-radius: calc(var(--lcd-bezel-width, 8px) * 1.1);
   background: var(--lcd-surround-gbc);
   box-shadow: none;
   translate: -50% 0;
@@ -1039,67 +983,6 @@ html[data-theme="dark"] body {
 .cgb .screen-frame canvas.lcd-output,
 .cgb .screen-frame .screen-glass {
   clip-path: inset(0);
-}
-
-.cgb .screen-caption {
-  position: absolute;
-  left: 50%;
-  bottom: var(--cgb-caption-gap);
-  width: max-content;
-  height: var(--cgb-caption-height);
-  margin: 0;
-  transform: translateX(-50%);
-}
-
-.screen-caption .color-word {
-  display: flex;
-  gap: 0;
-}
-
-.screen-caption .color-word i {
-  font-style: italic;
-}
-
-.cgb .speaker {
-  width: 80px;
-  height: 88px;
-  display: grid;
-  grid-template-columns: repeat(7, 5px);
-  grid-template-rows: repeat(8, 5px);
-  place-content: center;
-  border-radius: 50%;
-  background: transparent;
-}
-
-.cgb .speaker i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-}
-
-.cgb .speaker i:nth-child(1),
-.cgb .speaker i:nth-child(2),
-.cgb .speaker i:nth-child(6),
-.cgb .speaker i:nth-child(7),
-.cgb .speaker i:nth-child(8),
-.cgb .speaker i:nth-child(14),
-.cgb .speaker i:nth-child(43),
-.cgb .speaker i:nth-child(49),
-.cgb .speaker i:nth-child(50),
-.cgb .speaker i:nth-child(51),
-.cgb .speaker i:nth-child(55),
-.cgb .speaker i:nth-child(56) {
-  visibility: hidden;
-}
-
-.cgb-nintendo {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  text-shadow: 0 1px rgba(255, 255, 255, .16);
-  border: 1px solid currentColor;
-  border-radius: 12px;
-  letter-spacing: -.04em;
 }
 
 /* Screen-only mode keeps the exact shader stack and removes all console chrome. */
@@ -1117,13 +1000,7 @@ html[data-theme="dark"] body {
 }
 
 .screen-only .console-wrap::before,
-.screen-only .handheld-top,
-.screen-only .power-label,
-.screen-only .screen-caption,
-.screen-only .hardware-controls,
-.screen-only .cgb-nintendo,
-.screen-only .dmg-bezel-label,
-.screen-only .dmg-brand {
+.screen-only .hardware-controls {
   display: none;
 }
 
@@ -1136,6 +1013,13 @@ html[data-theme="dark"] body {
   --cartridge-width: 262px;
 }
 
+/* The size still to travel after a scroll or slider change. useScaleZoom.js owns it. */
+@property --scale-glide {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 .device-rig {
   position: absolute;
   left: 50%;
@@ -1143,7 +1027,7 @@ html[data-theme="dark"] body {
   width: var(--shell-base-width);
   height: var(--shell-base-height);
   z-index: 1;
-  transform: translate(-50%, -50%) scale(var(--console-scale, 1));
+  transform: translate(-50%, -50%) scale(calc(var(--console-scale, 1) * var(--scale-glide)));
   transform-origin: center;
   transition:
     top 480ms var(--ease-console),
@@ -1196,7 +1080,6 @@ html[data-theme="dark"] body {
   width: var(--cartridge-width);
   height: auto;
   aspect-ratio: 57 / 66;
-  overflow: visible;
   transform: translate(-50%, 0) rotate(0deg);
   transform-origin: 50% 22%;
   transition: transform 220ms var(--ease-glide);
@@ -1213,6 +1096,20 @@ html[data-theme="dark"] body {
   --cart-insert-rebound: -1.3%;
 }
 
+/* The plastic a game came in, where it was not the usual grey or black.
+   lib/cartPlastic.js reads which from the game. */
+[data-plastic="red"] { --cart-shell: #c5353c; --cart-highlight: #e2696c; --cart-grip: #d24a50; --cart-groove: #852028; --cart-notch: #a82a32; }
+[data-plastic="blue"] { --cart-shell: #273f70; --cart-highlight: #4a66a0; --cart-grip: #33508a; --cart-groove: #14213f; --cart-notch: #1f345e; }
+[data-plastic="yellow"] { --cart-shell: #e3ac2c; --cart-highlight: #f8d266; --cart-grip: #eebb42; --cart-groove: #9f7414; --cart-notch: #c99522; }
+[data-plastic="banana"] { --cart-shell: #f3c23a; --cart-highlight: #ffe07a; --cart-grip: #f9cf52; --cart-groove: #ad831b; --cart-notch: #dbaa28; }
+[data-plastic="gold"] { --cart-shell: #bd9a47; --cart-highlight: #ead58c; --cart-grip: #cbaa58; --cart-groove: #7f6427; --cart-notch: #a7873b; }
+[data-plastic="silver"] { --cart-shell: #b8bfc2; --cart-highlight: #e6ebed; --cart-grip: #c6ccce; --cart-groove: #7e868b; --cart-notch: #a1a9ad; }
+[data-plastic="navy"] { --cart-shell: #2e3158; --cart-highlight: #52568a; --cart-grip: #3a3e6c; --cart-groove: #161831; --cart-notch: #24264a; }
+[data-plastic="slate"] { --cart-shell: #50545f; --cart-highlight: #777c8a; --cart-grip: #5e6370; --cart-groove: #2c2f37; --cart-notch: #434650; }
+[data-plastic="clear"] { --cart-shell: #8b9290; --cart-highlight: #eef2f1; --cart-grip: #a5abaa; --cart-groove: #4c5352; --cart-notch: #7d8483; --cart-see: .34; }
+[data-plastic="crystal"] { --cart-shell: #a5cde0; --cart-highlight: #eefaff; --cart-grip: #bcdbe9; --cart-groove: #4a7d96; --cart-notch: #8fb9cd; --cart-see: .55; }
+[data-plastic="pink"] { --cart-shell: #e0969c; --cart-highlight: #ffe0e2; --cart-grip: #e8aeb3; --cart-groove: #8c4a52; --cart-notch: #c77f87; --cart-see: .5; }
+
 .cart-shadow { fill: var(--cyan); }
 .cart-shell {
   fill: var(--cart-shell);
@@ -1226,24 +1123,42 @@ html[data-theme="dark"] body {
   stroke-width: 2px;
   stroke-linejoin: bevel;
 }
-.cart-highlight { fill: var(--cart-highlight); opacity: .75; }
-.cart-grip-bed { fill: var(--cart-grip); }
-.cart-grip-lines {
-  fill: none;
-  stroke: var(--cart-groove);
-  stroke-width: 6px;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
+.cart-behind { fill: #d9dedc; }
+.cart-tint { fill-opacity: var(--cart-see, 1); }
+.cart-flecks {
+  stroke: #ffffffa0;
+  stroke-width: 3.4px;
+  stroke-linecap: round;
 }
+.cart-lip,
+.cart-groove-line,
+.cart-light-line,
+.cart-glint-line,
+.cart-channel {
+  fill: none;
+  stroke: var(--cart-highlight);
+  stroke-linecap: round;
+}
+/* The edge catches the light, a little inside the ink. */
+.cart-lip { stroke-width: 6px; transform-origin: 285px 323px; transform: scale(.974, .977); }
+.cart-groove-line { stroke: var(--cart-groove); stroke-width: 7px; }
+.cart-light-line { stroke-width: 4px; }
+.cart-glint-line { stroke: #ffffffc0; stroke-width: 4px; }
+.cart-channel { stroke: var(--cart-groove); stroke-width: 8px; }
+.cart-pill { fill: var(--cart-notch); stroke: var(--cart-groove); stroke-width: 5px; }
+.cart-lid-plate { fill: #ffffff20; stroke: var(--cart-groove); stroke-width: 3px; }
+.emboss-light { fill: var(--cart-highlight); }
+.emboss-face { fill: var(--cart-groove); }
+.emboss-cut { fill: var(--cart-highlight); }
+.cart-recess { fill: var(--cart-notch); stroke: var(--cart-groove); stroke-width: 4px; }
 .cart-label-shadow { fill: var(--magenta); }
-.cart-label-border { fill: var(--cart-ink); }
-.cart-label-paper { fill: var(--cart-ink); }
+.cart-label-paper { fill: #c4c6ca; }
 .cart-artwork {
   overflow: hidden;
 }
 .cart-label-outline {
   fill: none;
-  stroke: rgba(255,255,255,.38);
+  stroke: var(--cart-ink);
   stroke-width: 3px;
 }
 /* The arrow is pressed into the shell: its top edge is in shade and its lower two
@@ -1360,7 +1275,6 @@ html[data-theme="dark"] body {
 }
 
 .tabletop-cartridge {
-  position: relative;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -1485,11 +1399,6 @@ html[data-theme="dark"] body {
   display: flex;
   align-items: center;
   gap: 9px;
-}
-
-.overflow-title {
-  overflow: hidden;
-  white-space: nowrap;
 }
 
 .overflow-title-track {
@@ -1677,14 +1586,17 @@ html[data-theme="dark"] body {
   isolation: isolate;
 }
 
-/* Holding pushes the button in and lights eight cells, one at a time. Let go and
-   they run out again. */
+/* A hold button's prompt is one dark sign laid over the button, in the button's
+   own shape. While held it takes a shared shape with an offset shadow, then goes
+   back to match the button beside it. A table cartridge has its own sign. Holding
+   lights eight cells, one at a time; let go and they run out again. */
 .hold-to-load[data-requires-hold="true"] {
   -webkit-touch-callout: none;
   user-select: none;
 }
 .hold-gauge {
-  --lit: var(--magenta);
+  --lit: var(--acid);
+  --drop: var(--cyan);
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -1696,14 +1608,20 @@ html[data-theme="dark"] body {
   color: var(--chalk);
   background: var(--cart-ink);
   border-radius: inherit;
+  box-shadow: 0 0 0 0 var(--ink), 0 0 0 0 var(--drop);
   opacity: 0;
   pointer-events: none;
-}
-.hold-gauge[data-kept] {
-  --lit: var(--acid);
+  transition: opacity 140ms ease, box-shadow 140ms ease, border-radius 140ms ease;
 }
 .hold-to-load[data-destructive] .hold-gauge {
-  --lit: #ff575f;
+  --lit: var(--danger);
+  --drop: var(--danger);
+}
+/* Drawn outside the sign, over the button's edge, so it never counts as content
+   spilling out of the button. */
+.hold-to-load[data-holding="true"]:not(.tabletop-cartridge) .hold-gauge {
+  border-radius: 5.5px;
+  box-shadow: 0 0 0 1.5px var(--ink), 3px 3px 0 1.5px var(--drop);
 }
 .library-card-actions .hold-to-load.confirming:not(:disabled) {
   background: #ff686d;
@@ -1740,12 +1658,21 @@ html[data-theme="dark"] body {
 .hold-to-load[data-requires-hold="true"]:not(.tabletop-cartridge):is(:hover, :focus-visible) .hold-gauge {
   opacity: 1;
 }
-.hold-to-load[data-requires-hold="true"]:not(.tabletop-cartridge) {
-  transition: scale 160ms var(--ease-spring);
+.app-shell .hold-to-load[data-requires-hold="true"]:not(.tabletop-cartridge) {
+  translate: 0;
+  transition: scale 160ms var(--ease-spring), border-radius 140ms ease, border-color 140ms ease,
+    box-shadow 140ms ease;
 }
-.hold-to-load[data-holding="true"]:not(.tabletop-cartridge) {
+.app-shell .library-card-actions .hold-to-load:is([data-requires-hold="true"], .confirming):not(:disabled) {
+  translate: 0;
+  box-shadow: none;
+}
+.app-shell .hold-to-load[data-holding="true"]:not(.tabletop-cartridge) {
   scale: .965 .9;
-  transition: scale 1s cubic-bezier(.1, .7, .3, 1);
+  border-color: transparent;
+  border-radius: 7px;
+  box-shadow: none;
+  transition: scale 1s cubic-bezier(.1, .7, .3, 1), border-radius 140ms ease, border-color 140ms ease;
 }
 /* A cartridge is pushed down into the tray, and its sign lies across the grip. */
 .tabletop-cartridge .tabletop-cartridge-graphic {
@@ -2000,7 +1927,6 @@ html[data-theme="dark"] body {
 .cartridge-collision-anchor {
   position: absolute;
   left: 50%;
-  top: 0;
   width: 1px;
   height: 1px;
   pointer-events: none;
@@ -2044,16 +1970,16 @@ html[data-theme="dark"] body {
 }
 
 .cartridge-inserting .game-cartridge {
-  animation: cartridge-slide-in var(--insert-duration) var(--ease-insert) both;
+  animation: cartridge-slide-in var(--insert-duration) var(--ease-insert) var(--insert-delay, 0ms) both;
 }
 
 .cartridge-inserting .handheld {
-  animation: cartridge-shell-knockback var(--insert-duration) var(--ease-glide) both;
+  animation: cartridge-shell-knockback var(--insert-duration) var(--ease-glide) var(--insert-delay, 0ms) both;
 }
 
 @keyframes cartridge-slide-in {
   0% {
-    transform: translate(-50%, max(var(--cart-insert-start), var(--cart-return-limit, -100%))) rotate(-3deg);
+    transform: translate(-50%, var(--cart-insert-start)) rotate(-3deg);
   }
   48% {
     transform: translate(-50%, var(--cart-insert-impact)) rotate(1.5deg);
@@ -2151,16 +2077,10 @@ html[data-theme="dark"] body {
 }
 
 .screen-only .handheld {
-  left: auto;
-  top: auto;
-  position: relative;
-  width: auto;
-  height: auto;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  box-shadow: none;
   transform: none !important;
 }
 
@@ -2171,16 +2091,13 @@ html[data-theme="dark"] body {
   border: 0;
   border-radius: 0;
   background: transparent;
-  box-shadow: none;
 }
 
 .screen-only .screen-frame {
   position: relative;
   left: auto;
   bottom: auto;
-  width: var(--screen-frame-width);
   border-radius: calc(var(--lcd-bezel-width, 8px) * .4);
-  box-shadow: none;
   translate: 0 0;
   transition:
     width 180ms var(--ease-glide);
@@ -2224,13 +2141,22 @@ html[data-theme="dark"] body {
   top: auto;
   width: var(--screen-frame-width);
   height: var(--screen-frame-height);
-  transform: scale(var(--screen-only-scale, 1));
+  transform: scale(calc(var(--screen-only-scale, 1) * var(--scale-glide)));
   transform-origin: center;
   translate: 0 var(--console-offset-y, 0px);
   transition:
     transform 180ms var(--ease-glide),
     translate 480ms var(--ease-console);
   will-change: transform, translate, scale;
+}
+
+/* A gliding size is moved frame by frame. */
+.device-rig[data-zooming] {
+  transition: top 480ms var(--ease-console);
+}
+
+.screen-only .device-rig[data-zooming] {
+  transition: translate 480ms var(--ease-console);
 }
 
 .screen-only .device-rig .handheld {
@@ -2316,7 +2242,6 @@ html[data-theme="dark"] body {
   fill: none;
   stroke: currentColor;
   stroke-linecap: square;
-  stroke-linejoin: miter;
 }
 
 .model-switch button {

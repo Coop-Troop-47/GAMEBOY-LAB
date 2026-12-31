@@ -1,142 +1,22 @@
-/* The console comes apart for screen-only mode. Every part has a layer of its own,
-   some below the live LCD and some above it. consoleParts.js sets how deep. */
+/* A layer over the page for a cartridge that leaves the console. See consoleParts.js. */
 .console-transition-shell.console-parts {
+  z-index: 8;
   transform-origin: 0 0;
   contain: none;
   will-change: auto;
 }
-.parts-stage,
-.part-face,
-.part-controls,
-.part-lens,
-.part-shell,
-.part-circuit,
-.board-turn {
+.parts-stage {
   position: absolute;
   inset: 0;
 }
-.part-face,
-.part-lens,
-.part-shell,
-.part-circuit {
-  will-change: translate, rotate, scale;
-}
-.console-parts .handheld {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-}
 
-/* Chromium takes the clipped faceplate for a solid layer and skips painting the
-   desk behind the hole in its lens. Any transparency turns that off. */
-:is(.part-face, .part-lens) {
-  opacity: 0.999;
-}
-
-/* The faceplate keeps its empty button holes and printed labels. */
-.part-face :is(.dpad-cap, .button-a > span, .button-b > span) {
-  display: none;
-}
-.console-parts .part-face .action-buttons .control-button::before {
-  transform: none;
-  background: var(--button-well);
-  box-shadow: none;
-}
-.console-parts .part-face .action-buttons .control-button::after,
-.console-parts .part-face .meta-buttons .control-button::before {
-  content: none;
-}
-
-/* The lens is a separate sheet stuck into a recess in the faceplate. */
-.part-face .display-bezel > :not(.lens-case),
-.part-lens .handheld > :not(.display-bezel) {
-  display: none;
-}
-.console-transition-shell.console-parts .part-face .handheld.transition-shell-clone .display-bezel {
-  background: var(--shade);
-  box-shadow: inset 3px 3px var(--edge);
-}
-.console-transition-shell.console-parts .part-face .real.cgb .display-bezel {
-  background: none;
-  box-shadow: none;
-}
-.part-face .lens-case {
-  --rim-lit: var(--edge);
-  --rim-dim: transparent;
-}
-.part-face .lens-case .case-face {
-  background: var(--shade);
-}
-
-/* A see-through faceplate comes away as tinted plastic, a film in place of the drawn
-   boards. The real ones stay behind. */
-.part-face .handheld:has(.shell-insides),
-.shell-film {
-  background: none !important;
-}
-/* Colour can't multiply across layers, so a darker film stands in for it. */
-.part-face .shell-film::before {
-  background: color-mix(in srgb, var(--case) 50%, #000);
-  mix-blend-mode: normal;
-  opacity: 0.6;
-}
-.part-face .handheld:has(.shell-insides) > .case .case-face,
-:is(.part-lens .shell-insides, .part-controls :is(.shell-insides, .shell-paint, .shell-print)) {
-  display: none;
-}
-
-/* The controls layer is the reverse: caps only, no shell. */
-.console-transition-shell.console-parts :is(.part-controls, .part-lens) .handheld.transition-shell-clone {
-  background: none;
-  box-shadow: none;
-  outline: 0;
-}
-.part-controls :is(.case, .case-edges, .handheld-top, .display-bezel, .dmg-brand, .speaker, .base-stamp, .cgb-nintendo, .dpad-socket, .action-label),
-.part-controls .hardware-controls::before {
-  display: none;
-}
-.console-parts .part-controls :is(.action-buttons, .meta-buttons .control-button) {
-  background: none;
-  box-shadow: none;
-}
-.console-parts .part-controls .meta-buttons .control-button::after {
-  content: none;
-}
-
-.console-transition-shell.console-parts .part-shell .handheld.part-back {
-  background: var(--back-edge, var(--edge));
-  box-shadow:
-    inset 0 0 0 7px var(--back, var(--shade)),
-    inset 0 0 0 9px var(--pen),
-    0 6px var(--back-edge, var(--edge)),
-    0 7px 0 2px var(--pen);
-}
-.console-transition-shell.console-parts .part-shell .real.part-back {
-  background: none;
-  box-shadow: none;
-}
-.part-back .case-face {
-  background: var(--back-edge, var(--edge));
-}
-/* The wall of the back shell, then the line inside it. */
-.case-wall {
-  fill: none;
-  stroke: var(--pen);
-  stroke-width: 18px;
-}
-.case-wall > :last-child {
-  stroke: var(--back, var(--shade));
-  stroke-width: 14px;
-}
+/* What is drawn on circuit boards and batteries. render/art.js paints it with these. */
 .part-board {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
   stroke: var(--pen);
   stroke-width: 2;
   --board-mask: #17865a;
+  --board-lit: #2b9c6b;
+  --board-white: #c5d7dc;
   --board-carbon: #23202c;
   --board-pour: #0f7350;
   --board-mask-dark: #0f6b48;
@@ -151,25 +31,17 @@
   font-family: "IBM Plex Mono", monospace;
   font-weight: 600;
 }
-/* A board turns over in place, showing the side that faces the battery cover. */
-.board-turn {
-  transform-style: preserve-3d;
-}
-.board-turn > .part-board {
-  backface-visibility: hidden;
-}
-.board-reverse {
-  transform: rotateY(180deg);
-}
-
 .part-board .pcb {
   fill: var(--board-mask);
+}
+.part-board .pcb-lit {
+  fill: var(--board-lit);
 }
 .part-board .pcb-dark {
   fill: #0e5c3f;
 }
 .part-board .pcb-white {
-  fill: #bfe0cf;
+  fill: var(--board-white);
 }
 .part-board .pcb-tan {
   fill: #c98f45;
@@ -179,9 +51,6 @@
 }
 .part-board .frame {
   fill: #efeab8;
-}
-.part-board .cradle {
-  fill: var(--board-mask-dark);
 }
 .part-board .socket {
   fill: #efe6d3;
@@ -195,6 +64,12 @@
 .part-board .ir-blue {
   fill: #6557d6;
 }
+.part-board .lamp {
+  fill: var(--lamp, #6d3442);
+}
+.part-board .thumb {
+  fill: #34313f;
+}
 .part-board .led {
   fill: var(--power-red);
 }
@@ -203,19 +78,36 @@
   fill: var(--board-pour);
   stroke: none;
 }
+.part-board .pour-dark {
+  fill: var(--board-mask);
+  stroke: none;
+}
+.part-board .tracks {
+  fill: none;
+  stroke: #0b5a3e;
+  stroke-linejoin: round;
+}
 .part-board .slab-edge {
   fill: #0b4a34;
 }
 .part-board .pcb-white.slab-edge {
-  fill: #7fb39b;
+  fill: #87a0a7;
 }
 .part-board .pcb-tan.slab-edge,
 .part-board .copper.slab-edge {
   fill: #8d4b2b;
 }
+.part-board .gaps {
+  fill: none;
+  stroke: #0b5a3e;
+  stroke-linejoin: round;
+}
+.part-board .white-gap {
+  stroke: var(--board-white);
+}
 .part-board .white-trace {
   fill: none;
-  stroke: #d3ecdf;
+  stroke: #dde9ec;
   stroke-linejoin: round;
 }
 .part-board :is(.silk, .silk-line, .silk-ring) {
@@ -231,7 +123,7 @@
 .part-board .ink-ring {
   stroke: var(--board-mask);
 }
-.part-board :is(.via-ring, .via-hole, .hole-dot, .ink-hole, .copper-dot, .joint-rim, .joint, .joint-shine) {
+.part-board :is(.via-ring, .via-hole, .hole-dot, .ink-hole, .carbon-dot, .joint-rim, .joint, .joint-shine) {
   fill: none;
   stroke-linecap: round;
 }
@@ -241,11 +133,16 @@
 .part-board :is(.via-hole, .hole-dot) {
   stroke: #093b2a;
 }
+.part-board .gold-dot {
+  fill: none;
+  stroke: #f0b445;
+  stroke-linecap: round;
+}
 .part-board .ink-hole {
   stroke: #3f6d5b;
 }
-.part-board .copper-dot {
-  stroke: #a85f3b;
+.part-board .carbon-dot {
+  stroke: var(--board-carbon);
 }
 .part-board .joint-rim {
   stroke: #08422e;
@@ -308,13 +205,6 @@
 .part-board .cone-ring {
   stroke: #6b667a;
 }
-.part-board .cradle-shade {
-  stroke: #0a4d35;
-}
-.part-board .wire-shade {
-  fill: none;
-  stroke: var(--board-cast);
-}
 .part-board .smd-end {
   fill: #d5d6dc;
   stroke: none;
@@ -358,10 +248,21 @@
 .part-board .post {
   fill: var(--case);
 }
+.part-board .cell { fill: #262532; stroke: none; }
+.part-board .cell-edge { fill: none; }
+.part-board :is(.cell-band, .cell-cyan, .cell-magenta, .cell-game, .cell-lab, .cell-shade) { stroke: none; }
+.part-board .cell-band { fill: #c3fa43; }
+.part-board .cell-cyan { fill: #42dfd4; }
+.part-board .cell-magenta { fill: #ff5081; }
+.part-board .cell-game { fill: #f4f1e8; }
+.part-board .cell-lab { fill: #1a1b24; }
+.part-board .cell-shade { fill: #0b0b1259; }
+.part-board .cell-shine { fill: none; stroke: #ffffff73; stroke-width: 4; }
+.part-board .cell-spring { fill: none; stroke: #d9d7de; stroke-linejoin: round; }
 .part-board .bay {
   fill: var(--shade);
 }
-.part-board :is(.traces, .legs, .slots, .bands, .split, .fingers, .teeth, .rib, .slot-edge, .ink, .ink-ring, .silk, .silk-line, .silk-ring, .spring, .wire, .wire-yellow, .wire-orange, .shine, .facet, .facet-warm, .cone-ring, .copper-line, .cradle-shade) {
+.part-board :is(.traces, .legs, .slots, .bands, .split, .fingers, .teeth, .rib, .slot-edge, .ink, .ink-ring, .silk, .silk-line, .silk-ring, .spring, .wire, .wire-yellow, .shine, .facet, .facet-warm, .cone-ring, .copper-line) {
   fill: none;
 }
 .part-board .traces {
@@ -403,9 +304,6 @@
   stroke: #f7c92e;
   stroke-width: 4;
 }
-.part-board .wire-orange {
-  stroke: #f0762b;
-}
 .part-board .etch {
   fill: #c9c6d4;
 }
@@ -418,90 +316,12 @@
 .part-board .ink-text {
   fill: var(--board-mask-dark);
 }
-.part-mat {
-  --mat: #a9a5b0;
-  --dome: #7f7a89;
-}
-.mat-cgb {
-  --mat: #b5e2d2;
-  --dome: #7dbda9;
-}
-.mat-cgb.mat-dark {
-  --mat: #55515f;
-  --dome: #35323d;
-}
-.part-mat .mat {
-  fill: var(--mat);
-}
-.part-mat .dome {
-  fill: var(--dome);
-}
-.part-mat :is(.mat-edge, .mat-body) {
-  fill: none;
-  stroke-linecap: round;
-}
-.part-mat .mat-body {
-  stroke: var(--mat);
-}
-/* Folded behind the LCD until the LCD lifts and pulls it straight. */
-.part-ribbon {
-  position: absolute;
-  box-sizing: border-box;
-  border: 2px solid var(--pen);
-  transform-origin: 50% 0;
-}
-.ribbon-dmg {
-  background: repeating-linear-gradient(90deg, #4a3a35 0 7px, #38292a 7px 9px);
-}
-.ribbon-dmg::after {
-  content: "902";
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  width: 44px;
-  padding: 8px 0;
-  translate: -50% 0;
-  border: 2px solid var(--pen);
-  border-radius: 6px;
-  background: #1f1c28;
-  color: #c9c6d4;
-  text-align: center;
-  font: 600 12px/1 "IBM Plex Mono", monospace;
-}
-.ribbon-cgb {
-  background: repeating-linear-gradient(90deg, #e8923a 0 5px, #b9621f 5px 7px);
-  transform-origin: 50% 100%;
-}
-/* The ribbon goes into this socket. Its dark bar slides out to let go. */
-.ribbon-latch {
-  position: absolute;
-  box-sizing: border-box;
-  height: 18px;
-  border: 2px solid var(--pen);
-  border-radius: 3px;
-  background: #efe9d6;
-  backface-visibility: hidden;
-}
-.latch-bar {
-  position: absolute;
-  inset: auto -5px 0;
-  height: 7px;
-  border: 2px solid var(--pen);
-  border-radius: 3px;
-  background: #35323d;
-}
-.latch-cgb .latch-bar {
-  inset: 0 -5px auto;
-}
-.part-screw {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  overflow: visible;
-  fill: none;
-}
-
-/* Page coordinates. Each hand moves its layers to the depth of what it holds. */
+.part-board .flex-dmg { --flex: #4a3a35; --flex-gap: #38292a; }
+.part-board .flex { fill: var(--flex); }
+.part-board .flex-shine { fill: #ffffff16; stroke: none; }
+.part-board .flex-line { stroke: var(--flex-gap); }
+.part-board .latch { fill: #efe9d6; }
+/* The arms, in page coordinates. */
 .console-transition-shell.parts-arms {
   inset: 0;
   overflow: clip;

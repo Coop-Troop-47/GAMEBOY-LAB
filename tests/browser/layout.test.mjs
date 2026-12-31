@@ -70,7 +70,7 @@ test("whole-number scaling gives every game pixel the same block", async (t) => 
       if (step === "cgb screen") {
         await page.getByLabel("Screen only", { exact: true }).click();
         await page.locator(".screen-only").waitFor();
-        await page.waitForFunction(() => !document.querySelector(".console-parts, .view-zoom-in"));
+        await page.waitForFunction(() => !document.querySelector(".workshop, .view-zoom-in"));
       } else if (step !== "dmg console") await recordSwap(page, model);
       for (const [width, height] of [[1320, 820], [1000, 700]]) {
         await resizeWindow(page, width, height);
@@ -129,10 +129,12 @@ test("the scale slider and the wheel resize the console, but not under whole-num
   assert.equal(await width(), fixed);
 });
 
-// Measured from photographs of real consoles, as shares of the case.
+// Measured from photographs of real consoles, as shares of the case. The Game Boy's A and B
+// come from MouseBiteLabs' DMGC-IPS-01 board file, which fits the real case, and agree with
+// the front view in Nintendo's design patent (USD318884).
 const REAL_CENTRES = {
-  dmg: { ".dpad": [0.204, 0.681], ".button-b": [0.706, 0.697], ".button-a": [0.869, 0.652], "[aria-label=Select]": [0.363, 0.83], "[aria-label=Start]": [0.534, 0.83], ".speaker": [0.796, 0.894] },
-  cgb: { ".dpad": [0.203, 0.668], ".button-b": [0.672, 0.684], ".button-a": [0.853, 0.65], "[aria-label=Select]": [0.427, 0.838], "[aria-label=Start]": [0.578, 0.838], ".speaker": [0.839, 0.892] },
+  dmg: { dpad: [0.204, 0.681], b: [0.7, 0.694], a: [0.861, 0.648], select: [0.363, 0.83], start: [0.534, 0.83], "speaker-cloth": [0.796, 0.894] },
+  cgb: { dpad: [0.203, 0.668], b: [0.672, 0.684], a: [0.853, 0.65], select: [0.427, 0.838], start: [0.578, 0.838], "speaker-cloth": [0.839, 0.892] },
 };
 
 test("the controls sit where they do on the real consoles, except on a phone", async (t) => {
@@ -146,13 +148,15 @@ test("the controls sit where they do on the real consoles, except on a phone", a
       assert.equal(await handheld.evaluate((node) => ["real", "upright", "wide"].filter((form) => node.classList.contains(form)).join()),
         options === phone ? "upright" : "real");
       const off = await handheld.evaluate((node, places) => {
-        const shell = node.getBoundingClientRect();
-        return Math.max(...Object.entries(places).flatMap(([selector, [x, y]]) => {
-          const part = node.querySelector(selector).getBoundingClientRect();
-          return [
+        const shell = node.getBoundingClientRect(), drawing = window.drawingIn(node);
+        return Math.max(...Object.entries(places).flatMap(([name, [x, y]]) => {
+          // Where it can be pressed, and where it is drawn.
+          const button = node.querySelector(`.${name}, [aria-label=${name} i]`);
+          const boxes = [button?.getBoundingClientRect(), drawing.box(name, { top: true })].filter(Boolean);
+          return boxes.flatMap((part) => [
             Math.abs((part.left + part.width / 2 - shell.left) / shell.width - x),
             Math.abs((part.top + part.height / 2 - shell.top) / shell.height - y),
-          ];
+          ]);
         }));
       }, parts);
       assert.equal(off < 0.007, options !== phone, `${model} is out by ${off}`);

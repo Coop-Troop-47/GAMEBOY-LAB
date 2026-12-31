@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
-import { blankPixels, LCDShaderRenderer } from "./lib/lcdShader";
+import { blankPixels, correctColours, LCDShaderRenderer } from "./lib/lcdShader";
+import { ghostStrengthFor } from "./usePreferences";
 import { drawDropScreen, drawPausedFrame, drawResumeMenu, drawWaitingScreen, PAUSE_STEP_MS, PAUSE_STEPS } from "./lib/screenScenes";
 
 const DMG_LCD_CONTRAST_BASE = 150;
@@ -37,17 +38,8 @@ export function useLcd({
       if (!correctedFrameRef.current) {
         correctedFrameRef.current = new Uint8ClampedArray(current.length);
       }
-      const corrected = correctedFrameRef.current;
-      for (let i = 0; i < current.length; i += 4) {
-        const red = current[i];
-        const green = current[i + 1];
-        const blue = current[i + 2];
-        corrected[i] = Math.min(255, (red * 26 + green * 4 + blue * 2) >> 5);
-        corrected[i + 1] = Math.min(255, (red * 2 + green * 24 + blue * 6) >> 5);
-        corrected[i + 2] = Math.min(255, (red * 4 + green * 4 + blue * 24) >> 5);
-        corrected[i + 3] = 255;
-      }
-      current = corrected;
+      correctColours(current, correctedFrameRef.current);
+      current = correctedFrameRef.current;
     }
     renderer.uploadFrame(current, { resetHistory, frames });
   }, [cgbColorCorrection]);
@@ -85,8 +77,10 @@ export function useLcd({
   }, []);
 
   // Play the pause once. Options changed while paused redraw the current step.
+  // This rewinds to the first step before the effect below paints the pause, so
+  // it has to be a layout effect and stay above that one.
   const pauseShown = paused && running && !cartridgeSwitching;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pauseShown) return undefined;
     const start = window.performance.now();
     pauseStepRef.current = 0;
@@ -106,8 +100,9 @@ export function useLcd({
       model,
       lcdEnabled: lcdMode === "response",
       ghostEnabled: ghostingEnabled,
-      ghostStrength: ghostStrength / 100,
+      ghostStrength: ghostStrengthFor(ghostStrength, model) / 100,
       dmgContrast: effectiveDmgContrast / 100,
+      colourCorrected: cgbColorCorrection,
       covered: (cartridgeSwitching || cartridgeScreenCovered) && !pauseShown,
       pausePainter: pauseShown
         ? (frame) => resumeOffer
@@ -119,6 +114,7 @@ export function useLcd({
     });
   }, [
     pauseShown,
+    cgbColorCorrection,
     cartridgeScreenCovered,
     cartridgeSwitching,
     hints,

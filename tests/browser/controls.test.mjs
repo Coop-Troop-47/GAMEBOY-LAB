@@ -59,12 +59,16 @@ test("the D-pad follows a sliding thumb and lets go cleanly", async (t) => {
 
 test("phones get full-size controls either way up, in both views", async (t) => {
   const page = await openDesk(t, { ...PHONE, viewport: { width: 844, height: 390 } });
-  const settle = () => page.waitForFunction(() => new Promise((resolve) => {
+  // Everything holds still, with the loose controls landed the right way round.
+  const settle = () => page.evaluate(async () => {
     const read = () => JSON.stringify([".device-rig", ".dpad", ".topbar"].map((name) =>
       document.querySelector(name)?.getBoundingClientRect()));
-    const first = read();
-    window.setTimeout(() => resolve(first === read()), 120);
-  }));
+    const landed = (deck) => !deck || deck.matches(".beside") === window.innerWidth > window.innerHeight && !deck.getAnimations({ subtree: true }).length;
+    for (let first = null; first !== read() || !landed(document.querySelector(".touch-deck"));) {
+      first = read();
+      await new Promise((resolve) => { window.setTimeout(resolve, 120); });
+    }
+  });
   const layout = () => page.evaluate(() => {
     const visible = (name) => [...document.querySelectorAll(name)].map((node) => node.getBoundingClientRect().toJSON())
       .filter((rect) => rect.width);
@@ -113,6 +117,31 @@ test("phones get full-size controls either way up, in both views", async (t) => 
     await page.locator(".touch-deck").waitFor({ state: "detached" });
     await waitForControls(page);
   }
+});
+
+test("loose controls fly in from their own sides when a phone is turned", async (t) => {
+  const [width, height] = [390, 844];
+  const page = await openDesk(t, { ...PHONE, viewport: { width, height } });
+  await screenOnly(page);
+  await page.evaluate(() => {
+    window.flights = [];
+    const sample = () => {
+      const plates = [...document.querySelectorAll(".touch-deck.beside .touch-plate")].map((plate) => plate.getBoundingClientRect());
+      if (plates.length) window.flights.push(plates.map(({ left, right }) => [left, right]));
+      window.widest = Math.max(window.widest ?? 0, document.scrollingElement.scrollWidth);
+      window.requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  await page.setViewportSize({ width: height, height: width });
+  await page.locator(".touch-deck.beside").waitFor();
+  await page.waitForFunction(() => document.querySelector(".touch-deck.beside").getAnimations({ subtree: true }).length === 0);
+  const { flights, widest } = await page.evaluate(() => ({ flights: window.flights, widest: window.widest }));
+  assert.ok(widest <= height, "without widening the page");
+  const [left, right] = flights[0];
+  assert.ok(left[1] <= 0 && right[0] >= height, `they start off the page: ${flights[0]}`);
+  const [settledLeft, settledRight] = flights.at(-1);
+  assert.ok(settledLeft[0] >= 0 && settledRight[1] <= height, "and land on it");
 });
 
 test("a short desktop window keeps the upright console", async (t) => {
@@ -205,7 +234,7 @@ test("on-screen controls work on tablets and can be turned off", async (t) => {
   }
   await flip(false);
   assert.ok((await gap()).width > shown.width, "the screen takes the space back");
-  assert.ok(await page.locator(".touch-plate").first().evaluate((node) => node.getBoundingClientRect().top >= window.innerHeight));
+  assert.ok(await page.locator(".touch-plate").first().evaluate((node) => node.getBoundingClientRect().right <= 0), "and the controls are off the page");
   await page.reload();
   await page.locator(".screen-only .touch-deck[data-state=away]").waitFor({ state: "attached" });
   await flip(true);

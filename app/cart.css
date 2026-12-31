@@ -1,0 +1,123 @@
+/* What is drawn on a cartridge, flat or solid. lib/cartArt.js places it and globals.css
+   has the plastics. */
+.cart-seam {
+  fill: none;
+  stroke: var(--cart-groove);
+  stroke-width: 4;
+}
+/* On black plastic the seam shows as the edge that catches the light. */
+.gbc-cartridge .cart-seam {
+  stroke: var(--cart-highlight);
+}
+.cart-rib {
+  fill: none;
+  stroke: var(--cart-groove);
+  stroke-width: 7;
+}
+.cart-gutter {
+  fill: none;
+  stroke: var(--cart-groove);
+  stroke-width: 10;
+}
+.back-groove {
+  fill: color-mix(in srgb, var(--cart-notch) 80%, transparent);
+}
+.back-line {
+  fill: none;
+  stroke: var(--cart-groove);
+  stroke-width: 4;
+}
+.back-text,
+.save-word,
+.save-number,
+.save-note {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-anchor: middle;
+}
+.back-text {
+  fill: var(--cart-groove);
+}
+.back-dimple {
+  fill: var(--cart-notch);
+  stroke: var(--cart-groove);
+  stroke-width: 4;
+}
+.screw-well {
+  fill: var(--cart-groove);
+}
+.screw-hole,
+.screw-lobes {
+  fill: var(--night);
+}
+
+/* The moment a save holds, on a screen set into the back. */
+.save-glass,
+.save-tag {
+  fill: var(--cart-ink);
+}
+.save-picture {
+  image-rendering: pixelated;
+}
+.save-word {
+  fill: var(--chalk);
+  font-size: 24.8px;
+}
+.save-flash {
+  fill: var(--card);
+}
+.save-tag {
+  fill: var(--card);
+  stroke: var(--cart-ink);
+  stroke-width: 4;
+}
+.save-tag.dmg {
+  fill: var(--acid);
+}
+.save-tag.cgb {
+  fill: var(--cyan);
+}
+.save-number {
+  fill: var(--night);
+  font-size: 41.7px;
+}
+.save-note {
+  fill: var(--cart-ink);
+  font-size: 30.5px;
+}
+.gbc-cartridge .save-note {
+  fill: var(--chalk);
+}
+.save-note.new {
+  fill: var(--night);
+}
+/* The one holding this moment has a back half of its own, so it can be found from
+   anywhere in the ring. */
+.blank-shell {
+  --cart-highlight: #ff9dbb;
+  --cart-groove: #c22a5c;
+}
+.blank-face {
+  fill: var(--magenta);
+}
+.blank-side {
+  fill: #c22a5c;
+}
+
+/* Inside, before the board goes in. */
+.inside-well {
+  fill: color-mix(in srgb, var(--cart-notch) 82%, var(--cart-highlight));
+}
+.inside-ribs {
+  fill: none;
+  stroke: var(--cart-highlight);
+  stroke-width: 8;
+}
+.inside-post {
+  fill: var(--cart-grip);
+  stroke: var(--cart-outline);
+  stroke-width: 4;
+}
+.inside-hole {
+  fill: var(--night);
+}

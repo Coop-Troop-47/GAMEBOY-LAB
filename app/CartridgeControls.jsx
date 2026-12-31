@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { SolidCartridge } from "./Cartridge";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { playSound } from "./lib/deskSounds";
+import { showCart } from "./lib/render/carts";
+import { BACK, FRONT } from "./lib/turnCartridge";
 
 const LOAD_HOLD_DURATION = 1000;
 // One tick for each cell of the gauge. Its CSS lights them at the same moments.
@@ -93,7 +94,7 @@ export function HoldToLoadButton({
       className={`${className} hold-to-load`}
       type="button"
       aria-label={requiresHold ? safetyLabel : buttonProps["aria-label"]}
-      data-destructive={["REMOVE", "EJECT", "OVERWRITE"].includes(holdVerb) || undefined}
+      data-destructive={["REMOVE", "OVERWRITE"].includes(holdVerb) || undefined}
       data-requires-hold={requiresHold ? "true" : "false"}
       data-holding={holding ? "true" : "false"}
       data-told={ended === "short" && requiresHold ? "" : undefined}
@@ -144,7 +145,7 @@ export function HoldToLoadButton({
     >
       {children}
       {requiresHold && (
-        <span className="hold-gauge" data-kept={keepsPlace && holdVerb !== "OVERWRITE" ? "" : undefined} aria-hidden="true">
+        <span className="hold-gauge" aria-hidden="true">
           <b>{holding || ended === "done" ? warning : `HOLD TO ${holdVerb}`}</b>
           <span className="hold-cells" />
         </span>
@@ -153,16 +154,27 @@ export function HoldToLoadButton({
   );
 }
 
+// The cartridge in the slot, with its label to the player only while it waits to go in.
+function SeatedCartridge({ artwork, kind, plastic, waiting }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    showCart(ref.current, { artwork, kind, plastic }, waiting ? FRONT : BACK);
+  }, [artwork, kind, plastic, waiting]);
+  return <div className="game-cartridge" ref={ref}><canvas className="cart-view" aria-hidden="true" /></div>;
+}
+
 export function CartridgeDock({
   animationKey,
   cartridgeArtwork,
   cartridgeKind,
+  plastic,
   cartridgeName,
   disabled,
   inserting,
   onHoverChange,
   onOpenSaves,
   showTooltip,
+  waiting,
 }) {
   const displayName = cartridgeName.length > 28
     ? `${cartridgeName.slice(0, 25)}…`
@@ -170,9 +182,7 @@ export function CartridgeDock({
   return (
     <>
       <div className="cartridge-visual-rig" key={animationKey}>
-        <div className="game-cartridge">
-          <SolidCartridge artwork={cartridgeArtwork} cartridgeKind={cartridgeKind} />
-        </div>
+        <SeatedCartridge artwork={cartridgeArtwork} kind={cartridgeKind} plastic={plastic} waiting={waiting} />
       </div>
       <div className="cartridge-hover-rig">
         <button

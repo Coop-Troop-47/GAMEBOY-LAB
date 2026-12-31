@@ -5,7 +5,7 @@ import { ConsoleIcon, RangeInput, SettingsHeading, PreferenceToggle } from "./Co
 import { DeskIcon, DrawerHeading, DrawerTabs } from "./Desk";
 import { SHELLS, findShell } from "./lib/shells";
 import { APP_VERSION } from "./version";
-import { alternateKey, BINDING_ORDER, DEFAULT_BINDINGS, DMG_CONTRAST_ADJUSTMENT_LIMIT } from "./usePreferences";
+import { alternateKey, BINDING_ORDER, DEFAULT_BINDINGS, DMG_CONTRAST_ADJUSTMENT_LIMIT, ghostStrengthFor } from "./usePreferences";
 
 function keyLabel(code) {
   const labels = {
@@ -234,11 +234,11 @@ export const OptionsDrawer = memo(function OptionsDrawer({
           Ghosting
         </PreferenceToggle>
         <label className="range-control ghost-strength-control">
-          <span><b>Ghosting strength</b><output>{ghostStrength}%</output></span>
+          <span><b>Ghosting strength</b><output>{ghostStrengthFor(ghostStrength, model)}%</output></span>
           <RangeInput
             min="8"
             max="72"
-            value={ghostStrength}
+            value={ghostStrengthFor(ghostStrength, model)}
             disabled={!ghostingEnabled}
             onChange={(event) => setPreference.ghostStrength(Number(event.target.value))}
             aria-label="Ghosting strength"

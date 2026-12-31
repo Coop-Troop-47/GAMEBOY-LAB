@@ -1,5 +1,6 @@
-import { dialTravel, mountShell } from "./consoleShell";
 import { playSound } from "./deskSounds";
+import { solidOn } from "./render/console";
+import { turnSolid } from "./render/turn";
 import { animateArms, restGrip } from "./robotArms";
 import { valuesAt } from "./timeline";
 
@@ -9,22 +10,10 @@ const DURATION = 960;
 // Just far enough round to show the wheel and the hand on it.
 const TILT = 30;
 
-// Measure once in the contact pose. The browser projects the contact point
-// through the same perspective, drawer translation and scale as the shell.
-function contact(shell, pose) {
-  const { x, y, z } = shell.volume;
-  const marker = document.createElement("span");
-  marker.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translateZ(${z}px)`;
-  shell.body.append(marker);
-  shell.pose(pose);
-  const { x: left, y: top } = marker.getBoundingClientRect();
-  marker.remove();
-  shell.pose({ angle: 0 });
-  return { x: left, y: top };
-}
-
-export function turnDial(rig, model, wide, from, to) {
-  const shell = mountShell(rig, model, wide, from);
+export function turnDial(rig, wide, from, to) {
+  const view = solidOn(rig.querySelector(".handheld"));
+  if (!view) return null;
+  const shell = turnSolid(view, rig, from);
   const { box, volume } = shell;
   const { hand } = volume;
   const angle = -hand * TILT;
@@ -32,8 +21,8 @@ export function turnDial(rig, model, wide, from, to) {
   const direction = to > from ? -1 : 1;
   const met = { angle, y: 0 };
   const pushed = { angle: angle * 1.06, y: direction * 2 };
-  const start = contact(shell, met);
-  const grip = [[GRIP, start, "inOut"], [STOP, contact(shell, pushed)]];
+  const start = shell.contact(met);
+  const grip = [[GRIP, start, "inOut"], [STOP, shell.contact(pushed)]];
   const { x } = start;
   const centre = box.left + box.width / 2;
   const scale = box.width / shell.width;
@@ -66,8 +55,7 @@ export function turnDial(rig, model, wide, from, to) {
   layer.setAttribute("aria-hidden", "true");
   rig.closest(".app-shell").append(layer);
   const sounds = [];
-  const pair = [layer, layer];
-  const arms = animateArms(pair, pair, { [hand < 0 ? "left" : "right"]: path },
+  const arms = animateArms(layer, layer, { [hand < 0 ? "left" : "right"]: path },
     { centre, spread, size, duration: DURATION, bend: (compact ? 12 : 76) * size, sounds });
   sounds.push(playSound("stop", { at: { x }, delay: STOP, loudness: .6 }));
   const ticks = Math.ceil(Math.abs(from - to) / 14);
@@ -79,7 +67,7 @@ export function turnDial(rig, model, wide, from, to) {
     shell.pose(valuesAt(poses, time));
     if (time >= GRIP) {
       const { level } = valuesAt(turn, Math.min(time, STOP));
-      volume.wheel.style.setProperty("--roll", dialTravel(volume, level));
+      shell.setDial(level);
     }
   }
   function finish() {

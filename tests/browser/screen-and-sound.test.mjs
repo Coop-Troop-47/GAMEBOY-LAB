@@ -48,9 +48,15 @@ test("the idle cartridge looks towards the pointer", { timeout: 60000 }, async (
 
 test("the power light fades with the cartridge and an eject never shows the old picture", async (t) => {
   const page = await openDesk(t);
-  const light = () => page.locator(".power-label i").evaluate(
-    (lamp) => Number(window.getComputedStyle(lamp, "::before").opacity),
-  );
+  // From 0 for dark to 1 for lit, by the colour the lamp is drawn in.
+  await page.evaluate(() => {
+    window.powerLight = () => {
+      const { colour, off, lit } = window.drawingIn(document.querySelector(".device-rig")).parts.find(({ item }) => item.part.lit).item;
+      const most = lit.reduce((best, n, i) => Math.abs(n - off[i]) > Math.abs(lit[best] - off[best]) ? i : best, 0);
+      return Number(((colour[most] - off[most]) / (lit[most] - off[most])).toFixed(4));
+    };
+  });
+  const light = () => page.evaluate(() => window.powerLight());
   assert.equal(await light(), 0);
   await page.locator(".idle-open").click();
   await page.locator("#library-drawer.open").waitFor();
@@ -59,8 +65,7 @@ test("the power light fades with the cartridge and an eject never shows the old 
   await page.evaluate(() => {
     window.light = [];
     const sample = () => {
-      const lamp = document.querySelector(".device-rig .power-label i");
-      window.light.push(Number(window.getComputedStyle(lamp, "::before").opacity));
+      window.light.push(window.powerLight());
       window.requestAnimationFrame(sample);
     };
     sample();
@@ -223,7 +228,7 @@ test("an inserted cartridge slides and seats, and the arms work the console", as
   for (const name of ["lift", "seat"]) assert.equal(inserting.filter((sound) => sound === name).length, 1, name);
   await waitForControls(page);
   await page.locator('.desk-button[aria-label="Screen only"]:enabled').click();
-  await page.locator(".console-parts").first().waitFor({ state: "attached" });
+  await page.locator(".workshop").waitFor({ state: "attached" });
   const opening = await heard();
   assert.equal(opening.filter((sound) => sound === "motor").length, 2);
   assert.equal(opening.filter((sound) => sound === "grab").length, 10);
@@ -284,6 +289,30 @@ test("the LCD comes back after a menu or a state cuts the start-up short", async
   await uncovered();
 });
 
+test("a pause starts from the game's picture, never from its finished screen", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "PAUSING", banks: 16 });
+  // Note every picture the paused LCD is given.
+  await page.evaluate(() => {
+    const upload = window.WebGL2RenderingContext.prototype.texSubImage2D;
+    window.WebGL2RenderingContext.prototype.texSubImage2D = function (...args) {
+      if (this.canvas.dataset.paused === "on") window.pausePictures.push(args.at(-1).join());
+      return upload.apply(this, args);
+    };
+  });
+  // The second pause follows a finished one, which must not show through.
+  for (const pause of ["first", "second"]) {
+    await page.evaluate(() => { window.pausePictures = []; });
+    await openMenu(page, "Options");
+    await page.waitForTimeout(800);
+    const pictures = await page.evaluate(() => window.pausePictures);
+    const finished = pictures.at(-1);
+    assert.ok(pictures.length > 1, `the ${pause} pause animates`);
+    assert.notEqual(pictures[0], finished, `the ${pause} pause opens on its finished screen`);
+    await closeMenu(page);
+  }
+});
+
 test("the LCD redraws after the graphics hardware resets", async (t) => {
   const page = await openDesk(t);
   await playCart(page, { title: "RESET", banks: 8 });
@@ -336,6 +365,21 @@ test("the LCD recovers a first frame delivered during a graphics reset", async (
 test("mute turns the right dial on DMG and the left on Color, without stacking arms", async t => {
   const page = await openDesk(t);
   const button = page.locator(".sound-button");
+  // Adds up how far the wheel rolls, in degrees, and counts the frames since it last did.
+  await page.evaluate(() => {
+    window.wheel = { rolled: 0, still: 0 };
+    let last = null;
+    const sample = () => {
+      const pose = window.drawingIn(document.querySelector(".device-rig"))?.find("volume")[0]?.item.pose;
+      const angle = pose ? Math.atan2(pose[1], pose[0]) * 180 / Math.PI : null;
+      const by = angle === null || last === null ? 0 : ((angle - last + 540) % 360) - 180;
+      window.wheel.rolled += by;
+      window.wheel.still = by || !window.wheel.rolled ? 0 : window.wheel.still + 1;
+      last = angle;
+      window.requestAnimationFrame(sample);
+    };
+    sample();
+  });
   for (const side of ["right", "left"]) {
     if (side === "left") {
       await openMenu(page, "Options");
@@ -344,32 +388,54 @@ test("mute turns the right dial on DMG and the left on Color, without stacking a
       await waitForControls(page);
       await closeMenu(page);
     }
+    await page.evaluate(() => { window.wheel.rolled = 0; });
     await button.click();
     await page.locator(`.dial-arm .arm-${side}`).waitFor({ state: "attached" });
     assert.equal(await button.getAttribute("aria-label"), "Unmute");
-    const wheel = page.locator(".shell-wheel.volume");
-    const roll = await wheel.evaluate(node => parseFloat(node.style.getPropertyValue("--roll")));
-    assert.equal(Math.sign(roll), side === "right" ? -1 : 1);
-    await page.waitForFunction(() => window.getComputedStyle(document.querySelector(".desk-depth")).opacity === "0");
+    // The line along the front of the resting console fades as the case leans away.
+    const shape = await page.waitForFunction(() => {
+      const { find } = window.drawingIn(), front = find("case-front")[0].item;
+      if (front.lip > 0.25) return null;
+      const { points } = front.shape, spots = Array.from({ length: points.length / 3 }, (_, i) => points.slice(i * 3, i * 3 + 3));
+      const nearest = (list) => Math.max(...list.map((spot) => spot[2]));
+      // Round the outside of the back half, where it meets the front one.
+      const back = find("case-back")[0].item.shape.points, seam = nearest(Array.from({ length: back.length / 3 }, (_, i) => back.slice(i * 3, i * 3 + 3)));
+      const rim = [];
+      for (let i = 0; i < back.length; i += 3) if (back[i + 2] > seam - 0.01) rim.push([back[i], back[i + 1]]);
+      rim.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const half = (list) => list.reduce((hull, spot) => {
+        while (hull.length > 1 && cross(hull.at(-2), hull.at(-1), spot) <= 1e-3) hull.pop();
+        return [...hull, spot];
+      }, []).slice(0, -1);
+      const hull = [...half(rim), ...half(rim.reverse())];
+      const ways = hull.map((spot, i) => { const next = hull[(i + 1) % hull.length]; return Math.atan2(next[1] - spot[1], next[0] - spot[0]); });
+      const longs = hull.map((spot, i) => { const next = hull[(i + 1) % hull.length]; return Math.hypot(next[0] - spot[0], next[1] - spot[1]); });
+      const turns = ways.map((way, i) => (((ways[(i + 1) % ways.length] - way) * 180 / Math.PI) % 360 + 360) % 360);
+      return {
+        // The most that a flat piece of it cuts inside the curve it stands for.
+        cut: Math.max(...turns.map((turn, i) => turn > 45 ? 0 : Math.min(longs[i], longs[(i + 1) % hull.length]) / 2 * Math.tan(turn / 4 * Math.PI / 180))),
+        corner: nearest(spots.filter(([x, y]) => x > 370 && y > 600)), face: nearest(spots.filter(([x, y]) => x < 200 && y > 300)),
+        slots: (find("case-front")[0].item.part.art[0].markup + find("speaker-cloth")[0].item.part.art?.[0]?.markup).match(/var\(--groove, #817785\)/g)?.length,
+      };
+    }).then((handle) => handle.jsonValue());
+    assert.ok(shape.cut < 0.5, `the back's corners are round, with flats no more than ${shape.cut} deep`);
     if (side === "right") {
-      const fold = await page.locator(".speaker-plane").evaluate(node => {
-        const m = new window.DOMMatrix(node.style.transform);
-        return [m.m13, m.m23, node.querySelectorAll(".speaker i").length];
-      });
-      assert.ok(fold[0] < 0 && fold[1] < 0 && fold[2] === 6, "the six slots follow a receding plane");
-      assert.ok(await page.locator('.shell-wall[style*="--front-a"]').count() > 1, "the wall follows the slope");
+      assert.ok(shape.corner < -5 && shape.face > -1, `the speaker corner slopes back: ${shape.corner} against ${shape.face}`);
+      assert.equal(shape.slots, 6, "with six slots in it");
     }
+    await page.waitForFunction(() => window.wheel.still > 5);
+    const muted = await page.evaluate(() => window.wheel.rolled);
+    assert.ok(Math.abs(muted) > 30, `the wheel only rolls ${muted} degrees`);
+    assert.equal(Math.sign(muted), side === "right" ? -1 : 1);
     await button.click();
     assert.equal(await button.getAttribute("aria-label"), "Mute");
-    await page.waitForFunction(() => {
-      const node = document.querySelector(".shell-wheel.volume");
-      return node && !parseFloat(node.style.getPropertyValue("--roll"));
-    });
+    await page.waitForFunction(() => Math.abs(window.wheel.rolled) < 1);
     assert.equal(await page.locator(".dial-arm .robot-arm").count(), 1);
     await waitForControls(page);
-    assert.equal(await page.locator(".dial-arm, .shell-body, .shell-reverse").count(), 0);
+    assert.equal(await page.locator(".dial-arm").count(), 0);
     assert.equal(await page.locator(".handheld").evaluate(node => node.style.clipPath), "");
-    assert.equal(await page.locator(".desk-depth").evaluate(node => window.getComputedStyle(node).opacity), "1");
+    assert.equal(await page.evaluate(() => window.drawingIn().find("case-front")[0].item.lip), 1, "square on, its lines are back");
   }
   await button.click();
   await page.locator(".dial-arm").waitFor();

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  PHONE, PROGRAMS, closeRing, fingers, openDesk, openRing, playCart, ringAtRest, waitForControls,
+  PHONE, PROGRAMS, closeRing, flick, openDesk, openRing, playCart, ringAtRest, waitForControls,
   waitForMotion,
 } from "./helpers.mjs";
 
@@ -47,7 +47,7 @@ const watch = (page) => page.evaluate(() => {
 // The worst snap, in pixels a millisecond: a frame that fits neither the speed
 // before it, nor the speed after it, nor a steady change between them. A slow
 // computer draws fewer frames, so more speed is honestly gained in each of them.
-const worstSnap = (page) => page.evaluate(() => {
+const worstSnap = (page, only) => page.evaluate((part) => {
   const frames = window.ringFrames;
   const step = (i, id) => {
     const [from, to] = [frames[i - 1], frames[i]];
@@ -57,7 +57,7 @@ const worstSnap = (page) => page.evaluate(() => {
   const apart = (a, b) => Math.hypot(...a.map((value, j) => value - b[j]));
   let worst = [0];
   for (let i = 2; i < frames.length - 1; i += 1) {
-    for (const id of Object.keys(frames[i].parts)) {
+    for (const id of part ? [part] : Object.keys(frames[i].parts)) {
       const steps = [step(i - 1, id), step(i, id), step(i + 1, id)];
       if (!steps.every(Boolean)) continue;
       const between = steps[0].map((speed, j) => (speed + steps[2][j]) / 2);
@@ -67,7 +67,7 @@ const worstSnap = (page) => page.evaluate(() => {
     }
   }
   return worst;
-});
+}, only);
 
 test("the cartridge turns its screen to the player, and saving or loading works from the ring itself", async (t) => {
   const page = await openDesk(t);
@@ -97,6 +97,62 @@ test("the cartridge turns its screen to the player, and saving or loading works 
   await openRing(page);
   await page.mouse.click(1200, 160);
   await page.locator(".save-ring").waitFor({ state: "detached" });
+});
+
+// One spot high on the game's picture, in the picture itself and as the ring drew it.
+const spots = (page, slot) => page.evaluate((slot) => {
+  const read = (source, [x, y]) => {
+    const sheet = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    sheet.drawImage(source, -Math.round(x), -Math.round(y));
+    return [...sheet.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const cart = document.querySelector(`.ring-cart[data-slot="${slot}"]`), canvas = document.querySelector(".ring-view");
+  const [box, area] = [cart, canvas].map((el) => el.getBoundingClientRect());
+  const k = canvas.width / area.width;
+  return [
+    read(cart.querySelector("img"), [80, 20]),
+    read(canvas, [(box.left + box.width / 2 - area.left) * k, (box.top + box.height * 0.155 - area.top) * k]),
+  ];
+}, slot);
+
+test("the new cartridge shows the moment it would save as the screen does, each time the ring opens", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "RINGNOW" });
+  // Twice as the console's screen shows it, and then in plain pixels.
+  for (const plain of [false, false, true]) {
+    if (plain) {
+      await page.evaluate(() => {
+        const button = [...document.querySelectorAll(".lcd-options button")].find((each) => each.textContent === "Sharp");
+        button.click();
+      });
+      await page.waitForTimeout(100);
+    }
+    await openRing(page);
+    const [picture, shown] = await spots(page, "new");
+    assert.ok(Math.max(...picture) > 100, "the picture itself isn't dark there");
+    assert.ok(Math.max(...shown) > 100, `the cartridge shows ${shown}`);
+    assert.equal(picture.every((n, i) => Math.abs(n - shown[i]) < 16), plain, `${shown} for ${picture}`);
+    await closeRing(page);
+  }
+});
+
+test("a saved cartridge's picture is shown as the screen shows it too", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "RINGKEPT" });
+  await saveMany(page, 1);
+  await closeRing(page);
+  for (const plain of [false, true]) {
+    if (plain) await page.evaluate(() => [...document.querySelectorAll(".lcd-options button")].find((each) => each.textContent === "Sharp").click());
+    await page.waitForTimeout(100);
+    await openRing(page);
+    await page.keyboard.press("ArrowRight");
+    await title(page, "Slot 1");
+    await ringAtRest(page);
+    const [picture, shown] = await spots(page, 0);
+    assert.ok(Math.max(...shown) > 100, `the cartridge shows ${shown}`);
+    assert.equal(picture.every((n, i) => Math.abs(n - shown[i]) < 16), plain, `${shown} for ${picture}`);
+    await closeRing(page);
+  }
 });
 
 test("the ring turns by drag, flick, wheel, arrows and a click on another cartridge", async (t) => {
@@ -179,6 +235,9 @@ test("nothing jumps when the ring is interrupted at any moment", async (t) => {
   assert.ok(await page.evaluate(() => window.worstStretch < 1e-5), "depth follows the cartridge through every turn");
   const [snap, ...where] = await worstSnap(page);
   assert.ok(snap < 3, `snapped by ${snap.toFixed(1)}: ${JSON.stringify(where)}`);
+  // The console only ever slides, so an uneven step in it is the clock's fault.
+  const [judder] = await worstSnap(page, "console");
+  assert.ok(judder < 0.8, `the console judders by ${judder.toFixed(2)}`);
   assert.equal(await page.locator(".device-rig[data-inspecting]").count(), 0);
   await page.locator(".cartridge-hover-target").waitFor();
 });
@@ -198,7 +257,7 @@ test("the cartridge leaves from where the pointer raised it, stays down once it 
   // Where the ring first draws it, before a frame has passed.
   await page.evaluate(() => {
     new window.MutationObserver((_, watcher) => {
-      const cart = document.querySelector(".ring-cart .inspection-front svg");
+      const cart = document.querySelector(".ring-cart");
       if (!cart) return;
       watcher.disconnect();
       window.firstDrawn = cart.getBoundingClientRect().y;
@@ -256,10 +315,7 @@ test("a finger can flick the ring on a phone, and the panel fits either way roun
   const page = await openDesk(t, { viewport: { width: 390, height: 844 }, ...PHONE });
   await playCart(page, { title: "RINGPHONE", type: 0x1b, ram: 2, program: PROGRAMS.flicker, banks: 32 });
   await saveMany(page, 2);
-  const touch = await fingers(page);
-  await touch("touchStart", [280, 380]);
-  for (let x = 270; x >= 170; x -= 20) await touch("touchMove", [x, 380]);
-  await touch("touchEnd");
+  await flick(page, [280, 270, 250, 230, 210, 190, 170].map((x) => [x, 380]));
   await ringAtRest(page);
   assert.doesNotMatch(await page.locator(".ring-title h2").textContent(), /New save/);
   for (const [width, height] of [[390, 844], [320, 568], [844, 390], [740, 360], [667, 375], [768, 1024]]) {

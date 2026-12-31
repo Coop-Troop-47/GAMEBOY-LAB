@@ -4,29 +4,14 @@ import "./hardware.css";
 import "./teardown.css";
 import "./drawers.css";
 
-import { LAB_BADGE } from "./lib/labPaint";
-
-// Thirteen rows, like the print on the beaker. Coalesce each run into one path.
-const glyphs = {
-  G: ["..#######", ".########", "###......", "###......", "###......", "###.#####", "###.#####", "###...###", "###...###", "###...###", "###...###", ".########", "..#######"],
-  A: LAB_BADGE.map(row => row.slice(25, 34)),
-  M: ["###.....###", "####...####", "#####.#####", "###########", "###.###.###", "###..#..###", ...Array(7).fill("###.....###")],
-  E: ["########", "########", "###.....", "###.....", "###.....", "#######.", "#######.", "###.....", "###.....", "###.....", "########", "########", "########"],
-  B: LAB_BADGE.map(row => row.slice(35)),
-  O: ["..#####..", ".#######.", ...Array(9).fill("###...###"), ".#######.", "..#####.."],
-  Y: [...Array(4).fill("###...###"), ".###.###.", ".#######.", "..#####..", ...Array(6).fill("...###...")],
-};
-const ink = rows => rows.map((row, y) => Array.from(row.matchAll(/#+/g),
-  run => `M${run.index} ${y}h${run[0].length}v1h-${run[0].length}Z`).join("")).join("");
-const game = ink(LAB_BADGE.map((_, y) => Array.from("GAMEBOY", c => glyphs[c][y]).join("..")));
-const lab = ink(LAB_BADGE.map(row => row.slice(15)));
+import { BADGE, GAME, LAB } from "./lib/wordmark";
 
 export function Wordmark() {
   return (
     <svg className="wordmark" viewBox="0 0 116 19" role="img" aria-label="GAMEBOY LAB" shapeRendering="crispEdges">
-      <path fill="currentColor" d={game} transform="translate(0 3)" />
-      <path fill="var(--pen)" d="M80 0H116V16H113V19H80Z" />
-      <path fill="var(--acid)" d={lab} transform="translate(83 3)" />
+      <path fill="currentColor" d={GAME} transform="translate(0 3)" />
+      <path fill="var(--pen)" d={BADGE} />
+      <path fill="var(--acid)" d={LAB} transform="translate(83 3)" />
     </svg>
   );
 }

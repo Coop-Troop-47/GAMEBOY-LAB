@@ -1,3 +1,4 @@
+import { cartPlastic } from "./cartPlastic.js";
 import { cartridgeHasBattery, cartridgeRamSize, readRomTitle, unsupportedChip } from "./gameboy.js";
 import { editsBetween, fileStem, readTitle, titleMatch } from "./gameTitles.js";
 
@@ -112,6 +113,7 @@ export function librarySummary(record) {
   const bytes = new Uint8Array(rom);
   return {
     ...metadata,
+    plastic: cartPlastic(bytes),
     battery: metadata.battery ?? cartridgeHasBattery(bytes[0x147]),
     ramSize: bytes.length >= 0x150 ? cartridgeRamSize(bytes[0x147], bytes[0x149]) : metadata.ramSize,
     romSize: metadata.romSize || bytes.length,
@@ -165,6 +167,7 @@ export function createLibraryRecord({ header, rom, ...details }) {
   return {
     system,
     cartridgeKind: system,
+    plastic: cartPlastic(rom),
     cgbOnly: Boolean(header.cgbOnly),
     mapper: header.mapper,
     battery: Boolean(header.battery),

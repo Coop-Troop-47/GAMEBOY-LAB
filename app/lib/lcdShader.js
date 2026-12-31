@@ -77,24 +77,6 @@ vec3 fetchNative(ivec2 coordinate) {
 
 const float PI = 3.14159265358979323846;
 
-// The original sin² aperture left a relatively broad pale cross between DMG
-// cells. The integral of |sin(πx)| preserves the rounded dot profile but opens
-// twice as quickly at each cell edge, making that light grid roughly half as
-// wide without reintroducing uneven fragment-centre sampling.
-float absoluteSineIntegral(float position) {
-  float cycle = floor(position);
-  float withinCycle = position - cycle;
-  return cycle * (2.0 / PI) + (1.0 - cos(PI * withinCycle)) / PI;
-}
-
-float averageAbsoluteSine(float center, float footprint) {
-  float width = max(footprint, 0.00001);
-  return (
-    absoluteSineIntegral(center + width * 0.5)
-    - absoluteSineIntegral(center - width * 0.5)
-  ) / width;
-}
-
 // Integral of one rectangular band repeated every "period". This is the
 // analytic equivalent of multisampling the GBC subpixel stripes.
 float periodicBandIntegral(float position, float period, float start, float end) {
@@ -117,25 +99,65 @@ float averagePeriodicBand(
   ) / width;
 }
 
-vec3 renderDmg(vec3 signal, vec2 nativePosition, vec2 footprint) {
-  // DMG-01 is a reflective dot matrix, not a modern square-pixel panel.
-  // Two separable |sin| transmission curves form a soft, rounded pixel dot.
-  // Their box-filtered product has identical area at every fractional scale.
-  vec2 dotAxis = vec2(
-    averageAbsoluteSine(nativePosition.x, footprint.x),
-    averageAbsoluteSine(nativePosition.y, footprint.y)
-  );
-  float aperture = 0.14 + 0.86 * dotAxis.x * dotAxis.y;
-  vec3 substrate = vec3(0.650, 0.720, 0.455);
-  vec3 gap = mix(substrate, signal, 0.16) * 0.95;
-  vec3 dot = signal * 0.955;
-  vec3 panelColor = mix(gap, dot, aperture);
-  vec3 contrastPivot = vec3(0.650, 0.720, 0.455);
-  return clamp(
-    (panelColor - contrastPivot) * uDmgContrast + contrastPivot,
-    0.0,
-    1.0
-  );
+// The DMG is a reflective dot matrix: dots of dark crystal held a little above
+// an olive reflector. A clear dot cannot be seen at all, so blank areas are
+// smooth and the gaps only show where there is ink on both sides of them.
+const vec3 DMG_REFLECTOR = vec3(0.580, 0.686, 0.255);
+const vec3 DMG_INK = vec3(0.094, 0.216, 0.224);
+const float DMG_GAP = 0.13;                      // between dots, in dot widths
+const vec2 DMG_SHADOW_OFFSET = vec2(0.34, 0.42); // cast down and right
+
+// How much of the span from "low" to "low + width" falls on [start, end], on
+// both axes at once.
+vec2 overlap(vec2 low, vec2 width, vec2 start, vec2 end) {
+  return clamp(min(low + width, end) - max(low, start), vec2(0.0), width) / width;
+}
+
+// How dark the game asks the dots under an output pixel to be, from the core's
+// lightest shade (0) to its darkest (1), times how much of the pixel they fill.
+// "near" and "far" are the share of the two dots it can touch on each axis. One
+// filtered read between their centres weighs all four.
+float dmgInk(vec2 first, vec2 near, vec2 far, float contrast) {
+  vec2 share = near + far;
+  vec2 position = first + 0.5 + far / max(share, vec2(0.00001));
+  float light = dot(texture(uFrame, position / uSourceSize).rgb, vec3(0.299, 0.587, 0.114));
+  float shade = clamp((0.8145 - light) / (0.8145 - 0.1486) * contrast, 0.0, 1.0);
+  return shade * share.x * share.y;
+}
+
+// x is the ink under this pixel and y the area the dots cover, gaps left out.
+vec2 dmgDots(vec2 position, vec2 width, float contrast) {
+  vec2 low = position - width * 0.5;
+  vec2 first = floor(low);
+  vec2 near = overlap(low, width, first + DMG_GAP * 0.5, first + 1.0 - DMG_GAP * 0.5);
+  vec2 far = overlap(low, width, first + 1.0 + DMG_GAP * 0.5, first + 2.0 - DMG_GAP * 0.5);
+  vec2 share = near + far;
+  return vec2(dmgInk(first, near, far, contrast), share.x * share.y);
+}
+
+float grain(vec2 cell) {
+  return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+}
+
+vec3 renderDmg(vec2 nativePosition, vec2 footprint) {
+  // Never sharper than a real dot's edge, never wider than a whole dot.
+  vec2 width = clamp(footprint, vec2(0.10), vec2(1.0));
+  float contrast = uDmgContrast * 0.62;
+  vec2 dots = dmgDots(nativePosition, width, contrast);
+  vec2 below = nativePosition - DMG_SHADOW_OFFSET;
+  vec2 soft = max(width, vec2(0.45));
+  float shadow = dmgDots(below, soft, contrast).x;
+  // The same ink with the gaps ignored, so a gap is tinted only beside ink.
+  vec2 low = nativePosition - width * 0.5;
+  vec2 first = floor(low);
+  float around = dmgInk(first, overlap(low, width, first, first + 1.0),
+    overlap(low, width, first + 1.0, first + 2.0), contrast);
+  // The reflector's grain fades out before it gets finer than a screen pixel.
+  float visible = clamp(1.0 / (3.0 * max(footprint.x, footprint.y)), 0.0, 1.0);
+  vec3 reflector = DMG_REFLECTOR * (1.0 + grain(floor(nativePosition * 3.0)) * 0.05 * visible);
+  vec3 surface = reflector * (1.0 - 0.22 * shadow);
+  vec3 gap = mix(surface, DMG_INK, 0.45 * around);
+  return surface * (dots.y - dots.x) + DMG_INK * dots.x + gap * (1.0 - dots.y);
 }
 
 vec3 renderCgb(vec3 signal, vec2 nativePosition, vec2 footprint) {
@@ -193,6 +215,11 @@ void main() {
     return;
   }
 
+  if (uDisplayModel == 0) {
+    fragColor = vec4(clamp(renderDmg(nativePosition, footprint), 0.0, 1.0), 1.0);
+    return;
+  }
+
   vec3 horizontal = (
     fetchNative(nativePixel + ivec2(-1, 0))
     + fetchNative(nativePixel + ivec2(1, 0))
@@ -201,16 +228,14 @@ void main() {
     fetchNative(nativePixel + ivec2(0, -1))
     + fetchNative(nativePixel + ivec2(0, 1))
   ) * 0.5;
-  float leakage = uDisplayModel == 0 ? 0.055 : 0.075;
+  float leakage = 0.075;
 
   // Work in approximately linear light so leakage and subpixel masks do not
   // create the dark halos produced by sRGB-space averaging.
   vec3 neighbors = mix(horizontal, vertical, 0.34);
   vec3 signal = sqrt(mix(center * center, neighbors * neighbors, leakage));
 
-  vec3 color = uDisplayModel == 0
-    ? renderDmg(signal, nativePosition, footprint)
-    : renderCgb(signal, nativePosition, footprint);
+  vec3 color = renderCgb(signal, nativePosition, footprint);
   fragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }
 `;
@@ -247,8 +272,9 @@ function createProgram(gl, vertexSource, fragmentSource) {
 function createTexture(gl, data = null) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  // Every other read is at a dot's centre. The DMG pass reads between them.
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(
@@ -271,14 +297,31 @@ function bindQuad(gl, buffer, location) {
   gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
 }
 
+// The original Color's panel is dimmer, and its colours run into each other.
+export function correctColours(from, to) {
+  for (let i = 0; i < from.length; i += 4) {
+    const [red, green, blue] = [from[i], from[i + 1], from[i + 2]];
+    to[i] = Math.min(255, (red * 26 + green * 4 + blue * 2) >> 5);
+    to[i + 1] = Math.min(255, (red * 2 + green * 24 + blue * 6) >> 5);
+    to[i + 2] = Math.min(255, (red * 4 + green * 4 + blue * 24) >> 5);
+    to[i + 3] = 255;
+  }
+}
+
+// The renderer behind each canvas, for whoever else has to show its picture.
+const renderers = new WeakMap();
+export const lcdOn = (canvas) => renderers.get(canvas);
+
 export class LCDShaderRenderer {
   constructor(canvas) {
     this.canvas = canvas;
+    renderers.set(canvas, this);
     this.model = "dmg";
     this.lcdEnabled = true;
     this.ghostEnabled = true;
     this.ghostStrength = 0.42;
     this.dmgContrast = 1.5;
+    this.colourCorrected = false;
     this.pausePainter = null;
     this.resetHistory = true;
     this.historyIndex = 0;
@@ -383,9 +426,11 @@ export class LCDShaderRenderer {
     dmgContrast = 1.5,
     pausePainter = null,
     covered = false,
+    colourCorrected = false,
   }) {
     const persistenceChanged = this.ghostEnabled !== ghostEnabled || this.model !== model || this.covered !== covered;
     this.covered = covered;
+    this.colourCorrected = colourCorrected;
     this.canvas.dataset.covered = covered ? "on" : "off";
     this.pausePainter = pausePainter;
     this.model = model;
@@ -468,9 +513,12 @@ export class LCDShaderRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.historyTextures[this.historyIndex]);
     gl.uniform1i(this.persistenceLocations.previousFrame, 1);
     // Retention is specified per emulated frame, including skipped frames.
-    const retention = this.ghostEnabled && !this.resetHistory
-      ? this.ghostStrength * (this.model === "cgb" ? 0.78 : 1) : 0;
-    gl.uniform2f(this.persistenceLocations.retention, retention ** frames, (retention * 0.72) ** frames);
+    // A DMG dot darkens quickly when driven and relaxes slowly back to clear.
+    const strength = this.ghostEnabled && !this.resetHistory ? this.ghostStrength : 0;
+    const [darken, clear] = this.model === "cgb"
+      ? [strength * 0.78, strength * 0.78 * 0.72]
+      : [strength * 0.6, strength];
+    gl.uniform2f(this.persistenceLocations.retention, darken ** frames, clear ** frames);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     this.historyIndex = nextIndex;
     this.resetHistory = false;
@@ -517,7 +565,9 @@ export class LCDShaderRenderer {
   resizeAndRender(syncDuration = 300) {
     // A canvas resize clears its contents. The 2D fallback always uses
     // native pixels, including when the paused display changes scale.
-    if (this.disposed || !this.gl) return;
+    if (this.disposed) return;
+    this.canvas.dispatchEvent(new window.CustomEvent("lcdfit", { bubbles: true, detail: syncDuration }));
+    if (!this.gl) return;
     this.resizeToDisplayBounds();
     this.render();
 
@@ -544,15 +594,47 @@ export class LCDShaderRenderer {
     this.displaySyncFrame = window.requestAnimationFrame(syncDisplaySize);
   }
 
-  render() {
+  // Colours as the original Color's panel mixes them, when that is asked for.
+  corrected(frame, model = this.model) {
+    if (!this.colourCorrected || model !== "cgb") return frame;
+    const mixed = new Uint8ClampedArray(frame.length);
+    correctColours(frame, mixed);
+    return mixed;
+  }
+
+  // Each of `frames` as this screen shows it, without the pause screen or any ghost, on
+  // a canvas `width` pixels across. Null if it shows plain pixels.
+  develop(frames, width) {
+    const { gl, canvas, model } = this;
+    if (!gl || gl.isContextLost() || !this.lcdEnabled || !this.lastFrame || this.covered || !frames.length) return null;
+    const [across, down] = [canvas.width, canvas.height];
+    const size = { width, height: Math.round(width * SOURCE_HEIGHT / SOURCE_WIDTH) };
+    // They fit in a corner of this screen's own canvas, or it grows for a moment.
+    const isRoomy = across >= size.width && down >= size.height;
+    if (!isRoomy) Object.assign(canvas, size);
+    const sheets = frames.map((frame) => {
+      const sheet = Object.assign(document.createElement("canvas"), size);
+      this.model = frame.model;
+      this.uploadSource(frame.pixels);
+      this.render(this.currentTexture, size);
+      sheet.getContext("2d").drawImage(canvas, 0, canvas.height - size.height, size.width, size.height, 0, 0, size.width, size.height);
+      return sheet;
+    });
+    this.model = model;
+    if (!isRoomy) Object.assign(canvas, { width: across, height: down });
+    this.present();
+    return sheets;
+  }
+
+  render(texture = this.pausePainter || this.covered ? this.currentTexture : this.historyTextures?.[this.historyIndex], { width, height } = this.canvas) {
     const gl = this.gl;
     if (!gl || !this.lastFrame || this.disposed || gl.isContextLost() || !this.displayProgram) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.viewport(0, 0, width, height);
     gl.useProgram(this.displayProgram);
     bindQuad(gl, this.quad, this.displayLocations.position);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.pausePainter || this.covered ? this.currentTexture : this.historyTextures[this.historyIndex]);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.uniform1i(this.displayLocations.frame, 0);
     gl.uniform2f(
       this.displayLocations.sourceSize,
@@ -561,8 +643,8 @@ export class LCDShaderRenderer {
     );
     gl.uniform2f(
       this.displayLocations.outputSize,
-      this.canvas.width,
-      this.canvas.height,
+      width,
+      height,
     );
     gl.uniform1i(
       this.displayLocations.displayModel,

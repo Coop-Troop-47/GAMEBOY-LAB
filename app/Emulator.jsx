@@ -3,7 +3,7 @@ import { CGB_COMPATIBILITY_PALETTES, GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib
 import { modelLabel } from "./lib/format";
 import { describeSkipped } from "./lib/saveArchive";
 import { saveStore } from "./lib/saveStore";
-import { INSERTION_MS } from "./lib/seatImpact";
+import { ARRIVAL_MS, INSERTION_MS } from "./lib/seatImpact";
 import { createEmulator } from "./lib/session";
 import { CartridgeDock } from "./CartridgeControls";
 import { CataloguingOverlay } from "./CataloguingOverlay";
@@ -24,6 +24,7 @@ import { useCartridgeLoader } from "./useCartridgeLoader";
 import { useCatalogue } from "./useCatalogue";
 import { useConsoleChange } from "./useConsoleChange";
 import { useConsoleLayout } from "./useConsoleLayout";
+import { useConsoleTilt } from "./useConsoleTilt";
 import { useDeskSounds } from "./useDeskSounds";
 import { useDeskTheme } from "./useDeskTheme";
 import { useDrawers } from "./useDrawers";
@@ -76,7 +77,7 @@ export default function Emulator() {
   const {
     cartridgeSwitchingRef, cartridgeStartingRef, pauseOnStartupRef, hintsRef,
     cartridgePresent, cartridgeInserting, cartridgeSwitching, cartridgeStarting, cartridgeBusy,
-    cartridgePreflight, cartridgeScreenCovered, revealCartridgeScreen, cartridgeName, cartridgeKind,
+    cartridgePreflight, insertionHoldsGame, cartridgeScreenCovered, revealCartridgeScreen, cartridgeName, cartridgeKind, cartridgePlastic,
     cartridgeArtwork, cartridgeAnimationKey, replayCartridgeInsertion, showSaveTooltip,
   } = cartridge;
 
@@ -127,9 +128,13 @@ export default function Emulator() {
     rigRef: deviceRigRef, model, wide: sideways, muted, volume, motion,
     visible: viewMode === "console" && !saveDrawerOpen && !(anyDrawerOpen && drawerHidesConsole),
   });
+  useConsoleTilt({
+    rigRef: deviceRigRef, model, form, level: muted ? 0 : volume, isChanging: motion.isChanging,
+    free: viewMode === "console" && !saveDrawerOpen && !navigationLocked && !presentationAnimationLocked && !pickedCart,
+  });
   const wornShell = useShellColour({
     level: muted ? 0 : volume,
-    rigRef: deviceRigRef, model, colour: shellColour, wide: sideways, viewMode, motion,
+    rigRef: deviceRigRef, model, colour: shellColour, viewMode, motion,
   });
   const display = useLcd({
     preferences, emulatorRef, runningRef, modelRef, cartridgeSwitchingRef, model, running, paused,
@@ -142,7 +147,7 @@ export default function Emulator() {
   } = display;
   const {
     captureConsoleSwap, shell, consoleScale, screenGeometry, consoleOffsetY, cartridgeHovered,
-    setCartridgeHovered, switchViewMode, resizeWithWheel, scaleToast, resolvedFrameWidth,
+    setCartridgeHovered, switchViewMode, scaleToast, resolvedFrameWidth,
     resolvedContentWidth, resolvedBezelWidth,
   } = useConsoleLayout({
     model, form, viewMode, motion, setViewMode: setPreference.viewMode, integerScaling,
@@ -211,7 +216,6 @@ export default function Emulator() {
     if (!running || !ring.front) return;
     if (slot !== null) {
       if (await saves.loadStateSlot(slot)) {
-        ring.loadedRef.current = true;
         closeDrawers();
       }
     } else if (ring.freeSlot !== null && await saves.saveStateSlot(ring.freeSlot)) ring.stamp();
@@ -349,14 +353,14 @@ export default function Emulator() {
         <TrayHandle tray={tray} onPull={pullTray} count={libraryCount} open={libraryDrawerOpen} disabled={navigationLocked}
           onOpen={openLibraryDrawer} onClose={closeDrawers} />
         <SaveRing open={saveDrawerOpen} ejecting={cartridgeSwitching} ring={ring} rigRef={deviceRigRef}
-          moment={saves.saveMoment} artwork={cartridgeArtwork} cartridgeKind={cartridgeKind}
+          moment={saves.saveMoment} screen={lcdRendererRef} artwork={cartridgeArtwork} cartridgeKind={cartridgeKind} plastic={cartridgePlastic}
           onAct={actOnFrontCart} onTurn={forgetPrompts} onDismiss={closeDrawers} onReopen={openSaveDrawer} />
         <div
           ref={consoleWrapRef}
           className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
-          onWheel={resizeWithWheel}
           style={{
             "--insert-duration": `${INSERTION_MS}ms`,
+            "--insert-delay": insertionHoldsGame ? `${ARRIVAL_MS}ms` : undefined,
             "--console-scale": consoleScale,
             "--screen-only-scale": integerScaling ? 1 : manualScale / 100,
             "--console-offset-y": `${consoleOffsetY}px`,
@@ -382,18 +386,18 @@ export default function Emulator() {
               <CartridgeDock
                 animationKey={cartridgeAnimationKey}
                 cartridgeArtwork={cartridgeArtwork}
-                cartridgeKind={cartridgeKind}
+                cartridgeKind={cartridgeKind} plastic={cartridgePlastic}
                 cartridgeName={cartridgeName}
                 disabled={navigationLocked}
                 inserting={cartridgeSwitching || cartridgeInserting || cartridgePreflight}
                 onHoverChange={setCartridgeHovered}
                 onOpenSaves={openSaveDrawer}
                 showTooltip={showSaveTooltip}
+                waiting={cartridgePreflight}
               />
             )}
             <Handheld
               hints={hints}
-              viewMode={viewMode}
               form={form === "wide" && viewMode === "screen" ? "upright" : form}
               canvasRef={canvasRef}
               sourceCanvasRef={sourceCanvasRef}
@@ -420,6 +424,8 @@ export default function Emulator() {
 
         {touch && (viewMode === "screen" || (viewModeTransition === "zoom-out" && preferences.touchControls)) && (
           <TouchDeck
+            // A new pair for each way up, so that they fly in when the phone is turned.
+            key={controlsBeside ? "beside" : "below"}
             model={model}
             shellColour={wornShell}
             beside={controlsBeside}

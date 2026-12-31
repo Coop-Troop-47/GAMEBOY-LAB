@@ -9,7 +9,6 @@ const newId = () => (lastId += 1);
 // itself is in lib/saveRing.js.
 export function useSaveRing({ open, saveSlots }) {
   const controlsRef = useRef(null);
-  const loadedRef = useRef(false);
   const [ring, setRing] = useState({ out: false, slots: null, carts: [] });
   const [frontId, setFrontId] = useState(null);
 
@@ -31,7 +30,7 @@ export function useSaveRing({ open, saveSlots }) {
   const place = Math.max(0, kept.findIndex((cart) => cart.id === frontId));
   const freeSlot = Array.from({ length: MAX_SLOTS }, (_, slot) => slot).find((slot) => !saveSlots[slot]) ?? null;
   return {
-    controlsRef, loadedRef, carts: ring.carts, out: ring.out, returning: ring.out && !open,
+    controlsRef, carts: ring.carts, out: ring.out, returning: ring.out && !open,
     front: kept[place] ?? null, place, count: kept.length, freeSlot, showFront: setFrontId, dropCart, putAway, step, stamp,
   };
 }

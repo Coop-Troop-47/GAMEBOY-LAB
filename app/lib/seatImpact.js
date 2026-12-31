@@ -1,6 +1,8 @@
 import { playSound } from "./deskSounds";
 
 export const INSERTION_MS = 560;
+// A cartridge that comes back from off the page takes this much longer to reach the slot.
+export const ARRIVAL_MS = 300;
 // Lead the 48% contact keyframe slightly so sound and impact arrive together.
 const IMPACT_DELAY = Math.round(INSERTION_MS * 0.48) - 7;
 // Angle above the shell's top edge, length and thickness, in shell units.
@@ -12,7 +14,7 @@ const CLICK_LINES = [
 
 // Straight strokes snap away from both ends of the slot. Each one is drawn
 // at full speed, holds for a beat, then its tail catches up with its tip.
-function clickLines(rig) {
+function clickLines(rig, delay) {
   const layer = document.createElement("div");
   layer.className = "seat-lines";
   layer.setAttribute("aria-hidden", "true");
@@ -34,18 +36,19 @@ function clickLines(rig) {
   }
   rig.append(layer);
   const running = strokes.map(([line, frames]) =>
-    line.animate(frames, { duration: 210, delay: IMPACT_DELAY, fill: "both" }),
+    line.animate(frames, { duration: 210, delay, fill: "both" }),
   );
   Promise.allSettled(running.map((animation) => animation.finished)).then(() => layer.remove());
 }
 
 // The desk takes the hit too: click lines snap from the slot, the shell's shadow
 // flattens and the surface gives slightly before it settles.
-export function playSeatImpact(rig) {
+export function playSeatImpact(rig, wait = 0) {
+  const impact = IMPACT_DELAY + wait;
   const handheld = rig?.querySelector(".handheld");
   if (!handheld?.animate) return;
-  playSound("insert", { at: handheld });
-  playSound("seat", { at: handheld, delay: IMPACT_DELAY });
+  playSound("insert", { at: handheld, delay: wait });
+  playSound("seat", { at: handheld, delay: impact });
   handheld.animate(
     [
       { "--shell-lift": 1 },
@@ -54,7 +57,7 @@ export function playSeatImpact(rig) {
       { "--shell-lift": 0.8, offset: 0.76 },
       { "--shell-lift": 1 },
     ],
-    { duration: 420, delay: IMPACT_DELAY, easing: "ease-out" },
+    { duration: 420, delay: impact, easing: "ease-out" },
   );
   const at = (y) => `50% calc(50% + ${y}px)`;
   rig.closest(".app-shell").animate(
@@ -65,7 +68,7 @@ export function playSeatImpact(rig) {
       { backgroundPosition: at(1), offset: 0.78 },
       { backgroundPosition: at(0) },
     ],
-    { duration: 380, delay: IMPACT_DELAY + 20, easing: "ease-out" },
+    { duration: 380, delay: impact + 20, easing: "ease-out" },
   );
-  clickLines(rig);
+  clickLines(rig, impact);
 }

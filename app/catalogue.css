@@ -41,6 +41,14 @@
   z-index: auto;
 }
 
+/* The whole cartridge, drawn between the hands by lib/render/build.js. */
+.catalogue-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .catalogue-mount {
   position: absolute;
   inset: 0;
@@ -48,30 +56,49 @@
   transform: perspective(1200px);
 }
 
-.catalogue-mount .inspection-tilt {
-  --cart-width: var(--catalogue-cart-width);
-  transition: none;
+/* The scene's own elements only hold the moves. The label press lies on the front. */
+.inspection-tilt,
+.inspection-front,
+.cart-board,
+.cart-lid {
+  position: absolute;
+  inset: 0;
+}
+.inspection-tilt {
+  transform-style: preserve-3d;
+}
+.inspection-front {
+  backface-visibility: hidden;
+  transform: translateZ(calc(var(--catalogue-cart-width) * .0677));
+}
+/* The glint across the label, while plates cover the drawn one. */
+.inspection-front:has(.label-plates:not([hidden]))::after {
+  content: "";
+  position: absolute;
+  inset: 29.1% 13.3% 15.2% 13.7%;
+  background: linear-gradient(115deg, transparent 30%, #fff3 45%, transparent 46% 51%, #fff1 51% 57%, transparent 57%) 50% center/230% 100%;
+}
+.cart-board,
+.cart-lid,
+.loose-screw {
+  visibility: hidden;
+}
+.loose-screw {
+  position: absolute;
+  left: 50%;
+  top: 72.7%;
+  width: 7%;
+  aspect-ratio: 1;
+  margin: -3.5% 0 0 -3.5%;
 }
 
 /* Covers exactly the area CartridgeGraphic gives the artwork. */
 .label-plates {
   position: absolute;
-  left: calc(90 / 570 * 100%);
-  top: calc(120 / 660 * 100%);
-  width: calc(380 / 570 * 100%);
-  height: calc(380 / 660 * 100%);
-}
-
-/* The tray opens underneath while the cartridge flies to it. */
-.catalogue-scrim:is(.catalogue-shelving, .catalogue-twin) {
-  background: transparent;
-  backdrop-filter: none;
-  transition: background-color 220ms;
-}
-/* A cartridge lying in the tray has no glint. */
-.catalogue-shelving .inspection-front::after {
-  opacity: 0;
-  transition: opacity 500ms;
+  left: calc(102 / 570 * 100%);
+  top: calc((192 + var(--label-drop, 0)) / 660 * 100%);
+  width: calc(368 / 570 * 100%);
+  height: calc(368 / 660 * 100%);
 }
 /* The empty spot keeps the outline of the cartridge on its way. */
 [data-arriving] :is(.tabletop-cartridge-graphic, .library-cartridge-graphic) {
@@ -79,114 +106,49 @@
   opacity: 0.1;
 }
 
-/* An open cartridge is its front shell and the front half of its sides. The lid has
-   the back and the other half. */
-.cart-inside,
-.cart-board,
-.cart-lid {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.cart-lid {
-  transform-style: preserve-3d;
-}
-.inspection-tilt:not([data-open]) .cart-inside,
-.cart-board,
-.cart-lid,
-.loose-screw,
-/* Until the screw is in, its hole is empty. */
-.inspection-tilt[data-unscrewed] .back-screw :is(.screw-head, .screw-lobe, .screw-glint),
-.loose-screw :is(.screw-well, .screw-hole),
-.inspection-tilt[data-open] > .inspection-back {
-  visibility: hidden;
-}
-.inspection-tilt[data-open] > :is(.cart-edge, .cart-chamfer) {
-  clip-path: inset(0 50% 0 0);
-}
-.inspection-tilt[data-open] > .cart-end {
-  clip-path: inset(50% 0 0);
-}
-/* The lid is turned round to face you, so its half is the same one. */
-.cart-lid > :is(.cart-edge, .cart-chamfer) {
-  clip-path: inset(0 50% 0 0);
-}
-.cart-lid > .cart-end {
-  clip-path: inset(50% 0 0);
-}
-.cart-lid > .cart-edge.left {
-  left: 3.3%;
-}
-.cart-lid > .cart-edge.right {
-  left: 98.6%;
-}
-.cart-lid > .cart-chamfer.left {
-  left: 4.02%;
-}
-.cart-lid > .cart-chamfer.right {
-  left: 97.84%;
-}
-.cart-lid > .cart-chamfer.heel.left { left: 6.92%; }
-.cart-lid > .cart-chamfer.heel.right { left: 94.95%; }
-.cart-lid > .inspection-back {
-  transform: translateZ(calc(var(--thickness) * .5));
-  inset: .4% 1.4% 2.6% 3.3%;
-}
-.cart-inside {
-  transform: translateZ(calc(var(--thickness) * .38)) rotateY(180deg);
-  backface-visibility: hidden;
-}
-/* The connector is on the board, so an empty shell has no contacts. */
-.inspection-tilt[data-open] .cart-end.bottom {
-  background: var(--cart-notch);
-}
-.inside-floor {
-  fill: var(--cart-shell);
-  stroke: var(--cart-outline);
-  stroke-width: 8;
-}
-.inside-well {
-  fill: color-mix(in srgb, var(--cart-notch) 82%, var(--cart-highlight));
-}
-.inside-ribs {
-  fill: none;
-  stroke: var(--cart-highlight);
-  stroke-width: 8;
-}
-.inside-post {
-  fill: var(--cart-grip);
-  stroke: var(--cart-outline);
-  stroke-width: 4;
-}
-.inside-hole {
-  fill: var(--night);
-}
-.cart-board .finger {
+.see-board .finger {
   fill: #dcb25a;
   stroke: #8a6a26;
 }
-.cart-board .battery-ring {
-  fill: #f4cf2f;
+.see-board .battery-ring {
+  fill: #d5d7df;
 }
-.cart-board .battery-can {
-  fill: #9a9daa;
+.see-board .battery-can {
+  fill: #b6b9c5;
 }
-.cart-board .battery-weld {
+.see-board .battery-weld {
   fill: #c9c7cf;
 }
-.cart-board .ink-text {
-  fill: #b9b6c6;
+.see-board text.chip-mark {
+  fill: #e9e7f0;
+  stroke: none;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-anchor: middle;
 }
-.cart-board .hole {
+.see-board .hole {
   fill: var(--cart-groove);
+}
+
+.see-board .capacitor {
+  fill: #b08d6c;
+}
+.see-board .legs-end {
+  fill: #d9dbe2;
+}
+.see-board .chip-dot {
+  fill: #55525f;
+}
+.see-board .silk-text {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-anchor: middle;
 }
 
 .label-press {
   position: absolute;
   inset: 0;
   z-index: 1;
-  width: 100%;
   height: 100%;
   overflow: visible;
   visibility: hidden;

@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  addCart, assertSwap, geometry, insertGame, openDesk, playing, playTetris, recordSwap, waitForControls,
+  addCart, assertSwap, geometry, insertGame, openDesk, playCart, playing, playTetris, recordSwap, waitForControls,
 } from "./helpers.mjs";
 
 test("switching model drops the old console and lands the new one", async (t) => {
@@ -36,6 +37,11 @@ test("a seated cartridge follows the new console", async (t) => {
   await waitForControls(page);
   const follow = assertSwap(await recordSwap(page, "cgb"));
   assert.ok(Math.max(...follow.map((frame) => frame.cart - frame.shell)) > 400, "cartridge waits above the slot");
+  const lamp = await page.evaluate(() => {
+    const { colour, lit } = window.drawingIn(document.querySelector(".device-rig")).parts.find(({ item }) => item.part.lit).item;
+    return colour.every((n, i) => Math.abs(n - lit[i]) < 0.02);
+  });
+  assert.ok(lamp, "the new console's power light is on");
   await page.locator('.desk-status[data-live="true"]').waitFor({ timeout: 20000 });
 });
 
@@ -135,11 +141,13 @@ test("each console remembers its own case colour, and clear ones show the boards
   await pick("Radiant Red");
   await page.locator('.handheld.dmg[data-shell="red"]').waitFor();
   await page.locator(".device-rig[data-turning]").waitFor({ state: "detached" });
-  assert.equal(await page.locator(".shell-insides").count(), 0);
+  const insides = () => page.evaluate(() => window.drawingIn(document.querySelector(".device-rig")).parts
+    .filter(({ item }) => item.part.layer === "inside" && !item.hidden).map(({ group }) => group));
+  assert.deepEqual(await insides(), []);
   await page.locator(".shell-picker button:not(:disabled)").first().waitFor();
   await pick("High Tech Transparent");
-  await page.locator(".shell-insides .pcb").first().waitFor();
-  await page.locator(".device-rig[data-turning]").waitFor({ state: "detached" });
+  await page.locator('.device-rig:not([data-turning]) .handheld.dmg[data-shell="transparent"]').waitFor();
+  assert.ok((await insides()).includes("main-board"), "the boards show through the clear DMG");
   await page.locator(".shell-picker button:not(:disabled)").first().waitFor();
 
   await page.locator(".model-switch button").nth(1).click();
@@ -147,7 +155,8 @@ test("each console remembers its own case colour, and clear ones show the boards
   await waitForControls(page);
   await page.locator(".shell-picker button:not(:disabled)").first().waitFor();
   await pick("Atomic Purple");
-  await page.locator('.handheld.cgb[data-shell="atomic"] .shell-insides').waitFor();
+  await page.locator('.device-rig:not([data-turning]) .handheld.cgb[data-shell="atomic"]').waitFor();
+  assert.ok((await insides()).includes("main-board"), "and through the clear Color");
 
   await page.reload();
   await page.locator('.handheld.dmg[data-shell="transparent"]').waitFor();
@@ -172,10 +181,10 @@ test("changing colour turns the console over and holds the game", async (t) => {
         const next = turn.currentTime + 20;
         if (next < turn.effect.getTiming().duration) turn.currentTime = next;
         else turn.finish();
-        const { transform } = window.getComputedStyle(rig.querySelector(".shell-reverse"));
+        const { find, land, viewOf } = window.drawingIn(rig), view = viewOf(find("case-front")[0]);
         frames.push({
           shell: rig.querySelector(".handheld").dataset.shell,
-          back: new window.DOMMatrix(transform).m33 > 0,
+          back: land(view, [200, 300, 0])[2] < land(view, [200, 300, -50])[2],
           top: rig.querySelector(".handheld").getBoundingClientRect().top,
           picture: lcd.toDataURL(),
         });
@@ -191,8 +200,50 @@ test("changing colour turns the console over and holds the game", async (t) => {
   assert.ok(seen.every((frame) => frame.top >= 0), "it stays inside the window");
   // The first frames may still finish the picture that was being drawn.
   assert.equal(new Set(seen.slice(4).map((frame) => frame.picture)).size, 1, "the game holds still");
-  assert.equal(await page.locator(".shell-reverse, .shell-body").count(), 0);
+  assert.equal(await page.locator(".handheld .solid-console").count(), 1);
   assert.equal(await page.locator(".handheld .shell-paint").count(), 1);
+});
+
+test("a see-through console keeps its boards and batteries inside while it turns", async (t) => {
+  const page = await openDesk(t);
+  await page.getByLabel("Options", { exact: true }).click();
+  await waitForControls(page);
+  await page.locator(".model-switch button").nth(1).click();
+  await page.locator(".handheld.cgb").waitFor();
+  await waitForControls(page);
+  await page.locator('.shell-picker button[aria-label="Clear"]:enabled').click();
+  await page.locator(".device-rig:not([data-turning]) .handheld[data-shell=clear]").waitFor();
+  const seen = await page.evaluate(() => new Promise((resolve) => {
+    const rig = document.querySelector(".device-rig");
+    const look = () => {
+      const inside = window.drawingIn(rig).parts.filter(({ item }) => item.part.layer === "inside" && !item.hidden);
+      return {
+        boards: inside.filter(({ item }) => item.part.plate && item.part.group === "main-board").length,
+        depths: new Set(inside.map(({ item }) => Math.round(item.shape.points[2] + item.seat[14]))).size,
+        cells: inside.filter(({ id }) => /^battery-\d+$/.test(id)).length,
+      };
+    };
+    const sample = () => {
+      if (!rig.dataset.turning) return window.requestAnimationFrame(sample);
+      const turn = rig.querySelector(".handheld").getAnimations().find((animation) => !animation.effect.getKeyframes().length);
+      turn.pause();
+      turn.currentTime = 120;
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+        const turned = look();
+        turn.currentTime = 0;
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          resolve({ turned, square: look() });
+          turn.finish();
+        }));
+      }));
+    };
+    document.querySelector('.shell-picker button[aria-label="Atomic Purple"]').click();
+    sample();
+  }));
+  assert.ok(seen.turned.boards > 0, "the main board is in");
+  assert.ok(seen.turned.depths > 6, "parts sit at their own depths");
+  assert.ok(seen.turned.cells >= 2, "the batteries are in");
+  assert.deepEqual(seen.square, seen.turned, "and it is the same solid square on");
 });
 
 test("on a phone the options close before the console turns", async (t) => {
@@ -223,14 +274,21 @@ test("a clear faceplate comes off without a copy of the boards", async (t) => {
   await page.evaluate(() => window.localStorage.setItem("gbc-lab-preferences",
     JSON.stringify({ themeVersion: 2, dmgShell: "transparent" })));
   await page.reload();
-  await page.locator(".handheld .shell-insides").waitFor();
+  await page.locator('.handheld[data-shell="transparent"]').waitFor();
   await page.getByRole("button", { name: /screen.only/i }).first().click();
-  const drawn = ".part-face .shell-insides:not(.shell-film)";
-  await page.locator(drawn).waitFor({ state: "attached" });
-  assert.equal(await page.locator(".part-back").getAttribute("data-shell"), "transparent");
-  await page.waitForFunction((selector) => window.getComputedStyle(document.querySelector(selector)).opacity === "0", drawn);
-  await page.locator(".part-face").waitFor({ state: "detached" });
-  assert.equal(await page.locator(".handheld .shell-insides").count(), 0);
+  await page.locator(".workshop").waitFor({ state: "attached" });
+  const { film, boards } = await page.evaluate(() => {
+    const { parts } = window.drawingIn();
+    const clear = (id) => parts.find((part) => part.id === id).item.colour[3] < 1;
+    return {
+      film: clear("case-front") && clear("case-back"),
+      boards: [...new Set(parts.filter(({ id }) => /board|battery|chip/.test(id) && !/^board-screw/.test(id)).map(({ group }) => group))],
+    };
+  });
+  assert.ok(film, "both halves stay clear");
+  assert.ok(boards.length > 1 && !boards.includes("face"), `the boards are pieces of their own: ${boards}`);
+  await page.locator(".workshop").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".handheld .solid-console").evaluate((canvas) => window.getComputedStyle(canvas).display), "none");
 });
 
 test("phone shell and model changes wait for the actual drawer and keep one owner", async (t) => {
@@ -260,7 +318,7 @@ test("phone shell and model changes wait for the actual drawer and keep one owne
     assert.ok(first.left >= 389, `drawer still covers the ${kind} at ${first.left}`);
     assert.equal(first.turning, kind === "shell");
     await waitForControls(page);
-    assert.equal(await page.locator(".screen-only, .console-swap-shell, .shell-reverse").count(), 0);
+    assert.equal(await page.locator(".screen-only, .console-swap-shell").count(), 0);
     assert.equal(await rig.locator(kind === "shell" ? '.handheld.dmg[data-shell="red"]' : ".handheld.cgb").count(), 1);
   }
 });
@@ -271,7 +329,7 @@ test("the LAB shell's bubbles and glitter never stop", async (t) => {
     localStorage.setItem("gbc-lab-preferences", JSON.stringify({ dmgShell: "lab", cgbShell: "lab" }));
   });
   await page.reload();
-  await page.locator(".handheld .shell-paint canvas").waitFor();
+  await page.locator(".handheld .shell-paint canvas").waitFor({ state: "attached" });
   // The longest any paint on show went without changing while `act` ran.
   const longestRest = async (act, places) => {
     await page.evaluate(() => {
@@ -279,9 +337,9 @@ test("the LAB shell's bubbles and glitter never stop", async (t) => {
       const canvases = new Map();
       const sample = (time) => {
         for (const canvas of document.querySelectorAll(".shell-paint canvas")) {
-          // The folded speaker corner is a copy that follows its console.
-          if (canvas.closest(".speaker-corner")) continue;
-          if (!canvas.checkVisibility({ visibilityProperty: true })) {
+          // The page never shows this canvas: a solid console wears its picture.
+          const host = canvas.closest(".handheld"), drawing = window.drawingIn(host) ?? (host.dataset.lent && window.drawingIn());
+          if (!drawing?.find("case-front").some(({ item }) => item.painted)) {
             canvases.delete(canvas);
             continue;
           }
@@ -290,9 +348,10 @@ test("the LAB shell's bubbles and glitter never stop", async (t) => {
           let picture = 0;
           for (let i = 0; i < pixels.length; i += 1) picture = Math.imul(picture ^ pixels[i], 16777619);
           const before = canvases.get(canvas);
-          if (before?.picture !== picture) canvases.set(canvas, { picture, time });
+          const { drawn } = drawing.canvas;
+          if (before?.picture !== picture && before?.drawn !== drawn) canvases.set(canvas, { picture, drawn, time });
           else rests.longest = Math.max(rests.longest, time - before.time);
-          rests.seen.add([".console-swap-shell", ".part-face", ".device-rig"].find((place) => canvas.closest(place)));
+          rests.seen.add(host.dataset.lent ? ".workshop" : [".console-swap-shell", ".device-rig"].find((place) => canvas.closest(place)));
         }
         window.paintSampler = window.requestAnimationFrame(sample);
       };
@@ -311,14 +370,14 @@ test("the LAB shell's bubbles and glitter never stop", async (t) => {
     "with the pointer away": [() => page.waitForTimeout(700), [".device-rig"]],
     "as the arms take it apart": [async () => {
       await press("Screen only");
-      await page.locator(".console-parts").first().waitFor({ state: "attached" });
-      await page.waitForFunction(() => !document.querySelector(".console-parts"));
-    }, [".part-face"]],
+      await page.locator(".workshop").waitFor({ state: "attached" });
+      await page.waitForFunction(() => !document.querySelector(".workshop"));
+    }, [".workshop"]],
     "as the arms rebuild it": [async () => {
       await press("Show console");
-      await page.locator(".console-parts").first().waitFor({ state: "attached" });
-      await page.waitForFunction(() => !document.querySelector(".console-parts"));
-    }, [".part-face"]],
+      await page.locator(".workshop").waitFor({ state: "attached" });
+      await page.waitForFunction(() => !document.querySelector(".workshop"));
+    }, [".workshop"]],
     "as one console replaces another": [async () => {
       await page.getByLabel("Options", { exact: true }).click();
       await page.locator(".model-switch button:last-child").click();
@@ -330,5 +389,101 @@ test("the LAB shell's bubbles and glitter never stop", async (t) => {
   for (const [name, [act, places]] of Object.entries(scenes)) {
     const rest = await longestRest(act, places);
     assert.ok(rest < 250, `the paint rested for ${Math.round(rest)} ms ${name}`);
+  }
+});
+
+test("the light on living paint glides from where it was, never jumps to the pointer", async (t) => {
+  const page = await openDesk(t);
+  // The paint loop on its own, with a stand-in that notes where the light is put.
+  const source = readFileSync(new URL("../../app/lib/shellPaint.js", import.meta.url), "utf8")
+    .replace('import { mixPaint } from "./labPaint";', "const mixPaint = () => (x, y) => window.lit.push([x, y]);");
+  const steps = await page.evaluate(async (moduleSource) => {
+    const { startPaint } = await import("data:text/javascript," + encodeURIComponent(moduleSource));
+    const wait = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms); });
+    const rig = document.createElement("div");
+    rig.style.cssText = "position:fixed;left:0;top:0;width:200px;height:200px";
+    document.body.append(rig);
+    const point = (x, y) => window.dispatchEvent(new window.PointerEvent("pointermove", { clientX: x, clientY: y }));
+    const console = () => {
+      const canvas = document.createElement("canvas");
+      canvas.style.cssText = "display:block;width:200px;height:200px";
+      rig.replaceChildren(canvas);
+      startPaint(canvas, "settled", 200, 200);
+    };
+    const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const next = async () => {
+      const from = window.lit.at(-1);
+      window.lit = [];
+      while (!window.lit.length) await wait(5);
+      return gap(from, window.lit[0]);
+    };
+    window.lit = [];
+    console();
+    point(200, 200);
+    await wait(900);
+    // New paint, as after a colour change, with the pointer holding still.
+    const before = window.lit.at(-1);
+    window.lit = [];
+    console();
+    const changed = gap(before, window.lit[0]);
+    await wait(900);
+    // A long task while the pointer has moved across the case.
+    point(0, 0);
+    const start = window.performance.now();
+    while (window.performance.now() - start < 500);
+    const stalled = await next();
+    await wait(900);
+    return { changed, stalled, arrived: gap(window.lit.at(-1), [-1, -1]) };
+  }, source);
+  assert.equal(steps.changed, 0, "new paint starts where the light was");
+  assert.ok(steps.stalled < 1.3, `the light leapt ${steps.stalled} after a long task`);
+  assert.ok(steps.arrived < 0.05, "the light still reaches the pointer");
+});
+
+test("a turning console ends exactly as it lies, with its cartridge at the same height", async (t) => {
+  const page = await openDesk(t);
+  await playCart(page, { title: "LANDS" });
+  await page.getByLabel("Options", { exact: true }).click();
+  for (const model of ["dmg", "cgb"]) {
+    if (model === "cgb") {
+      await page.locator(".model-switch button:last-child").click();
+      await page.getByRole("alertdialog").locator("button").last().click();
+      await page.locator(".device-rig:not([data-swapping]) .handheld.cgb").waitFor();
+    }
+    await waitForControls(page);
+    await page.evaluate(() => {
+      const corners = (land, view, width, height) => [[0, 0], [width, 0], [0, height], [width, height]].map((point) => land(view, point).slice(0, 2)).flat();
+      window.lying = () => {
+        const { land } = window.drawingIn(), { models } = document.querySelector(".solid-console").drawn;
+        const { offsetWidth, offsetHeight } = document.querySelector(".handheld");
+        return { console: corners(land, models.at(-1).view, offsetWidth, offsetHeight), cart: models.length > 1 && corners(land, models[0].view, 570, 0) };
+      };
+    });
+    await page.locator(".shell-picker button").nth(2).click();
+    // Hold it a moment before the end, where nothing is left to move.
+    const last = await page.evaluate(async () => {
+      while (!document.querySelector("[data-turning]")) await window.twoFrames();
+      const [clock] = document.querySelector(".handheld").getAnimations().filter(({ effect }) => !effect.getKeyframes().length);
+      clock.pause();
+      clock.currentTime = clock.effect.getComputedTiming().endTime - 0.01;
+      // The console may still be gliding aside for the drawer.
+      let held;
+      for (let still = 0, before; still < 5; before = String(held.console)) {
+        await window.twoFrames();
+        held = window.lying();
+        still = String(held.console) === before ? still + 1 : 0;
+      }
+      clock.play();
+      return held;
+    });
+    await page.locator("[data-turning]").waitFor({ state: "detached" });
+    const { rest, cart } = await page.evaluate(() => {
+      const { left, right, top } = document.querySelector(".game-cartridge").getBoundingClientRect();
+      return { rest: window.lying(), cart: { left, right, top } };
+    });
+    last.console.forEach((n, i) => assert.ok(Math.abs(n - rest.console[i]) < 0.1, `${model}: ${last.console}, not ${rest.console}`));
+    const [x, y] = [last.cart.filter((_, i) => i % 2 === 0), last.cart.filter((_, i) => i % 2)];
+    assert.ok(Math.abs(Math.min(...y) - cart.top) < 1 && Math.abs(Math.min(...x) - cart.left) < 1 && Math.abs(Math.max(...x) - cart.right) < 1,
+      `${model}: ${last.cart}, not ${JSON.stringify(cart)}`);
   }
 });

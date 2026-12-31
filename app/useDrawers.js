@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
+import { whenLevel } from "./lib/consoleTilt";
 
 // One drawer is open at a time. Opening one can pause the game, and closing it
 // gives the keyboard back to the console.
@@ -60,10 +61,16 @@ export function useDrawers({
     pauseGame("menu");
   }, [pauseGame]);
 
-  const changeDrawer = useCallback(next => {
+  const changeDrawer = useCallback(function change(next) {
     if (next && isChanging()) return;
     if (next === "saves") {
       if (!romRef.current || cartridgeSwitchingRef.current || cartridgeStartingRef.current) return;
+      // The console slides away from the ring lying flat.
+      const settling = whenLevel();
+      if (settling) {
+        settling.then(() => change(next));
+        return;
+      }
       setCartridgeHovered(false);
     }
     // Save states are all taken from one moment, so that menu always holds it.

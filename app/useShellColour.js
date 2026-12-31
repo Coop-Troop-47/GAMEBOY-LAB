@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { spinShell } from "./lib/shellSpin";
 
 // The case on the console trails the one that was picked until it has turned.
-export function useShellColour({ rigRef, model, colour, wide, viewMode, motion, level }) {
+export function useShellColour({ rigRef, model, colour, viewMode, motion, level }) {
   const { lockUntil, shellTurning } = motion;
   const [worn, setWorn] = useState({ model, colour });
   const spinRef = useRef(null);
@@ -17,10 +17,11 @@ export function useShellColour({ rigRef, model, colour, wide, viewMode, motion, 
       return;
     }
     const animation = spinShell(rig, {
-      model, wide, level, from: shown, to: colour,
+      level, from: shown, to: colour,
       // The swap has to land in the frame where the console is edge on.
       wear: (next) => flushSync(() => setWorn({ model, colour: next })),
     });
+    if (!animation) return;
     spinRef.current = animation;
     lockUntil("shell", [animation]).then(() => {
       if (spinRef.current === animation) spinRef.current = null;

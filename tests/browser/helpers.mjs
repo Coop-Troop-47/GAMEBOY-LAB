@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after } from "node:test";
 import { chromium } from "playwright-core";
 import { NINTENDO_LOGO } from "../../app/lib/gameboy.js";
+import { installDrawing } from "./drawing.mjs";
 
 const standalone = new URL("../../dist/gbc-lab.html", import.meta.url).href;
 
@@ -40,6 +41,7 @@ export async function openDesk(t, { density, ...options } = {}) {
     const client = await page.context().newCDPSession(page);
     await client.send("Emulation.setCPUThrottlingRate", { rate: slowdown });
   }
+  await page.addInitScript(installDrawing);
   await page.goto(standalone);
   await page.locator(".idle-open").waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -103,13 +105,10 @@ export function settledHeader(page) {
 export async function geometry(page, model, widthRatio, lensRatio) {
   const frame = page.locator(".handheld." + model);
   await frame.waitFor();
-  assert.equal(await frame.locator(".dpad-cap g").count(), model === "cgb" ? 4 : 0);
   // Read all three rectangles in the same animation frame while the shell scales.
-  const [shell, lcd, lens] = await frame.evaluate((node) =>
-    [node, node.querySelector(".lcd-output"), node.querySelector(".display-bezel")].map((el) =>
-      el.getBoundingClientRect().toJSON(),
-    ),
-  );
+  const [shell, lcd, lens] = await frame.evaluate((node) => [
+    ...[node, node.querySelector(".lcd-output")].map((el) => el.getBoundingClientRect().toJSON()), window.drawingIn(node).box("lens"),
+  ]);
   assert.ok(Math.abs(lcd.width / lcd.height - 160 / 144) < 0.002, "LCD aspect");
   assert.ok(Math.abs(lcd.width / shell.width - widthRatio) < 0.005, "active width");
   assert.ok(Math.abs(lens.width / shell.width - lensRatio) < 0.005, "lens width");
@@ -173,6 +172,20 @@ export async function fingers(page) {
   return (type, ...points) => client.send("Input.dispatchTouchEvent", {
     type, touchPoints: points.map(([x, y], id) => ({ x, y, id })),
   });
+}
+
+// Moves one finger through `points`, `ms` apart. Each touch carries the time it was
+// made, as a real screen's do, so a slow page can't turn a flick into a slow drag.
+export async function flick(page, points, ms = 16) {
+  const client = await page.context().newCDPSession(page);
+  const began = Date.now() / 1000;
+  const at = (i) => began + i * ms / 1000;
+  for (const [i, [x, y]] of points.entries()) {
+    await client.send("Input.dispatchTouchEvent", {
+      type: i ? "touchMove" : "touchStart", touchPoints: [{ x, y }], timestamp: at(i),
+    });
+  }
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: at(points.length) });
 }
 
 export async function waitForPressed(page, expected) {

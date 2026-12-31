@@ -1,7 +1,7 @@
 import { playAlong, playSound } from "./deskSounds";
 import { clamp } from "./numbers";
 import { animateArms, restGrip } from "./robotArms";
-import { PERSPECTIVE } from "./solidCartridge";
+import { CART_DEPTH, PERSPECTIVE } from "./solidCartridge";
 import { EASE, valuesAt } from "./timeline";
 
 // A new cartridge is thrown up from below the desk and turns the way the inspected
@@ -19,8 +19,6 @@ const SCREW = { start: 1640, bite: 1790, home: 2170 };
 const TOSS = { dip: 2350, release: 2430, catch: 2770, settle: 2900 };
 const ARMS_AWAY = 3180;
 export const ASSEMBLY_TIME = TOSS.settle;
-
-const SIDES_WAIT = 55;
 
 const SCREW_TURNS = 2;
 const NOTCHES = 11;
@@ -104,7 +102,6 @@ export function assembleCartridge(mount, armsFront, armsBehind) {
   const box = mount.getBoundingClientRect();
   const { width, height } = box;
   const centre = { x: box.left + width / 2, y: box.top + height / 2 };
-  const thickness = parseFloat(window.getComputedStyle(cartridge.querySelector(".cart-end")).height);
   cartridge.dataset.open = "";
   cartridge.dataset.unscrewed = "";
 
@@ -139,8 +136,6 @@ export function assembleCartridge(mount, armsFront, armsBehind) {
 
   // Parts are carried in from above the page by their top edge, on opposite sides.
   const above = -(centre.y + height * 0.8);
-  // Chromium loses the lower end of the back while much of it is still off the page. It
-  // loses least when the back stays low, and its sides wait so that no gap shows.
   const swungIn = ({ start, hover, land }, side, { z, tilt }) => [
     [start, at({ x: side * width * 0.75, y: above, z, roll: side * 64, tilt }), "land"],
     [hover, at({ x: side * width * 0.05, y: height * -0.12, z: z * 0.7, roll: side * 7, tilt: tilt * 0.55 }), "slam"],
@@ -152,10 +147,10 @@ export function assembleCartridge(mount, armsFront, armsBehind) {
     const t = clamp((time - SCREW.bite) / (SCREW.home - SCREW.bite), 0, 1);
     return t ** 1.35 * SCREW_TURNS * 360;
   };
-  const seat = thickness / 2;
+  const seat = width * CART_DEPTH / 2;
   // The screw is already placed over its post, this far from the middle.
   const looseScrew = cartridge.querySelector(".loose-screw");
-  const post = { x: width / 2 - looseScrew.offsetLeft, y: looseScrew.offsetTop - height / 2 };
+  const post = { x: 0, y: looseScrew.offsetTop + looseScrew.offsetHeight / 2 - height / 2 };
   const screwSteps = [
     [SCREW.start, at({ x: width * 0.6, y: above - post.y, z: seat + 150 }), "land"],
     ...trace(SCREW.bite, SCREW.home, 24, (t) => at({
@@ -193,7 +188,7 @@ export function assembleCartridge(mount, armsFront, armsBehind) {
   const shell = (side, fingers, moment) => (time) => {
     const when = moment ?? time;
     const facing = Math.cos(radians(valuesAt(mountSteps, when).turn)) < 0 ? -1 : 1;
-    const x = facing * side * width * 0.4765 - width * 0.0095;
+    const x = facing * side * width * 0.4947;
     return fromAbove
       ? grip(side, [x * 0.72, height * -0.496, 0], [x * 0.72, 0, 0], when, fingers)
       : grip(side, [x, height * -0.1, 0], [0, height * -0.1, 0], when, fingers);
@@ -237,7 +232,7 @@ export function assembleCartridge(mount, armsFront, armsBehind) {
       [ARMS_AWAY, rest(1)],
     ],
   };
-  const arms = animateArms([armsFront, armsFront], [armsBehind, armsBehind], hands, {
+  const arms = animateArms(armsFront, armsBehind, hands, {
     centre: centre.x, spread, size, duration: ARMS_AWAY,
     bend: fromAbove ? window.innerWidth * 0.1 : Math.min(window.innerHeight * 0.24, window.innerWidth * 0.2),
   });
@@ -250,9 +245,6 @@ export function assembleCartridge(mount, armsFront, armsBehind) {
 
   const boarding = run(cartridge.querySelector(".cart-board"), boardSteps, moveInside);
   const closing = run(cartridge.querySelector(".cart-lid"), lidSteps, moveInside);
-  for (const side of cartridge.querySelectorAll(".cart-lid > :not(.inspection-back)")) {
-    side.animate({ visibility: ["hidden", "hidden"] }, { delay: LID.start, duration: SIDES_WAIT });
-  }
   const turning = run(looseScrew, screwSteps, moveInside);
   const moves = [run(mount, mountSteps, move), boarding, closing, turning];
   // The finished cartridge takes over from its parts.

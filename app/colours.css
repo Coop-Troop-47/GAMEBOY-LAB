@@ -23,6 +23,7 @@
   --button-well: #1e1b29; /* behind the D-pad and an empty button hole */
   --lettering: #f2ecd9; /* cream print on dark plastic */
   --power-red: #ff394c;
+  --danger: #e93a32; /* only for deleting, overwriting and removing */
 }
 
 /* The four inks of the drawing style. Pieces lifted out of the app for the

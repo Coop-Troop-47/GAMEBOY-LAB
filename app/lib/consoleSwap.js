@@ -1,5 +1,7 @@
 import { playSound } from "./deskSounds";
-import { sharePaint } from "./shellPaint";
+import { copyCart } from "./render/carts";
+import { solidOn } from "./render/console";
+import { BACK, turnCartridge } from "./turnCartridge";
 
 // React replaces the shell in place, so take a picture of the old console
 // before the model changes. The copy sits beside the rig, outside React.
@@ -32,18 +34,23 @@ export function captureConsole(rig, { cartridgeLeaves = false } = {}) {
     if (!canvas.width || !canvas.height) return;
     canvases[index].getContext("2d")?.drawImage(canvas, 0, 0);
   });
-  sharePaint(handheld, shell);
   const body = document.createElement("div");
   body.className = "console-swap-body";
   const seated = cartridgeLeaves && rig.querySelector(".cartridge-visual-rig");
-  if (seated) body.append(seated.cloneNode(true));
+  if (seated) {
+    const leaving = seated.cloneNode(true);
+    copyCart(...[seated, leaving].map((node) => node.querySelector(".game-cartridge")));
+    body.append(leaving);
+  }
   body.append(shell);
   copy.append(body);
   const cartridge = cartridgeLeaves ? null : rig.querySelector(".game-cartridge")?.getBoundingClientRect();
-  return { copy, body, cartridge };
+  const stop = solidOn(handheld)?.leaveOn(shell);
+  return { copy, body, cartridge, remove() { copy.remove(); stop?.(); } };
 }
 
 const DROP_DURATION = 460;
+const HOP_DURATION = 250;
 const LEAN = 24;
 const FALL_DELAY = 170;
 const LAND_DURATION = 640;
@@ -84,6 +91,9 @@ export function swapConsoles(rig, previous, direction) {
   ];
   const timing = { duration: LAND_DURATION, delay: FALL_DELAY, fill: "backwards" };
   const animations = [drop, handheld.animate(landing, timing)];
+  // Tilted, its pixels no longer line up with the screen's.
+  const drawing = handheld.querySelector(".solid-console");
+  if (drawing) animations.push(drawing.animate({ imageRendering: ["auto", "auto"] }, timing));
   playSound("land", { at: rig, delay: TOUCHDOWN });
 
   if (seated && cartridge) {
@@ -95,13 +105,14 @@ export function swapConsoles(rig, previous, direction) {
     const ratio = cartridge.width / next.width;
     const x = (cartridge.left - origin.left - (next.left - origin.left) * ratio) / scale;
     const y = (cartridge.top - origin.top - (next.top - origin.top) * ratio) / scale;
+    turnCartridge(seated.querySelector(".game-cartridge"), BACK, BACK * 2, { duration: HOP_DURATION });
     animations.push(
       seated.animate(
         [
           { transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${ratio})` },
           { transformOrigin: "0 0", transform: "none" },
         ],
-        { duration: 250, easing: "cubic-bezier(.16,.9,.24,1)" },
+        { duration: HOP_DURATION, easing: "cubic-bezier(.16,.9,.24,1)" },
       ),
     );
   }

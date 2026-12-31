@@ -24,7 +24,7 @@ function pose(x, y, size, turn, roll, tilt = 0) {
 // sliding, so follow the empty spot. A duplicate finds its twin already there and
 // bounces off it. `onDone` runs once it is down, however long the page took to get
 // going. Returns a function that stops everything.
-export function shelveCartridge(mount, id, { duplicate = false, onDone } = {}) {
+export function shelveCartridge(mount, id, { duplicate = false, onDone, view } = {}) {
   const drawer = document.querySelector("#library-drawer");
   const card = [...drawer.querySelectorAll("[data-library-id]")].find((node) => node.dataset.libraryId === id);
   const graphic = card?.querySelector(".tabletop-cartridge-graphic, .library-cartridge-graphic");
@@ -42,7 +42,7 @@ export function shelveCartridge(mount, id, { duplicate = false, onDone } = {}) {
     card.dataset.arriving = "";
     // Take on the colours it has in the tray, or they would change as it lands.
     const { fill } = window.getComputedStyle(graphic.querySelector(".cart-label-shadow"));
-    mount.querySelector(".cart-label-shadow").animate({ fill }, { duration: FLIGHT * 0.8, fill: "forwards" });
+    view?.dull(fill, FLIGHT * 0.8);
   }
   playSound("lift", { at: mount });
 

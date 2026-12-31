@@ -1,58 +1,55 @@
 import { mixPaint } from "./labPaint";
 
-// Every piece of living paint on the page runs from one loop and one clock, so a copy
-// of a console in the arms scene or a console swap bubbles on in step with the original.
+// Every piece of living paint on the page runs from one loop and one clock.
 // Half the display rate is plenty, and leaves time for the game.
 const PACE = 30;
 // After a long task the bubbles carry on from where they were instead of jumping.
 const LONGEST_STEP = 50;
-// A copy is made before it goes on the page. One that has left stops being painted.
-const FORGET_AFTER = 1000;
 
 const paints = new Set();
-const paintOn = new WeakMap();
-const pointer = { x: 0, y: 0 };
+// Where the pointer last was, if there has been one.
+let pointer = null;
+// Where the light last sat. New paint carries on from there.
+const glow = { x: -0.35, y: -0.5 };
+let listening = false;
 let clock = 0;
 let last = 0;
 let frame = 0;
 
-const isShown = (canvas) => canvas.checkVisibility?.({ visibilityProperty: true }) ?? canvas.isConnected;
+// A console's paint is on its case, and the canvas on the page is never seen.
+const isShown = (canvas) => Boolean(canvas.closest(".handheld[data-lent]"))
+  || (canvas.checkVisibility?.({ visibilityProperty: !canvas.closest(".handheld") }) ?? canvas.isConnected);
 
-function show(paint, canvas) {
-  canvas.getContext("2d").drawImage(paint.source, 0, 0);
-}
-
-function join(paint, canvas) {
-  paintOn.get(canvas)?.canvases.delete(canvas);
-  paintOn.set(canvas, paint);
-  paint.canvases.set(canvas, window.performance.now());
-  canvas.width = paint.source.width;
-  canvas.height = paint.source.height;
-  show(paint, canvas);
+// The light is aimed at the console as it rests. A turning console
+// would throw the aim somewhere the case never is.
+function rest(paint) {
+  const { canvas } = paint;
+  if (!paint.turn && !canvas.closest("[data-turning]")) {
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.width) paint.bounds = bounds;
+  }
+  return paint.bounds;
 }
 
 function draw(paint, elapsed) {
-  const { canvases, lamp, target } = paint;
-  const shown = [...canvases.keys()].find(isShown);
-  if (!shown) return;
-  if (paint.aimed) {
+  const { canvas, lamp, target } = paint;
+  if (!isShown(canvas)) return;
+  const bounds = rest(paint);
+  if (paint.aimed && bounds) {
     paint.aimed = false;
-    const bounds = shown.getBoundingClientRect();
     const within = (value) => Math.max(-1.8, Math.min(1.8, value));
-    if (bounds.width) {
+    if (pointer) {
       target.x = within((pointer.x - bounds.left) / bounds.width * 2 - 1);
       target.y = within((pointer.y - bounds.top) / bounds.height * 2 - 1);
     }
   }
-  const ease = 1 - 0.76 ** (elapsed / 32);
+  // A long task must not carry the light straight to the pointer.
+  const ease = 1 - 0.76 ** (Math.min(LONGEST_STEP, elapsed) / 32);
   lamp.x += (target.x - lamp.x) * ease;
   lamp.y += (target.y - lamp.y) * ease;
+  Object.assign(glow, lamp);
   paint.light(lamp.x, lamp.y, paint.turn, clock);
-  // The original waits out of sight while a copy moves. Keep it in step for its return.
-  for (const canvas of canvases.keys()) {
-    show(paint, canvas);
-    canvas.closest(".handheld")?.dispatchEvent(new window.CustomEvent("shellpaint"));
-  }
+  canvas.closest(".handheld")?.dispatchEvent(new window.CustomEvent("shellpaint"));
 }
 
 function tick(time) {
@@ -63,22 +60,17 @@ function tick(time) {
     clock += Math.min(LONGEST_STEP, Math.max(0, elapsed)) / 1000;
     for (const paint of paints) {
       paint.turned = false;
-      for (const [canvas, seen] of paint.canvases) {
-        if (canvas.isConnected) paint.canvases.set(canvas, time);
-        else if (time - seen > FORGET_AFTER) paint.canvases.delete(canvas);
-      }
-      if (paint.canvases.size) draw(paint, elapsed);
+      if (paint.canvas.isConnected) draw(paint, elapsed);
       else paints.delete(paint);
     }
   }
   if (paints.size) frame = window.requestAnimationFrame(tick);
-  else stop();
+  else frame = 0;
 }
 
 // The pointer or a finger carries the lamp.
 function aim(event) {
-  pointer.x = event.clientX;
-  pointer.y = event.clientY;
+  pointer = { x: event.clientX, y: event.clientY };
   for (const paint of paints) paint.aimed = true;
 }
 
@@ -86,27 +78,23 @@ function start() {
   if (frame) return;
   last = window.performance.now();
   frame = window.requestAnimationFrame(tick);
+  if (listening) return;
+  listening = true;
+  // These stay, so paint that arrives later knows where the pointer is.
   window.addEventListener("pointermove", aim, { passive: true });
   window.addEventListener("pointerdown", aim, { passive: true });
-}
-
-function stop() {
-  frame = 0;
-  window.removeEventListener("pointermove", aim);
-  window.removeEventListener("pointerdown", aim);
 }
 
 // Paints a canvas until it leaves the page. Returns a function that says how far its
 // console has turned, in degrees.
 export function startPaint(canvas, design, width, height) {
-  const lamp = { x: -0.35, y: -0.5 };
-  const source = document.createElement("canvas");
+  const lamp = { ...glow };
   const paint = {
-    source, light: mixPaint(source, design, width, height), canvases: new Map(), lamp, target: { ...lamp }, turn: 0,
+    canvas, light: mixPaint(canvas, design, width, height), lamp, target: { ...lamp }, turn: 0, bounds: null, aimed: true,
+    again: (other) => startPaint(other, design, width, height),
   };
   paint.light(lamp.x, lamp.y, 0, clock);
   paints.add(paint);
-  join(paint, canvas);
   start();
   return (turn) => {
     paint.turn = turn;
@@ -114,8 +102,7 @@ export function startPaint(canvas, design, width, height) {
   };
 }
 
-// Keeps the paint alive on a copy of a console, even after the original has gone.
-export function sharePaint(console, copy) {
-  const paint = paintOn.get(console.querySelector(".shell-paint canvas"));
-  if (paint) join(paint, copy.querySelector(".shell-paint canvas"));
+// The same paint on a copy of the console, which bubbles on in step.
+export function sharePaint(canvas, copy) {
+  [...paints].find((paint) => paint.canvas === canvas)?.again(copy);
 }

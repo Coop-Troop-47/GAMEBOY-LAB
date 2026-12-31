@@ -3,7 +3,7 @@ import { watchReveals } from "./lib/motion";
 import { RangeInput, SettingsHeading, PreferenceToggle, PresetChoice } from "./Controls";
 import { AUDIO_LATENCY_PRESETS, FRAME_SKIP_PRESETS, CATCH_UP_BUDGETS } from "./lib/presets";
 import { DrawerHeading } from "./Desk";
-import { DEFAULT_PREFERENCES } from "./usePreferences";
+import { DEFAULT_PREFERENCES, SCALE_LIMITS } from "./usePreferences";
 
 export const EmulationDrawer = memo(function EmulationDrawer({
   preferences, setPreference, technicalReadoutSupported, showTechnicalReadout, emulationDrawerOpen,
@@ -122,8 +122,8 @@ export const EmulationDrawer = memo(function EmulationDrawer({
                 <label className="range-control">
                   <span><b>Manual device scale</b><output>{manualScale}%</output></span>
                   <RangeInput
-                    min="55"
-                    max="100"
+                    min={SCALE_LIMITS[0]}
+                    max={SCALE_LIMITS[1]}
                     step="1"
                     value={manualScale}
                     disabled={scaleAnimationLocked}

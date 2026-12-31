@@ -1,5 +1,6 @@
 import { playSound } from "./deskSounds";
 import { clamp, mix, smooth } from "./numbers";
+import { BACK, turnCartridge } from "./turnCartridge";
 
 // The seated cart rises behind the shell and arcs into the library tab.
 // Move the real element. Changing the cartridge key retires it at handoff.
@@ -20,6 +21,8 @@ export async function returnCartridge(rig) {
     { transform: `translate(${x * .65}px, ${-rise * .65}px) rotate(-21deg) scale(.67)`, offset: .74 },
     { transform: `translate(${x}px, ${y}px) rotate(-36deg) scale(0)` },
   ], { duration: 510, fill: "forwards" });
+  // It comes round to show its label as it rises.
+  turnCartridge(cart, BACK, BACK * 2, { duration: 280 });
   // The tray may still be sliding, so aim at its closed position.
   turn.effect.target.style.transformOrigin = `50% ${cart.offsetTop + cart.clientHeight / 2}px`;
   await turn.finished.catch(() => {});

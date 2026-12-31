@@ -35,7 +35,6 @@
   --surface: #f3f2eb;
   --grid-line: #383c5010;
   padding: 0;
-  background: var(--surface);
   font-family: var(--sans);
 }
 .app-shell.theme-dark {
@@ -464,10 +463,10 @@
   white-space: nowrap;
 }
 .app-shell:not(.screen-only) .device-rig[data-target] {
-  transform: translate(-50%, -50%) scale(calc(var(--console-scale) * 0.9));
+  transform: translate(-50%, -50%) scale(calc(var(--console-scale) * var(--scale-glide) * 0.9));
 }
 .screen-only .device-rig[data-target] {
-  transform: scale(calc(var(--screen-only-scale) * 0.87));
+  transform: scale(calc(var(--screen-only-scale) * var(--scale-glide) * 0.87));
 }
 .workspace:has(.drop-ring) .drawer-backdrop {
   display: none;
@@ -476,8 +475,6 @@
   .workspace:has(.drop-ring) .tray-handle {
     visibility: hidden;
   }
-}
-@media (max-width: 1149px) {
   .insert-tip {
     display: none;
   }

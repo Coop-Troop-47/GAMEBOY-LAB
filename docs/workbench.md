@@ -8,7 +8,7 @@
 | Motion | `app/useMotionLock.js`, `app/lib/mover.js`, `app/lib/timeline.js` | Coordinates console actions, advances springs and samples keyframes |
 | Session | `app/useSession.js`, `app/usePause.js`, `app/lib/session.js` | The running machine, its state, and why it is paused |
 | Cartridge | `app/useCartridge.js`, `app/useCartridgeLoader.js`, `app/useCatalogue.js` | The cartridge's movement, inserting and ejecting, and adding a ROM |
-| Adding a ROM | `app/CataloguingOverlay.jsx`, `app/CartridgeParts.jsx`, `app/LabelPress.jsx`, `app/lib/assembleCartridge.js`, `app/lib/labelPress.js`, `app/lib/shelveCartridge.js` | Building the cartridge, painting its label and shelving it |
+| Adding a ROM | `app/CataloguingOverlay.jsx`, `app/LabelPress.jsx`, `app/lib/assembleCartridge.js`, `app/lib/labelPress.js`, `app/lib/shelveCartridge.js` | Building the cartridge, painting its label and shelving it |
 | Console changes | `app/useConsoleChange.js`, `app/useResumeMenu.js` | Switching console or shell colour, and the resume question |
 | Saves | `app/useSaveStorage.js`, `app/useSaveCenter.js`, `app/SaveDrawer.jsx` | Automatic saves, then states, `.sav` files and backups |
 | Save ring | `app/SaveRing.jsx`, `app/useSaveRing.js`, `app/lib/saveRing.js`, `app/lib/ringPhysics.js` | What the ring holds, and one loop that moves the cartridge, the console and the ring |
@@ -86,11 +86,10 @@ photographs from the [Game Boy hardware database](https://gbhwdb.gekkio.fi/conso
 to the case's outline and measured them, to within about 2 units. Phones keep their
 own spacing: `SHELLS` in `app/useConsoleLayout.js` has a `real`, an `upright` and a
 `wide` form, which is also a class on the console. The `.real` rules in
-`app/hardware.css` place the controls, and `app/lib/consoleBoards.js` keeps the
-contacts under them. `app/lib/caseShape.js` has the outlines of the two real cases
-and the GBC's lens, traced from the same photographs. The faces, the colour flip and
-the arms scene are all cut to them. Phones round their cases in the stylesheet. The
-shading is stylised.
+`app/hardware.css` place the page's buttons, which take the clicks, and
+`app/lib/models/` places the ones you see. Move both together: a browser test checks
+that they agree. `app/lib/caseShape.js` has the outlines of the two real cases and the
+GBC's lens, traced from the same photographs. The shading is stylised.
 The small recess below the controls on the original DMG reads PHONES.
 
 The case colours are the ones Nintendo sold: the grey DMG and the seven of 1995,
@@ -99,7 +98,7 @@ and the GBC's grape, berry, kiwi, dandelion, teal, atomic purple and clear.
 plastics. A new case needs an entry in both. I matched the tones by eye to photographs from the
 [Super Mario Wiki](https://www.mariowiki.com/Game_Boy_Colour) and the
 [Game Boy Museum](https://www.gameboymuseum.com/single-post/game-boy-dmg-01-colour-variants).
-See-through cases show the boards from `app/lib/consoleBoards.js`.
+See-through cases show the parts inside, which every console has.
 
 The upright shell profiles use [Nintendo's dimensions](https://www.nintendo.com/it-it/Assistenza/Console-precedenti/Dati-tecnici-619585.html)
 for overall depth. The profiles, controls, recesses and corner radii are visual
@@ -134,8 +133,8 @@ Variations](https://consolevariations.com) and [Altar of
 Gaming](https://altarofgaming.com). `--back` sets a two-tone case, and `--pad`,
 `--cap-a` and `--cap-b` colour the controls. The GAMEBOY LAB edition is our own:
 `app/lib/labPaint.js` paints the case as a beaker of layered liquids, with rising bubbles,
-glitter and a printed scale. `app/lib/shellPaint.js` runs it from one loop, for the console
-and for every copy the animations make of it. Keep every liquid
+glitter and a printed scale. `app/lib/shellPaint.js` runs it from one loop on a hidden
+canvas, which the solid console wears, and so does the copy that drops away in a swap. Keep every liquid
 dark enough for the cream lettering, at a contrast of 4.5 to 1 or more.
 
 | Model | Shell | Outer lens | Active width | LCD aspect |
@@ -230,26 +229,121 @@ Screen-only mode switches at once. Motion always plays. There is no
 reduced-motion setting, and the system preference is ignored.
 
 Screen-only mode takes the console apart. Two robotic arms clamp on and wrench
-it one way and the other, which shakes out six tri-wing screws, then slam it
-down so the buttons jump off. One hand peels the lens off while the other swings
-the faceplate open like a door. One slides the LCD clear of its ribbon while the
+it one way and the other, which shakes out six tri-wing screws, two of them from
+under the battery door, then slam it
+down hard. One hand peels the lens off while the other swings
+the faceplate open like a door, which flicks the buttons off their rubber. One slides the LCD clear of its ribbon while the
 other unplugs it, then tosses the LCD up. It turns over once while the hands
 take turns to lift out the circuit boards and the back shell, then both catch it
 and stretch it to full size. On the way back the hands throw the LCD up and
-build the inside of the console before it comes down, plug the ribbon in, press
-the LCD home, slam the faceplate shut, set the lens and wring the case tight. It
-takes 2.9 seconds each way.
+build the inside of the console before it comes down, press the LCD home, plug
+the ribbon in and drop the buttons onto their rubber. Then they slam the faceplate
+shut over the buttons, set the lens and wring the case tight. Loose parts tumble
+over as they fly. It takes 2.9 seconds each way.
 
 A claw carries every part except the small ones, which shake loose. Each closes
 one jaw in front of the part and one behind it, with a rubber stop against the
-edge. Every part has a layer of its own, and a hand changes layers with what it
+edge. Every part has a depth of its own, and a hand works at the depth of what it
 holds, so an arm working inside the console passes under the LCD in the air. The
 hands take the sides of a part, or its top edge when there is no room beside it,
-as on a phone. The DMG has three boards (LCD, main and headphone jack), and the
+as on a phone. `rimAt` in `render/workshop.js` finds that edge on the plate itself,
+because ports and switches stand out past it. The DMG has three boards (LCD, main and headphone jack), and the
 GBC has one. The main boards turn over as they leave to show their chips. The
 LCD stays live and redraws at every size and angle, but the game stands still
 and silent until the cartridge is back in. It is held, not paused, so no pause
 screen shows.
+
+### Solid consoles
+
+`app/lib/models/` describes every part of both consoles as plain data: a flat outline
+with a depth, a turned profile, a bent wire or a mesh, plus any print on its faces.
+`app/lib/render/` draws them. Units are those of `caseShape.js`: 4.41 to a millimetre on
+the DMG, 4.59 on the GBC. z is 0 at the front face and negative behind it.
+
+| Millimetres behind the front face | DMG | GBC |
+|---|---|---|
+| Case, front to back | 0 to 32 | 0 to 27.4 |
+| Seam between the halves | 15 | 6.5 |
+| Screen glass | 3 \* | 2.4 \* |
+| Buttons, proud of the face | 2.7 \* | 2.6 \* |
+| Board behind the buttons, and its thickness | 9.7 \*, 1.2 | 7.2 \*, 1.0 |
+| Main board, and its thickness | 15.9, 1.0 | the same board |
+| Headphone socket | 15, on the seam | 9.8 \* |
+| Cartridge connector | 16.9 to 25.5 \* | 8.2 to 17.4 \* |
+| Batteries | four AA, 14.5 across, 50 long | two AA, the same |
+
+A star marks an estimate. Outside sizes, board thicknesses and batteries are published
+figures, and the rest is measured from photographs in the Game Boy hardware database and
+[iFixit's teardown](https://www.ifixit.com/Teardown/122657). The sideways phone cases are our own.
+
+- Facing the player at rest, a console has to look like a flat drawing: plain colours, one
+  weight of ink, no gloss. Clear plastic is a thin tint, and deep where you look along it: at
+  its edges, holes and screw posts (`--deep` in `hardware.css`, `depths` in `models/art.js`). Depth shows only when something moves. `render/camera.js` leans the
+  case just enough for its underside to show, and eases that off as it turns.
+- Ink is drawn as lines of a fixed width on the outside of each shape, wherever its outline is
+  from that angle, and on edges marked as creases. The kinds of edge are listed in
+  `render/solids.js`, and the weights in `render/ink.js`. Don't draw outlines into prints.
+- The groove round the DMG cuts a notch into its outline, and the ink follows it in and out.
+  `onLedge` in `models/solid.js` marks the notch's two short sides for that.
+- A button, its rim, its hole, its rubber and its board pad share one centre: the spot its
+  layout gives it. `settled` in `consoleBoards.js` moves the pads there from where the board's
+  photograph has them, up to a millimetre away. The DMG's A and B are placed from its D-pad
+  by the DMGC-IPS-01 replacement board file and the front view of patent USD318884. The same
+  file and the patents (USD416291 for the GBC) place the DMG's case screws, posts, power
+  switch and DC socket, and the GBC's link port, IR window and cartridge connector.
+- While the arms work, `stack` in `render/workshop.js` keeps loose parts apart. `ORDER` lists
+  them from the desk up, and each loose part is lifted until all of it is in front of every
+  earlier part it overlaps. The view has no perspective, so lifting never shows. A new part
+  needs only a place in `ORDER`. `tip` in a pose tumbles a loose part.
+- In the closed case the LCD is loose (`LCD_SLACK` in `consoleMoves.js`), and the case's walls
+  stop it. The boards rattle by up to `SHAKE.room`, which is all the room they have. The buttons
+  fill their holes, so they move with the case.
+- A hand stays in front of the parts. Only its rear jaw goes behind the one it takes, once it is
+  `NEAR` (`robotArms.js`), and that part is lifted to make room. The LCD slides off its ribbon
+  before a hand reaches for it. The clipping tests in `arms.test.mjs` check parts and hands.
+- An arm goes over or under the flying LCD only while the two are apart on the page. A grip asks
+  for a side, and `sidesOf` in `robotArms.js` picks the nearest moment that is clear. Between
+  the LCD and a part under it the hand swings out past the LCD's corners (`away`), so there is
+  such a moment and the whole claw is on one side.
+- `tests/browser/clipping.mjs` looks through every solid and lists parts that fill the same
+  space. It also lists what only looks wrong: a loose button or pad that something hides, and a
+  part that appears, vanishes or changes its size on the page, and an arm that jumps to the
+  other side of a part it is over, or a claw with one jaw on each side of a part it doesn't hold, or that
+  shuts without its part between the jaws. The arms tests use it on both
+  consoles and every layout, 20 ms at a time. After any change to a path, run all three.
+- Parts come and go over the edge of the page. The ribbon stays on its board. After either move
+  the cartridge flies in from above the page (`ARRIVAL_MS` in `seatImpact.js`), then slides home.
+- Buttons have the finest line in the console and the same as other parts once loose. A loose
+  button's back rim has ink too (`loose` in `render/solids.js`), which fades as it lands.
+- The case screws are M2 by 8 mm (`screw` in `models/controls.js`), from the replacement kits of
+  Hand Held Legend and ZedLabz. The size of their heads isn't published, so it is a guess. Each
+  post is cut to where its screw reaches both halves (`meeting`). They keep their size in the air.
+- Prints are painted from SVG once, at the size they are seen. Those facing away wait until
+  nothing else is going on, or until they come into view.
+- Nothing is drawn unless something changes. The live LCD has its own canvas over the console,
+  so playing a game never redraws it. While the console turns, the picture is on its glass.
+- The page's own buttons stay in place, unseen, for clicks, touch and screen readers.
+- `render/stage.js` holds all of the WebGL 2. Without it, `render/still.js` paints a still console.
+- Nothing slow belongs in the first frame of a move. Shaders compile in the background from the
+  moment the page starts, and shapes and art wait until they show. While the console rests, `warmUp`
+  gets the rest ready in short turns: shapes, art, the ways of blending, and a spare stage for the
+  next cartridge scene (`readySpare`). A shell change dresses the next shell during the turn (`expect`).
+- `canvas.drawn` says what was drawn last. `tests/browser/drawing.mjs` reads it to find parts.
+
+`app/lib/boardTraces.js` holds the copper on each board as short straight lines. The
+routes come from:
+
+- GBC, both sides: [Natalie the Nerd's scans of a bare CGB-CPU-01](https://github.com/nataliethenerd/boardscans).
+- DMG main board, both sides: scans of a bare DMG-CPU-06 from the same collection. It is a
+  later version of the DMG-CPU-01 drawn here, whose own routes are hidden under its parts.
+- DMG screen board and headphone board: photographs of console G01085686, and [iFixit's
+  guide to the jack](https://www.ifixit.com/Guide/Game+Boy+Headphone+Jack+Replacement/3375),
+  which shows that board lies with its solder to the player.
+
+They were found by following thin light or dark lines in each scan, straightening them to
+the nearest 45 degrees and moving them onto the drawing by its holes and pads. No scan is
+in the app. Routes no photograph shows are left out: the DMG screen board under its LCD,
+and the GBC's small sound board. The sideways phone's button board is made up.
 
 ### Phones
 
@@ -362,7 +456,8 @@ the emulator framebuffer, save previews or LCD persistence history.
 - Keep the seated cartridge, library and save ring faces in `app/Cartridge.jsx`.
 - While the save ring is out, `app/lib/saveRing.js` is the only thing that moves the
   cartridge and the console. Every part in it is a position and a speed, stepped
-  240 times a second, and an event only changes where a part is heading. That is
+  at least 240 times a second in steps cut to fit the frame, and an event only
+  changes where a part is heading. That is
   what lets anything interrupt anything, so don't add a CSS transition or a timed
   animation to a part it owns. `app/lib/ringPhysics.js` has the bearing, its notches
   and the ring's order, without the page. The insertion path is independent.
@@ -378,28 +473,26 @@ the emulator framebuffer, save previews or LCD persistence history.
   and is removed when the last movement ends.
 - `app/lib/shellSpin.js` flips the console over when its colour changes, and
   `app/useShellColour.js` keeps the old case on until it is out of sight. The
-  spin and `app/lib/volumeDial.js` share the shell in `app/lib/consoleShell.js`.
-  Both call the same playback and cleanup code. The [DMG close-up](https://i.ebayimg.com/images/g/zNAAAOSwRgBkQfL1/s-l1600.jpg)
+  spin and `app/lib/volumeDial.js` share the poses, shadow, playback and cleanup in
+  `app/lib/render/turn.js`. The [DMG close-up](https://i.ebayimg.com/images/g/zNAAAOSwRgBkQfL1/s-l1600.jpg)
   shows the three marks over the headphone jack and where the speaker slots
-  bend. `app/lib/speakerCorner.js` cuts the walls and grille at that fold.
+  bend.
   The shoulder of the battery door follows the rear profile and case outline
   at each height. The dial hand measures its target once in the contact pose.
   `app/useVolumeDial.js` reserves the rig through the motion lock while the
   game continues. Only the final mute choice needs a return stroke.
-- `app/lib/consoleParts.js` builds copies of the console parts, and
-  `app/lib/consoleMoves.js` holds their movement and sounds in both directions.
+- `app/lib/render/workshop.js` splits the solid console into pieces and draws them and
+  the arms as one scene over the page. `app/lib/consoleMoves.js` holds their movement and
+  sounds in both directions, and `app/lib/consoleParts.js` adds the cartridge.
   `app/lib/robotArms.js` solves the arms from grips that follow those same
   steps, so change a part's movement and the hand holding it follows. The rear
-  jaws sit in a layer of their own, between the board and the live LCD.
-  `app/lib/consoleBoards.js` draws the boards, mats and back shells from
-  photographs of real DMG and GBC hardware, linked in the file. No real console
-  is shaped like the sideways phone shell, so there the contacts sit on a wider
-  board with the real mainboard behind it. `app/teardown.css` styles all of
-  these. The parts sit on the page body, below and above the live LCD, and are
-  removed when the last movement ends.
-- Keep shell geometry and physical control feedback in `app/hardware.css`.
-  Scope shell materials to the console and transition clone so they cannot
-  show through rounded corners in screen-only mode.
+  jaw goes right behind whatever the hand holds. The live LCD stays on the page, under
+  the scene, and shows through a hole cut in it.
+  `app/lib/consoleBoards.js` draws what is printed on the boards from
+  photographs of real DMG and GBC hardware, linked in the file, and
+  `app/teardown.css` colours it. No real console is shaped like the sideways phone
+  shell, so there the contacts sit on a wider board with the real mainboard behind it.
+- Keep case plastics and where the page's buttons sit in `app/hardware.css`.
 - `app/lib/stateCodec.js` stores byte buffers, including zero-length RAM, and
   16-bit sprite stalls. Existing numeric-key stall records are still readable.
   The core checks required memory sizes before restoring registers.
