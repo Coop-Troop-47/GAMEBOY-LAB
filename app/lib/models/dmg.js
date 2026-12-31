@@ -74,7 +74,7 @@ function outside(form, shell) {
   const sides = ["left", "right"].map((face) => ({ face, box: SIDE_BOX, markup: sideArt[face]({ link: LINK, volume: VOLUME, contrast: CONTRAST, dc: DC }) }));
   return [
     {
-      id: "case-front", layer: "case", colour: "var(--film, var(--case))", clear: true, outline: at.outline,
+      id: "case-front", layer: "case", ledge: NICK[0], colour: "var(--film, var(--case))", clear: true, outline: at.outline,
       mesh: () => caseFront({
         path: at.outline, nick: NICK, seam: SEAM, round: 3, past, fall: FALL, width: WIDTH, height: HEIGHT,
         holes: [plain(lens), plain(pad), plain(tray), ...pills.map(plain),
@@ -90,7 +90,7 @@ function outside(form, shell) {
       ],
     },
     {
-      id: "case-back", layer: "case", colour: PLASTIC, clear: true, mesh: back.mesh,
+      id: "case-back", layer: "case", ledge: NICK[0], colour: PLASTIC, clear: true, mesh: back.mesh,
       art: [{ face: "back", box: [0, 0, WIDTH, HEIGHT], markup: backArt(CASE_SCREWS.dmg) }, ...sides],
     },
     // The door drops into its opening with a gap all round, on a lip that rests inside.

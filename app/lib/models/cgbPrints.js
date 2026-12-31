@@ -1,4 +1,4 @@
-import { badge, box, depths, flush, labBadge, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
+import { badge, box, depths, flush, labPrint, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
 import { bar, outlined, seam, well } from "./dmgPrints";
 import { onRealLayout, SHELL_PRINTS } from "../shellPrints";
 
@@ -21,7 +21,7 @@ export function frontArt({ form, size: [long, high], outline, cuts, edges, shell
   const under = (name, [x, y]) => word(name, x, y + at.under, "14.7px/1 'Lab Moulded'", "var(--groove, #462f91)", { anchor: "middle", spacing: .44, shadow: ["var(--shine, #a288e4)", .6, .8] });
   const dot = ([x, y]) => `<circle cx="${x}" cy="${y + 1}" r="2.5" fill="var(--hole-lip, #d0abf5)"/>`;
   return [
-    shell === "lab" && form !== "wide" ? labBadge(34, 508) : "",
+    shell !== "lab" ? "" : form === "wide" ? labPrint("poured", [700, 300]) : labPrint("poured", [358, 612], [34, 508]),
     `<path fill="${SHINE}" transform="translate(0 2.6)" d="${lens}"/>`,
     halo(select), halo(start), ...holes.map(dot),
     ...blind.map((at) => `<g opacity=".4">${dot(at)}</g><circle cx="${at[0]}" cy="${at[1]}" r="2.5" fill="color-mix(in srgb, var(--hole, #24194f) 40%, var(--case))"/>`),

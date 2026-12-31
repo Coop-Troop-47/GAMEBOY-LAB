@@ -87,11 +87,11 @@ function start() {
 
 // Paints a canvas until it leaves the page. Returns a function that says how far its
 // console has turned, in degrees.
-export function startPaint(canvas, design, width, height) {
+export function startPaint(canvas, design, width, height, withScale) {
   const lamp = { ...glow };
   const paint = {
-    canvas, light: mixPaint(canvas, design, width, height), lamp, target: { ...lamp }, turn: 0, bounds: null, aimed: true,
-    again: (other) => startPaint(other, design, width, height),
+    canvas, light: mixPaint(canvas, design, width, height, withScale), lamp, target: { ...lamp }, turn: 0, bounds: null, aimed: true,
+    again: (other) => startPaint(other, design, width, height, withScale),
   };
   paint.light(lamp.x, lamp.y, 0, clock);
   paints.add(paint);

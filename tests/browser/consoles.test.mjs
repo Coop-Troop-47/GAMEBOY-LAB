@@ -323,7 +323,7 @@ test("phone shell and model changes wait for the actual drawer and keep one owne
   }
 });
 
-test("the LAB shell's badge is on the front alone, so it never reads backwards", async (t) => {
+test("the LAB shell's badge and scale are on the front alone, so nothing reads backwards", async (t) => {
   const page = await openDesk(t);
   await page.evaluate(() => {
     localStorage.setItem("gbc-lab-preferences", JSON.stringify({ dmgShell: "lab", cgbShell: "lab" }));
@@ -337,13 +337,16 @@ test("the LAB shell's badge is on the front alone, so it never reads backwards",
       const { canvas } = window.drawingIn(document.querySelector(".device-rig"));
       const paint = document.querySelector(".device-rig .shell-paint canvas");
       const { data } = paint.getContext("2d").getImageData(0, 0, paint.width, paint.height);
-      let lime = 0;
-      for (let i = 0; i < data.length; i += 4) lime += data[i] === 0xc9 && data[i + 1] === 0xee && data[i + 2] === 0x62;
+      const count = (r, g, b) => {
+        let found = 0;
+        for (let i = 0; i < data.length; i += 4) found += data[i] === r && data[i + 1] === g && data[i + 2] === b;
+        return found;
+      };
       const faces = canvas.drawn.models.flatMap(({ parts }) => parts)
         .flatMap(({ part, prints }) => prints.filter(({ art }) => art?.markup?.includes("#c9ee62")).map(({ art }) => `${part.id} ${art.face}`));
-      return { lime, faces };
+      return { lime: count(0xc9, 0xee, 0x62), cream: count(0xf6, 0xf0, 0xdd), faces };
     });
-    assert.deepEqual(worn, { lime: 0, faces: ["case-front front"] }, model);
+    assert.deepEqual(worn, { lime: 0, cream: 0, faces: ["case-front front"] }, model);
   }
 });
 

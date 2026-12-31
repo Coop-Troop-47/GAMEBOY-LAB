@@ -101,10 +101,24 @@ function* bubblesIn([middle, start, count], id, surface, time) {
   }
 }
 
+const isUpright = (width, height) => height > width * 1.4 && width > 300;
+const levelsOf = (design, width, height) => BEAKERS[design][isUpright(width, height) ? "upright" : "wide"];
+
+// The scale runs down the left of the front, from the top surface to the base: where each
+// mark starts and how long it is, in cells.
+function scaleOf(design, width, height) {
+  const marks = [];
+  for (let y = levelsOf(design, width, height)[0] * height + 14; y < height - 24; y += 10) marks.push([5, Math.round(y / CELL), marks.length % 5 ? 3 : 7]);
+  return marks;
+}
+// The same marks as a path in the case's own units.
+export const scalePath = (...how) => scaleOf(...how).map(([x, y, long]) => `M${x * CELL} ${y * CELL}h${long * CELL}v${CELL}h${-long * CELL}z`).join("");
+
 // Returns a function that lights the paint. The light sits at (x, y), where the
 // case spans -1 to 1, `turn` is how far the case is turned, in degrees, and `time` is
-// in seconds.
-export function mixPaint(canvas, design, width, height) {
+// in seconds. A solid console has the scale printed on its front instead, as this paint
+// runs on round its sides.
+export function mixPaint(canvas, design, width, height, withScale) {
   const columns = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
   canvas.width = columns;
@@ -112,9 +126,7 @@ export function mixPaint(canvas, design, width, height) {
   const context = canvas.getContext("2d");
   const image = context.createImageData(columns, rows);
   const pixels = new Int32Array(image.data.buffer);
-  const beaker = BEAKERS[design];
-  const upright = height > width * 1.4 && width > 300;
-  const levels = upright ? beaker.upright : beaker.wide;
+  const beaker = BEAKERS[design], upright = isUpright(width, height), levels = levelsOf(design, width, height);
   const { layer, depth, surface } = settle(columns, rows, levels, upright ? 1 : 0.5);
   const tones = [beaker.plastic, ...beaker.liquids].map((name) => TONES[name]);
 
@@ -130,11 +142,7 @@ export function mixPaint(canvas, design, width, height) {
       base[i] = 0.5 + noise(column / 35, row / 23) * 1.5 + (under < 0 ? 0.3 : Math.exp(-under / 13) * 1.5);
     }
   }
-  // The scale runs down the left wall, from the top surface to the base.
-  for (let mark = 0, y = levels[0] * height + 14; y < height - 24; mark++, y += 10) {
-    const start = Math.round(y / CELL) * columns + 5;
-    fixed.fill(CREAM, start, start + (mark % 5 ? 3 : 7));
-  }
+  if (withScale) for (const [x, y, long] of scaleOf(design, width, height)) fixed.fill(CREAM, y * columns + x, y * columns + x + long);
   const flakes = [];
   for (let i = 0; i < fixed.length; i++) {
     if (!fixed[i] && !liquid[i] && hash(i, 77) < 0.02) flakes.push([i, hash(i, 5), 0.03 + hash(i, 6) * 0.09]);

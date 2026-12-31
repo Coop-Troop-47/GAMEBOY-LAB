@@ -1,3 +1,4 @@
+import { scalePath } from "../labPaint";
 import { FLASK, FLASK_LIQUID, LAB } from "../wordmark";
 
 // Flat drawing on the solid parts: SVG in the part's own units. render/art.js paints it
@@ -78,5 +79,7 @@ export const flush = (path) => `<path fill="none" stroke="var(--pen, #1a1b24)" s
 export const badge = (print, box, view, align = "") => (print
   ? `<svg x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" viewBox="${view}"${align}>${print}</svg>` : "");
 
-// The GAMEBOY LAB edition's badge, in the same chunky pixels as the paint it lies on.
-export const labBadge = (x, y) => `<g transform="translate(${x} ${y}) scale(2)"><path fill="var(--print)" d="${FLASK}"/><path fill="var(--print)" transform="translate(15 0)" d="${LAB}"/><path fill="#c9ee62" d="${FLASK_LIQUID}"/></g>`;
+// What is printed over the GAMEBOY LAB edition's paint, in the same chunky pixels: the scale
+// down the left of a case of `size`, and the badge where there is room for it.
+export const labPrint = (design, size, badge) => `<path fill="var(--print)" d="${scalePath(design, ...size)}"/>`
+  + (badge ? `<g transform="translate(${badge}) scale(2)"><path fill="var(--print)" d="${FLASK}"/><path fill="var(--print)" transform="translate(15 0)" d="${LAB}"/><path fill="#c9ee62" d="${FLASK_LIQUID}"/></g>` : "");

@@ -197,7 +197,7 @@ export function showConsole(handheld, { model, form, lit }) {
     shed(last, parts);
     forget();
     const poured = handheld.querySelector(":scope > .shell-paint canvas");
-    if (poured) stage.paint(poured, ...measured);
+    if (poured) stage.paint(poured, ...measured, side);
     for (const item of parts) item.painted = Boolean(poured) && PAINTED.test(item.part.id);
     for (const item of parts) {
       item.pose = spins.get(item.part.id) ?? null;
@@ -333,7 +333,7 @@ export function showConsole(handheld, { model, form, lit }) {
       if (!item.hidden) tuck(item, shut);
       if (item.part.layer === "case") {
         item.lip = tucked ** 6;
-        item.level = [SHOULDER - side, tucked ** 8];
+        item.level = [SHOULDER - side, tucked ** 8, item.part.ledge ?? 0];
       }
     }
   }
@@ -382,7 +382,7 @@ export function showConsole(handheld, { model, form, lit }) {
   }
   const painted = ({ target }) => {
     if (!parts.length) return;
-    stage.paint(target.querySelector(":scope > .shell-paint canvas"), ...measured);
+    stage.paint(target.querySelector(":scope > .shell-paint canvas"), ...measured, side);
     if (!turning) draw();
   };
   handheld.addEventListener("shellpaint", painted);

@@ -291,7 +291,7 @@ export function openConsole(view, frame) {
       item.hidden = isShut && item.part.layer === "inside" && pieces.get(item.part.group).isHome(time);
       // Open, each half of the case has an edge of its own, and the back is as deep as what
       // lies in it.
-      if (item.part.layer === "case") Object.assign(item, { lip: (1 - apart) ** 6, level: [SHOULDER - side, 1 - apart] });
+      if (item.part.layer === "case") Object.assign(item, { lip: (1 - apart) ** 6, level: [SHOULDER - side, 1 - apart, item.part.ledge ?? 0] });
     }
     // Wheels and ports come out to where they really are as their board leaves.
     for (const each of pieces.values()) for (const item of each.items) tuck(item, 1 - each.out(time));

@@ -1,4 +1,4 @@
-import { badge, box, depths, flush, labBadge, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
+import { badge, box, depths, flush, labPrint, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
 import { onRealLayout, SHELL_PRINTS } from "../shellPrints";
 
 // Everything drawn flat on the Game Boy's case and lens: prints, stripes, ribs and the
@@ -73,7 +73,7 @@ export function frontArt({ form, rubber: [long, high] = [53, 16], outline, cuts,
   // Everything set into the case has a line of light below it.
   const set = (x, y, turn, shape, dx, dy, colour = SHINE) => `<path fill="${colour}" transform="translate(${x} ${y}) rotate(${turn}) translate(${dx} ${dy})" d="${shape}"/>`;
   return [
-    shell === "lab" && !wide ? labBadge(40, 594) : "",
+    shell !== "lab" ? "" : wide ? labPrint("settled", [700, 300]) : labPrint("settled", [397, 652], [40, 594]),
     set(0, 0, 0, lens, 0, 2.6), set(tray[0], tray[1], tray[4], box(-tray[2] / 2, -tray[3] / 2, tray[2], tray[3], tray[3] / 2), .25, 1.9),
     ...[select, start].flatMap(([x, y]) => [set(x, y, -25, box(-long / 2 - 3, -high / 2 - 3, long + 6, high + 6, high / 2 + 3), 0, 1, "#ffffff77"), set(x, y, -25, box(-long / 2 - 2, -high / 2 - 2, long + 4, high + 4, high / 2 + 2), 0, 0, "#34243333")]),
     // Light along the crease where the corner over the speaker slopes back. The corner itself is in shade.

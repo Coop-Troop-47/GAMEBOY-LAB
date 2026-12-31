@@ -1,4 +1,5 @@
 import { colourOf, paintArt } from "./art";
+import { LIP } from "./camera";
 import { FAINT, weightOf } from "./ink";
 import { inverse, move, size, still, times, turnX, turnY, turnZ } from "./matrix";
 import { EDGE_SIZE, solidOf } from "./solids";
@@ -9,10 +10,13 @@ import { EDGE_SIZE, solidOf } from "./solids";
 // Light from the upper left is fixed to the part, so its shading never crawls as it turns.
 // This draws in whatever is deeper than a console's sides while it lies square on, so
 // that no more than their depth shows under it.
-const LEVEL = `uniform vec2 uLevel;
+// Under the overhang of a groove round the case, at the height uLevel.z, the case leaning
+// back would show plastic in the gap. That edge rises with depth to clear it.
+const LEVEL = `uniform vec3 uLevel;
 vec3 level(vec3 p) {
-  float past = min(0., p.z - uLevel.x);
-  return vec3(p.xy, p.z - .999 * uLevel.y * past);
+  float past = min(0., p.z - uLevel.x), z = p.z - .999 * uLevel.y * past;
+  bool ledge = uLevel.z > 0. && abs(p.y - uLevel.z) < .51;
+  return vec3(p.x, ledge ? p.y - uLevel.y * ${LIP}. * z / uLevel.x : p.y, z);
 }
 `;
 const SOLID = [`#version 300 es
@@ -37,15 +41,19 @@ uniform vec4 uColour, uSides, uShadow;
 uniform float uShade, uDim;
 uniform vec4 uAir;
 uniform sampler2D uPaint;
-uniform vec2 uCover;
+uniform vec3 uCover;
 out vec4 colour;
+float fold(float deep) { return deep / 2. - abs(mod(-vPoint.z, deep) - deep / 2.); }
 void main() {
   vec3 n = normalize(vWay);
   vec4 base = mix(uSides, uColour, smoothstep(.4, .6, abs(n.z)));
-  // Paint that covers the case runs on round its sides, each layer level all the way.
+  // Paint that covers the case folds over each edge and back, so it meets itself at the
+  // front and the back. Round the sides every layer stays level. The underside only
+  // reaches a little way up, to stay in the lowest one.
   if (uCover.x > 0.) {
-    float way = sign(n.x) * smoothstep(.2, .8, abs(n.x));
-    base.rgb = texture(uPaint, vec2(vPoint.x + way * vPoint.z, clamp(vPoint.y, .5, uCover.y - .5)) / uCover).rgb;
+    float across = sign(n.x) * smoothstep(.2, .8, abs(n.x)), down = sign(n.y) * smoothstep(.7, .95, abs(n.y));
+    vec2 over = vec2(fold(uCover.z), fold(n.y > 0. ? uCover.z / 3. : uCover.z));
+    base.rgb = texture(uPaint, (vPoint.xy - vec2(across, down) * over) / uCover.xy).rgb;
   }
   float dark = clamp((14. + 5. * n.x + 9. * n.y - 14. * abs(n.z)) / 100., 0., 1.) * uShade + uDim;
   base.rgb = mix(base.rgb, uShadow.rgb, dark);
@@ -275,7 +283,7 @@ function finish(gl, program) {
 // How far a face has to be from edge on to be drawn. The rims of buttons, which lie just
 // under the case, need more.
 const THIN = 14;
-const AS_IS = [0, 0];
+const AS_IS = [0, 0, 0];
 const NO_AIR = [0, 0, 0, 0];
 
 // The way each triangle really faces, whatever its shading says.
@@ -312,7 +320,7 @@ function createStage(canvas) {
   // The drawing is kept, so a copy of the console can be made at any time.
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
   if (!gl) return null;
-  let kit = null, cover = null, coverSize = [0, 0], programs = null;
+  let kit = null, cover = null, coverSize = [0, 0, 0], programs = null;
   const solids = new Map(), landings = new Map(), pictures = new Set();
   let unproven = null;
   // Asked for once, as each question holds the page up.
@@ -396,11 +404,11 @@ function createStage(canvas) {
     return loaded;
   }
 
-  // The living paint, `width` by `height` in the console's units. Its pixels stay square.
-  function paint(source, width, height) {
+  // The living paint, for a case of this size in the console's units. Its pixels stay square.
+  function paint(source, width, height, depth) {
     const fresh = !cover;
     cover ??= gl.createTexture();
-    coverSize = [width, height];
+    coverSize = [width, height, depth];
     gl.bindTexture(gl.TEXTURE_2D, cover);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -572,7 +580,7 @@ function createStage(canvas) {
       const loaded = load(item.shape);
       gl.uniformMatrix4fv(at.uView, false, view);
       gl.uniformMatrix4fv(at.uTurn, true, inverse(view));
-      gl.uniform2fv(at.uLevel, item.level ?? AS_IS);
+      gl.uniform3fv(at.uLevel, item.level ?? AS_IS);
       gl.uniform1f(at.uThin, item.part.thin ?? THIN);
       gl.uniform4fv(at.uColour, item.colour);
       gl.uniform4fv(at.uSides, item.sides);
@@ -581,7 +589,7 @@ function createStage(canvas) {
       gl.uniform1f(at.uShade, item.part.shade ?? 1);
       gl.uniform1f(at.uDim, item.dim ?? 0);
       const painted = cover && item.painted;
-      gl.uniform2fv(at.uCover, painted ? coverSize : [0, 0]);
+      gl.uniform3fv(at.uCover, painted ? coverSize : AS_IS);
       if (painted) gl.bindTexture(gl.TEXTURE_2D, cover);
       gl.bindVertexArray(loaded.body);
       gl.drawArrays(gl.TRIANGLES, 0, loaded.corners);
@@ -600,7 +608,7 @@ function createStage(canvas) {
         const loaded = landing(item.shape, print);
         gl.uniformMatrix4fv(at.uView, false, view);
         gl.uniformMatrix4fv(at.uTurn, true, inverse(view));
-        gl.uniform2fv(at.uLevel, item.level ?? AS_IS);
+        gl.uniform3fv(at.uLevel, item.level ?? AS_IS);
         gl.uniform1f(at.uThin, item.part.thin ?? THIN);
         gl.uniform3fv(at.uFace, way);
         gl.uniformMatrix3fv(at.uLay, false, lay);
@@ -627,7 +635,7 @@ function createStage(canvas) {
       gl.uniform1f(at.uCrease, item.part.crease ?? 0);
       gl.uniform1f(at.uLip, item.lip ?? 0);
       gl.uniform1f(at.uLoose, model.loose ?? 0);
-      gl.uniform2fv(at.uLevel, item.level ?? AS_IS);
+      gl.uniform3fv(at.uLevel, item.level ?? AS_IS);
       gl.uniform1f(at.uThin, item.part.thin ?? THIN);
       gl.uniform4fv(at.uColour, colour);
       gl.uniform4fv(at.uAir, model.air ?? NO_AIR);
