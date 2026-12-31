@@ -29,7 +29,7 @@ function powerBoard() {
   const lying = (id, y, z, r, half, colour, band) => inside(id, "back", colour, { lathe: { axis: "z", profile: [[r * .7, -half], [r, 1 - half], [r, half - 1], [r * .7, half]] } },
     { at: [top + r + .3, y, z], art: [{ face: "right", box: [-half, -r, 2 * half, 2 * r], markup: `<path stroke="${band}" stroke-width="1.8" d="M${half - 3} ${-r}V${r}"/>` }] });
   return [
-    inside("power-board", "back", "#e0a04c", { mesh: () => blocks(facing.right(x), [{ path, w: [0, 4.4] }]) }, { sides: "#b57c38", art: [
+    inside("power-board", "back", "#e0a04c", { mesh: () => blocks(facing.right(x), [{ path, w: [0, 4.4] }]) }, { sides: "#dc9a48", art: [
       { face: "left", box, markup: across(`<path fill="#17865a" d="${path}"/><path fill="none" stroke="#0b5a3c" stroke-width="1.3" d="M385 -57H556V-92H387V-66M390 -75H408L416 -66H432L440 -73M390 -83H412L420 -90H470L482 -79H496M448 -62V-70H476V-62M488 -57V-92M505 -76H520V-62M512 -90L530 -70H545"/>
         ${dots(pads.map((y) => [y, -62]), 2.4, "#e0b35c")}${dots(Array.from({ length: 13 }, (_, i) => [409 + i * 6.4, -60.5]), 1.2, "#d9d7de")}${dots(POWER.joints, 2.5, "#d9d7de")}${small(POWER.resistors, "#2b2937")}${small(POWER.capacitors, "#d99a4e")}
         ${POWER.chips.map(([y, z]) => `<path stroke="#d9d7de" stroke-width="2" d="M${y - 3} ${z - 6}V${z}M${y + 3} ${z - 6}V${z}M${y} ${z}V${z + 6}"/><rect x="${y - 5}" y="${z - 3.2}" width="10" height="6.4" fill="#2b2937"/>`).join("")}`)
