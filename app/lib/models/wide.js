@@ -101,7 +101,7 @@ export function wideParts(model, shell) {
     ],
   });
   // The names lie in a row along the front half.
-  const named = (side, spot, art, name, tab, wedge) => onSide(side, ...spot, art + moulded(name, tab, spot[1] + 20, wedge));
+  const named = (side, spot, art, name, tab, wedge) => onSide(side, ...spot, art + moulded(name, tab, spot[1] + SEAM - 9.5, wedge));
   const grips = [27, 35, 43, 51].map((y) => bar(-68, y - 2, 58, 4, "var(--edge)") + bar(-68, y + .5, 58, 2, "var(--shine)")).join("");
   const walls = dmg ? {
     right: named("right", link, dmgCollar(long, high), "EXT.", 44) + named("right", volume, scoop(36, 15), "VOL", 50, true),

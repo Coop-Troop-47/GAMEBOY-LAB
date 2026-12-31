@@ -1,4 +1,4 @@
-import { badge, box, depths, flush, moulded, onSide, pressed, reversed, rim, sheen, streaks, verge, word } from "./art";
+import { badge, box, depths, flush, inset, moulded, onSide, pressed, raised, reversed, rim, sheen, streaks, verge, word } from "./art";
 import { bar, outlined, seam, well } from "./dmgPrints";
 import { onRealLayout, SHELL_PRINTS } from "../shellPrints";
 
@@ -77,10 +77,18 @@ export const collar = (long, deep) => {
   const x = long / 2, y = deep / 2;
   return pressed(`M${-x - 7} ${-y}V${y - 10}Q${-x - 6} ${y + 3} ${9 - x} ${y + 3}H${x - 9}Q${x + 6} ${y + 3} ${x + 7} ${y - 10}V${-y}`);
 };
-// The names lie in a row 21 units back, in front of the parting line.
+// The parting line is 30 back. Shapes are from Nintendo's drawings (USD416291, figs 2 and 3)
+// and straight photographs of both sides (Charles Cros collection, on Wikimedia Commons).
+// The slab along each side stands proud of the back, up to 59 deep, but for a gap at the
+// sockets and wheels.
+const LINE = 30, SLAB = 59;
+const step = (from, to) => bar(-SLAB - .75, from, 1.5, to - from, "var(--edge)") + bar(-SLAB + .75, from, 1.5, to - from, SHINE);
 export const sideArt = {
-  left: ({ link: [ly, lz], volume: [vy, vz] }) => grips
+  left: ({ link: [ly, lz], volume: [vy] }) => grips + step(93, 118) + step(246, 594)
     + `<path fill="var(--edge)" d="${box(-39, 22, 18, 20, 5)}"/>`
-    + onSide("left", ly, lz, collar(48, 27) + moulded("EXT.", 50, lz + 21)) + onSide("left", vy, vz, moulded("VOL.", 54, vz + 21, true)),
-  right: ({ power: [y, z] }) => grips + onSide("right", y, z, moulded("OFF • ON", 67, z + 20)),
+    // A round of the back is let in behind the link socket, as far as the slab stands out.
+    + onSide("left", ly, 0, pressed(`M-37 ${SLAB}A41.5 41.5 0 0 0 34 ${SLAB}V${LINE}`)) + onSide("left", ly, lz, moulded("EXT.", 50, lz + LINE - 9.5))
+    + onSide("left", vy - 4, 0, pressed(`M27.5 ${LINE}V${SLAB}`) + moulded("VOL.", 55, LINE - 9.5, true)),
+  right: ({ power: [y] }) => grips + step(93, 131) + step(204, 594)
+    + onSide("right", y, 0, inset(`M-36 ${SLAB}V17Q-36 12.5 -31.5 12.5H31.5Q36 12.5 36 17V${SLAB}`) + raised("OFF •", -18, 24.5) + raised("• ON", 21, 24.5)),
 };

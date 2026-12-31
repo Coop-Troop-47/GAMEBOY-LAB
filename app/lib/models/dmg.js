@@ -43,7 +43,7 @@ const FALL = .34;
 // wheel is where the DMGC-CPU-01 board's design file has it, which puts its rim level with
 // the case. Nintendo's own drawings (USD318884) show neither wheel past the case either. The
 // link socket stands behind the main board.
-const LINK = [128, -89], VOLUME = [222, -76], CONTRAST = [200, -51], DC = [118, -86], SWITCH = [68, -75.5];
+const LINK = [128, -89], VOLUME = [222, -76], CONTRAST = [200, -51], DC = [112, -90], SWITCH = [68, -75.5];
 // The headphone socket is on the parting line, half in each half of the case.
 const PHONES = { x: 189, z: -SEAM, r: 12.5 };
 
