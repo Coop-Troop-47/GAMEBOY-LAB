@@ -13,6 +13,56 @@ export function blankPixels(model) {
   return blanks.get(model);
 }
 
+const DMG_GAP = 0.13; // between dots, in dot widths
+// The GBC dot's three stripes, and the part of its height that is lit.
+const CGB_STRIPES = [[0.030, 0.320], [0.345, 0.655], [0.680, 0.970]];
+const CGB_ROW = [0.045, 0.955];
+
+// The share of each of "pixels" screen pixels, laid across "dots" dots, that
+// falls in [start, end] of its dot. Averaging each pixel only comes out evenly
+// when a dot is a whole number of pixels wide; at any other size it beats against
+// the pixels and shows as tartan. There the pattern is built from its waves
+// instead, keeping only those the screen can carry: each fades out before it gets
+// near two pixels a cycle. That also survives the browser drawing the picture at
+// a slight angle. Waves overshoot a little, and clipping them would bring the
+// tartan back.
+export function dotCoverage(pixels, dots, start, end) {
+  const step = dots / pixels;
+  const size = pixels / dots;
+  const near = Math.max(0, Math.min(1, (Math.abs(size - Math.round(size)) - 0.004) / 0.016));
+  const uneven = near * near * (3 - 2 * near);
+  const span = end - start;
+  const upTo = (position) => {
+    const dot = Math.floor(position);
+    return dot * span + Math.max(0, Math.min(span, position - dot - start));
+  };
+  const waves = [];
+  for (let k = 1; k * step < 0.36; k += 1) {
+    const t = Math.max(0, (k * step - 0.2) / 0.16);
+    waves.push([k, (1 - t * t * (3 - 2 * t)) * 2 * Math.sin(Math.PI * k * span) / (Math.PI * k)]);
+  }
+  return Float32Array.from({ length: pixels }, (_, i) => {
+    const center = (i + 0.5) * step;
+    const exact = (upTo(center + step / 2) - upTo(center - step / 2)) / step;
+    if (!uneven) return exact;
+    let built = span;
+    for (const [k, height] of waves) built += height * Math.cos(2 * Math.PI * k * (center - (start + end) / 2));
+    return exact + (built - exact) * uneven;
+  });
+}
+
+// Two rows of RGBA: what each column sees of its dot, then what each row does.
+function dotGrid(model, width, height) {
+  const length = Math.max(width, height);
+  const data = new Float32Array(length * 8);
+  const put = (row, channel, values) => values.forEach((value, i) => { data[(row * length + i) * 4 + channel] = value; });
+  const gap = [DMG_GAP / 2, 1 - DMG_GAP / 2];
+  const across = model === "cgb" ? CGB_STRIPES : [gap];
+  across.forEach((band, channel) => put(0, channel, dotCoverage(width, SOURCE_WIDTH, ...band)));
+  put(1, 0, dotCoverage(height, SOURCE_HEIGHT, ...(model === "cgb" ? CGB_ROW : gap)));
+  return { data, length };
+}
+
 const DISPLAY_VERTEX_SHADER = `#version 300 es
 in vec2 aPosition;
 out vec2 vUv;
@@ -75,28 +125,12 @@ vec3 fetchNative(ivec2 coordinate) {
   return texelFetch(uFrame, clamp(coordinate, ivec2(0), limit), 0).rgb;
 }
 
-const float PI = 3.14159265358979323846;
+// How much of each dot, across and down, the pixel being drawn can see. It only
+// depends on the column or the row, so dotGrid() works it out once for a size.
+uniform sampler2D uGrid;
 
-// Integral of one rectangular band repeated every "period". This is the
-// analytic equivalent of multisampling the GBC subpixel stripes.
-float periodicBandIntegral(float position, float period, float start, float end) {
-  float cycle = floor(position / period);
-  float withinCycle = position - cycle * period;
-  return cycle * (end - start) + clamp(withinCycle - start, 0.0, end - start);
-}
-
-float averagePeriodicBand(
-  float center,
-  float footprint,
-  float period,
-  float start,
-  float end
-) {
-  float width = max(footprint, 0.00001);
-  return (
-    periodicBandIntegral(center + width * 0.5, period, start, end)
-    - periodicBandIntegral(center - width * 0.5, period, start, end)
-  ) / width;
+vec4 gridAt(float along, float pixels, int row) {
+  return texelFetch(uGrid, ivec2(int(along * pixels), row), 0);
 }
 
 // The DMG is a reflective dot matrix: dots of dark crystal held a little above
@@ -104,7 +138,7 @@ float averagePeriodicBand(
 // smooth and the gaps only show where there is ink on both sides of them.
 const vec3 DMG_REFLECTOR = vec3(0.580, 0.686, 0.255);
 const vec3 DMG_INK = vec3(0.094, 0.216, 0.224);
-const float DMG_GAP = 0.13;                      // between dots, in dot widths
+const float DMG_GAP = ${DMG_GAP};                      // between dots, in dot widths
 const vec2 DMG_SHADOW_OFFSET = vec2(0.34, 0.42); // cast down and right
 
 // How much of the span from "low" to "low + width" falls on [start, end], on
@@ -114,25 +148,15 @@ vec2 overlap(vec2 low, vec2 width, vec2 start, vec2 end) {
 }
 
 // How dark the game asks the dots under an output pixel to be, from the core's
-// lightest shade (0) to its darkest (1), times how much of the pixel they fill.
-// "near" and "far" are the share of the two dots it can touch on each axis. One
-// filtered read between their centres weighs all four.
-float dmgInk(vec2 first, vec2 near, vec2 far, float contrast) {
-  vec2 share = near + far;
-  vec2 position = first + 0.5 + far / max(share, vec2(0.00001));
-  float light = dot(texture(uFrame, position / uSourceSize).rgb, vec3(0.299, 0.587, 0.114));
-  float shade = clamp((0.8145 - light) / (0.8145 - 0.1486) * contrast, 0.0, 1.0);
-  return shade * share.x * share.y;
-}
-
-// x is the ink under this pixel and y the area the dots cover, gaps left out.
-vec2 dmgDots(vec2 position, vec2 width, float contrast) {
+// lightest shade (0) to its darkest (1), gaps left out. One filtered read
+// between the centres of the two by two dots it can touch weighs all four.
+float dmgInk(vec2 position, vec2 width, float contrast) {
   vec2 low = position - width * 0.5;
   vec2 first = floor(low);
-  vec2 near = overlap(low, width, first + DMG_GAP * 0.5, first + 1.0 - DMG_GAP * 0.5);
-  vec2 far = overlap(low, width, first + 1.0 + DMG_GAP * 0.5, first + 2.0 - DMG_GAP * 0.5);
-  vec2 share = near + far;
-  return vec2(dmgInk(first, near, far, contrast), share.x * share.y);
+  vec2 far = overlap(low, width, first + 1.0, first + 2.0);
+  vec2 between = first + 0.5 + far;
+  float light = dot(texture(uFrame, between / uSourceSize).rgb, vec3(0.299, 0.587, 0.114));
+  return clamp((0.8145 - light) / (0.8145 - 0.1486) * contrast, 0.0, 1.0);
 }
 
 float grain(vec2 cell) {
@@ -143,44 +167,25 @@ vec3 renderDmg(vec2 nativePosition, vec2 footprint) {
   // Never sharper than a real dot's edge, never wider than a whole dot.
   vec2 width = clamp(footprint, vec2(0.10), vec2(1.0));
   float contrast = uDmgContrast * 0.62;
-  vec2 dots = dmgDots(nativePosition, width, contrast);
-  vec2 below = nativePosition - DMG_SHADOW_OFFSET;
-  vec2 soft = max(width, vec2(0.45));
-  float shadow = dmgDots(below, soft, contrast).x;
-  // The same ink with the gaps ignored, so a gap is tinted only beside ink.
-  vec2 low = nativePosition - width * 0.5;
-  vec2 first = floor(low);
-  float around = dmgInk(first, overlap(low, width, first, first + 1.0),
-    overlap(low, width, first + 1.0, first + 2.0), contrast);
+  float ink = dmgInk(nativePosition, width, contrast);
+  float covered = gridAt(vUv.x, uOutputSize.x, 0).r * gridAt(vUv.y, uOutputSize.y, 1).r;
+  // The shadow is soft enough to lose the gaps, and keeps the dots' share of ink.
+  float shadow = dmgInk(nativePosition - DMG_SHADOW_OFFSET, max(width, vec2(0.45)), contrast)
+    * (1.0 - DMG_GAP) * (1.0 - DMG_GAP);
   // The reflector's grain fades out before it gets finer than a screen pixel.
   float visible = clamp(1.0 / (3.0 * max(footprint.x, footprint.y)), 0.0, 1.0);
   vec3 reflector = DMG_REFLECTOR * (1.0 + grain(floor(nativePosition * 3.0)) * 0.05 * visible);
   vec3 surface = reflector * (1.0 - 0.22 * shadow);
-  vec3 gap = mix(surface, DMG_INK, 0.45 * around);
-  return surface * (dots.y - dots.x) + DMG_INK * dots.x + gap * (1.0 - dots.y);
+  // A gap is tinted only beside ink, so clear areas show no grid at all.
+  vec3 gap = mix(surface, DMG_INK, 0.45 * ink);
+  return mix(gap, mix(surface, DMG_INK, ink), covered);
 }
 
 vec3 renderCgb(vec3 signal, vec2 nativePosition, vec2 footprint) {
   // The GBC panel has a much tighter fill factor and vertical RGB subpixels.
-  // Each band and row opening is integrated analytically, preventing alternating
-  // one/two-pixel stripes when the panel is resized to a fractional multiple.
-  vec3 activeStripe = vec3(
-    averagePeriodicBand(nativePosition.x, footprint.x, 1.0, 0.030, 0.320),
-    averagePeriodicBand(nativePosition.x, footprint.x, 1.0, 0.345, 0.655),
-    averagePeriodicBand(nativePosition.x, footprint.x, 1.0, 0.680, 0.970)
-  );
-  float rowCoverage = averagePeriodicBand(
-    nativePosition.y,
-    footprint.y,
-    1.0,
-    0.045,
-    0.955
-  );
-  float columnCoverage = clamp(
-    activeStripe.r + activeStripe.g + activeStripe.b,
-    0.0,
-    1.0
-  );
+  vec3 activeStripe = gridAt(vUv.x, uOutputSize.x, 0).rgb;
+  float rowCoverage = gridAt(vUv.y, uOutputSize.y, 1).r;
+  float columnCoverage = activeStripe.r + activeStripe.g + activeStripe.b;
   float aperture = columnCoverage * rowCoverage;
   // Suppress false colour when fewer than three output pixels span a dot.
   float resolved = smoothstep(1.5, 3.0, 1.0 / footprint.x);
@@ -400,6 +405,7 @@ export class LCDShaderRenderer {
       displayModel: gl.getUniformLocation(this.displayProgram, "uDisplayModel"),
       lcdEnabled: gl.getUniformLocation(this.displayProgram, "uLcdEnabled"),
       dmgContrast: gl.getUniformLocation(this.displayProgram, "uDmgContrast"),
+      grid: gl.getUniformLocation(this.displayProgram, "uGrid"),
     };
     this.quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
@@ -412,6 +418,8 @@ export class LCDShaderRenderer {
     this.currentTexture = createTexture(gl);
     this.historyTextures = [createTexture(gl), createTexture(gl)];
     this.framebuffer = gl.createFramebuffer();
+    this.gridTexture = createTexture(gl);
+    this.gridFor = null;
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.DITHER);
@@ -636,6 +644,7 @@ export class LCDShaderRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.uniform1i(this.displayLocations.frame, 0);
+    this.bindGrid(width, height);
     gl.uniform2f(
       this.displayLocations.sourceSize,
       SOURCE_WIDTH,
@@ -659,6 +668,18 @@ export class LCDShaderRenderer {
       this.dmgContrast,
     );
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  bindGrid(width, height) {
+    const { gl, model } = this;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.gridTexture);
+    gl.uniform1i(this.displayLocations.grid, 1);
+    const size = `${model} ${width}x${height}`;
+    if (this.gridFor === size) return;
+    this.gridFor = size;
+    const { data, length } = dotGrid(model, width, height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, length, 2, 0, gl.RGBA, gl.FLOAT, data);
   }
 
   presentFallback(frame) {
@@ -689,6 +710,7 @@ export class LCDShaderRenderer {
     this.canvas.removeEventListener("webglcontextrestored", this.rebuild);
     const gl = this.gl;
     gl.deleteTexture(this.currentTexture);
+    gl.deleteTexture(this.gridTexture);
     for (const texture of this.historyTextures ?? []) gl.deleteTexture(texture);
     gl.deleteFramebuffer(this.framebuffer);
     gl.deleteBuffer(this.quad);
