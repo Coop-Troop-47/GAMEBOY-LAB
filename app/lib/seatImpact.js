@@ -1,6 +1,9 @@
 import { playSound } from "./deskSounds";
 
-export const INSERTION_MS = 560;
+export const INSERTION_MS = 480;
+// It turns over while still clear of the slot, rests square for a beat, then goes straight in.
+export const TURN_MS = 200;
+export const HOLD_MS = TURN_MS + 40;
 // A cartridge that comes back from off the page takes this much longer to reach the slot.
 export const ARRIVAL_MS = 300;
 // Lead the 48% contact keyframe slightly so sound and impact arrive together.

@@ -50,14 +50,19 @@ export function captureConsole(rig, { cartridgeLeaves = false } = {}) {
 }
 
 const DROP_DURATION = 460;
-const HOP_DURATION = 250;
+const HOP_DURATION = 520;
+// The shares of the hop spent coming straight up out of the old slot, and waiting high
+// while the old console drops out of the way.
+const HOP_CLEAR = .22;
+const HOP_WAIT = .6;
 const LEAN = 24;
 const FALL_DELAY = 170;
 const LAND_DURATION = 640;
 const IMPACT = 0.47;
 const TOUCHDOWN = FALL_DELAY + LAND_DURATION * IMPACT;
-// The cartridge starts down while the console is still settling.
-export const CARTRIDGE_FOLLOW_DELAY = TOUCHDOWN + 130;
+// The cartridge turns and starts down once the console has all but settled, so that
+// its bounce never reaches up to it.
+export const CARTRIDGE_FOLLOW_DELAY = FALL_DELAY + Math.round(LAND_DURATION * .89);
 
 // Distances are in shell units because both bodies live inside a scaled rig.
 export function swapConsoles(rig, previous, direction) {
@@ -105,14 +110,25 @@ export function swapConsoles(rig, previous, direction) {
     const ratio = cartridge.width / next.width;
     const x = (cartridge.left - origin.left - (next.left - origin.left) * ratio) / scale;
     const y = (cartridge.top - origin.top - (next.top - origin.top) * ratio) / scale;
-    turnCartridge(seated.querySelector(".game-cartridge"), BACK, BACK * 2, { duration: HOP_DURATION });
+    const cart = seated.querySelector(".game-cartridge");
+    // Straight up out of the old slot, a little further than it needs as that console
+    // starts with a lift, and it turns up there. Then down to wait above the new one.
+    const sunk = (cartridge.bottom - old.top) / scale + 28;
+    // It already waits tilted above the new slot. Square until it is out of the old one.
+    animations.push(cart.animate(
+      [{ rotate: "3deg" }, { rotate: "3deg", offset: HOP_CLEAR }, { rotate: "0deg" }],
+      { duration: HOP_DURATION },
+    ));
+    turnCartridge(cart, BACK, BACK * 2, { delay: HOP_DURATION * HOP_CLEAR, duration: HOP_DURATION * .5 });
     animations.push(
       seated.animate(
         [
-          { transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${ratio})` },
+          { transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${ratio})`, easing: "cubic-bezier(.3,.7,.4,1)" },
+          { transformOrigin: "0 0", transform: `translate(${x}px, ${y - sunk}px) scale(${ratio})`, offset: HOP_CLEAR },
+          { transformOrigin: "0 0", transform: `translate(${x}px, ${y - sunk}px) scale(${ratio})`, offset: HOP_WAIT, easing: "cubic-bezier(.3,0,.2,1)" },
           { transformOrigin: "0 0", transform: "none" },
         ],
-        { duration: HOP_DURATION, easing: "cubic-bezier(.16,.9,.24,1)" },
+        { duration: HOP_DURATION },
       ),
     );
   }

@@ -1,6 +1,10 @@
 import { playSound } from "./deskSounds";
 import { clamp, mix, smooth } from "./numbers";
-import { BACK, turnCartridge } from "./turnCartridge";
+import { BACK, clearOfSlot, turnCartridge } from "./turnCartridge";
+
+const EJECT_MS = 560;
+// The share of that spent going straight up.
+const CLEAR = .36;
 
 // The seated cart rises behind the shell and arcs into the library tab.
 // Move the real element. Changing the cartridge key retires it at handoff.
@@ -14,15 +18,26 @@ export async function returnCartridge(rig) {
   const tab = document.querySelector(".tray-handle")?.getBoundingClientRect();
   const x = ((tab?.width || 0) / 2 - rect.left - rect.width / 2) / scale;
   const y = ((tab ? tab.top + tab.height / 2 : window.innerHeight / 2) - rect.top - rect.height / 2) / scale;
-  const rise = Math.min(cart.clientHeight * 0.78, Math.max(30, (rect.top - 10) / scale));
+  // Straight up until it is clear of the slot. Where there isn't the room above, the
+  // console gives way downwards for the rest of the distance.
+  const rise = clearOfSlot(cart);
+  const dip = Math.max(0, rise - Math.max(0, (rect.top - 10) / scale));
+  const up = rise - dip;
+  const timing = { duration: EJECT_MS, fill: "forwards" };
   const turn = seat.animate([
-    { transform: "none", easing: "cubic-bezier(.2,.8,.4,1)" },
-    { transform: `translate(-16px, ${-rise}px) rotate(-7deg)`, offset: .36, easing: "ease-in" },
-    { transform: `translate(${x * .65}px, ${-rise * .65}px) rotate(-21deg) scale(.67)`, offset: .74 },
+    { transform: "none", easing: "cubic-bezier(.3,.7,.4,1)" },
+    { transform: `translate(0px, ${-up}px)`, offset: CLEAR, easing: "cubic-bezier(.4,0,.7,.4)" },
+    { transform: `translate(${x * .6}px, ${-up}px) rotate(-18deg) scale(.7)`, offset: .76 },
     { transform: `translate(${x}px, ${y}px) rotate(-36deg) scale(0)` },
-  ], { duration: 510, fill: "forwards" });
-  // It comes round to show its label as it rises.
-  turnCartridge(cart, BACK, BACK * 2, { duration: 280 });
+  ], timing);
+  if (dip) rig.querySelector(".handheld")?.animate([
+    { translate: "0 0", easing: "cubic-bezier(.3,.7,.4,1)" },
+    { translate: `0 ${dip}px`, offset: CLEAR },
+    { translate: `0 ${dip}px`, offset: .76, easing: "ease-in-out" },
+    { translate: "0 0" },
+  ], { duration: EJECT_MS });
+  // Once it is out it comes round to show its label.
+  turnCartridge(cart, BACK, BACK * 2, { delay: EJECT_MS * CLEAR, duration: 240 });
   // The tray may still be sliding, so aim at its closed position.
   turn.effect.target.style.transformOrigin = `50% ${cart.offsetTop + cart.clientHeight / 2}px`;
   await turn.finished.catch(() => {});
@@ -243,7 +258,6 @@ export function liftCartridge(id, rig, drop) {
     cart = rig.querySelector(".game-cartridge");
     if (!cart) return;
     await flight;
-    await waitForMotion(90);
   }
   return { dock, dispose };
 }

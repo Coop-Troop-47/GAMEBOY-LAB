@@ -1,6 +1,6 @@
 import { BACK, FRONT, settleCartridge, turnCartridge } from "./lib/turnCartridge";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ARRIVAL_MS, INSERTION_MS, playSeatImpact } from "./lib/seatImpact";
+import { ARRIVAL_MS, HOLD_MS, INSERTION_MS, TURN_MS, playSeatImpact } from "./lib/seatImpact";
 
 const SAVE_TOOLTIP_DURATION = 1500;
 // How far past the top of the page a turning cartridge starts, so that none of it shows.
@@ -125,9 +125,11 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
       { translate: [`0 ${-(bottom / (width / cart.offsetWidth) + ABOVE)}px`, "0 0"] },
       { duration: wait, easing: "cubic-bezier(.35, .3, .8, .7)", fill: "backwards" },
     ) : null;
-    playSeatImpact(rig, wait);
-    // Label to the player as it arrives, turned away before it is home.
-    const turn = turnCartridge(cart, FRONT, BACK, { duration: INSERTION_MS * 0.42, delay: wait });
+    // It waits above the slot, label to the player, until it has turned away. An arriving
+    // one turns at the end of its flight.
+    const hold = wait || HOLD_MS;
+    playSeatImpact(rig, hold);
+    const turn = turnCartridge(cart, FRONT, BACK, { duration: TURN_MS, delay: hold - HOLD_MS });
     const finish = () => {
       flight?.cancel();
       if (insertionRef.current !== pending) return;
@@ -135,7 +137,7 @@ export function useCartridge({ hints, romRef, deviceRigRef }) {
       cancelInsertion();
     };
     // A hidden tab or a detached element may never report completion.
-    const timer = window.setTimeout(finish, slide ? INSERTION_MS * 2 + wait : INSERTION_MS);
+    const timer = window.setTimeout(finish, (slide ? INSERTION_MS * 2 : INSERTION_MS) + hold);
     slide?.finished.then(finish, finish);
     return () => {
       window.clearTimeout(timer);

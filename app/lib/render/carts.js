@@ -155,6 +155,7 @@ function settle(node) {
 export function showCart(node, look, angle) {
   const { sheet, shown } = worn.get(node) ?? {}, view = { look, angle, sheet, shown };
   worn.set(node, view);
+  node.dataset.yaw = angle;
   // It may be turned at once, so it is painted when whoever asked has finished.
   if (!due.has(node)) window.queueMicrotask(() => settle(node));
   due.add(node);
@@ -163,6 +164,7 @@ export function showCart(node, look, angle) {
 export function turnCart(node, angle) {
   if (!worn.has(node)) return;
   worn.get(node).angle = angle;
+  node.dataset.yaw = angle;
   if (!due.has(node)) paint(node);
 }
 // Paints it again if it has changed size.

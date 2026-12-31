@@ -5,6 +5,7 @@ import { rimOf } from "./lib/render/workshop";
 import { GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib/gameboy";
 import { CARTRIDGE_FOLLOW_DELAY, captureConsole, swapConsoles } from "./lib/consoleSwap";
 import { keyframes } from "./lib/timeline";
+import { clearOfSlot } from "./lib/turnCartridge";
 import { useScaleZoom } from "./useScaleZoom";
 
 // Front elevation in shell coordinates. The printed lens and the narrow
@@ -340,12 +341,11 @@ export function useConsoleLayout({
       let collisionSafeOffset = minimumTop - (rigTopWithoutOffset + relativeEnvelopeTop);
       // The cart can overlap the header. Only duck enough to keep its raised
       // top corner on screen. Measure the resting geometry, never a moving frame.
-      const cart = cartridgePreflight && rig.querySelector(".game-cartridge");
+      const cart = (cartridgePreflight || cartridgeInserting) && rig.querySelector(".game-cartridge");
       if (cart) {
         const style = window.getComputedStyle(cart);
-        const rise = -parseFloat(style.getPropertyValue("--cart-insert-start")) / 100;
         const corner = parseFloat(style.width) * Math.sin(3 * Math.PI / 180) / 2;
-        const height = parseFloat(style.height) * rise - parseFloat(style.top) + corner;
+        const height = clearOfSlot(cart) + corner;
         const scale = viewMode === "screen" ? rigRect.width / rig.offsetWidth : consoleScale;
         collisionSafeOffset = Math.max(collisionSafeOffset, height * scale + 10 - rigTopWithoutOffset);
       }
@@ -366,6 +366,7 @@ export function useConsoleLayout({
       const clearanceActive = (
         cartridgeHovered
         || cartridgePreflight
+        || cartridgeInserting
         || showSaveTooltip
       );
       const nextOffset = clearanceActive

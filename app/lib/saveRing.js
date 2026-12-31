@@ -9,6 +9,12 @@ import {
 const TALL = 66 / 57;
 // How much of its width the picture on its back takes up.
 const GLASS = 417 / 570;
+// The share of the flight the hero spends going straight up or down, never turned.
+const STRAIGHT = 0.3;
+// Air between it and the case before it turns, and how fast the case closes that gap
+// once it has squared up, in pixels a second squared.
+const GAP = 16;
+const CLOSING = 14000;
 // How long the inserted cartridge takes from the slot to the front of the ring and back.
 const RISE_MS = 1000;
 const RETURN_MS = 640;
@@ -56,6 +62,8 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
   const count = rest(1);
   const flight = rest();
   const making = rest();
+  // How far down, in pixels, the case is kept while the cartridge is turned.
+  const held = rest();
   const lean = rest();
   const tilt = { x: rest(), y: rest(), toX: 0, toY: 0 };
   const rolling = holdSound("rail", { at: stage, loudness: 0.8 });
@@ -90,8 +98,10 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
 
   // A paused animation outranks whatever styles the console has of its own.
   const rigWidth = rig.getBoundingClientRect().width / rig.offsetWidth;
+  const gone = Math.ceil((window.innerHeight * 1.25 + dock.clientHeight) / rigWidth);
+  const drop = gone * rigWidth;
   const slide = shell.animate(
-    [{ translate: "0 0" }, { translate: `0 ${Math.ceil((window.innerHeight * 1.25 + dock.clientHeight) / rigWidth)}px` }],
+    [{ translate: "0 0" }, { translate: `0 ${gone}px` }],
     { duration: 1000, fill: "both" },
   );
   slide.pause();
@@ -156,18 +166,17 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
     let pitch = 0;
     let shadow = clamp(cart.here.at * 1.4 - 0.4, 0, 1);
     const isHero = cart.id === hero;
+    // How far it has got with leaving: nothing turns, tips or moves aside until then.
+    const travel = isHero ? smooth((flight.at - STRAIGHT) / (1 - STRAIGHT)) : 1;
     if (isHero && flight.at < 1) {
       const u = flight.at;
       const slot = lastHome;
-      const travel = smooth(u);
-      const sideways = smooth((u - 0.16) / 0.84);
       // Straight up out of the slot first, then over to the ring.
-      const hopped = Math.min(1, u * 1.6);
-      const hop = Math.min(slot.size * tall * 0.3, Math.max(0, slot.room - 14)) * Math.sin(Math.PI * hopped) * smooth(hopped * 4);
-      x = mix(slot.x, x, sideways) + lift.x * slot.zoom * lift.at;
-      y = mix(slot.y, y, travel) - hop + lift.y * slot.zoom * lift.at;
+      const hop = Math.min(slot.size * tall * 0.3, Math.max(0, slot.room - 14)) * smooth(u / STRAIGHT);
+      x = mix(slot.x, x, travel) + lift.x * slot.zoom * lift.at;
+      y = mix(slot.y - hop, y, travel) + lift.y * slot.zoom * lift.at;
       z = mix(0, z, travel);
-      yaw = mix(180, turns + (yaw - 180), smooth((u - 0.1) / 0.9));
+      yaw = mix(180, turns + (yaw - 180), travel);
       scale = mix(slot.size, scale, travel);
       const swing = Math.sin(Math.PI * travel);
       pitch = -10 * swing;
@@ -179,11 +188,10 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
     }
     // Its face is to us here, so the back can change unseen.
     const plain = isHero && flight.at < 1 && yaw < 360;
-    const settled = isHero ? smooth(flight.at) : 1;
-    yaw += tilt.x.at * 26 * pose.facing * settled;
-    pitch += -tilt.y.at * 20 * pose.facing * settled;
-    roll += (lean.at + Math.sin(time * 1.65) * 0.7 * pose.facing) * settled * cart.here.at;
-    y += Math.sin(time * 1.65 + 0.6) * tall * 0.011 * pose.facing * settled;
+    yaw += tilt.x.at * 26 * pose.facing * travel;
+    pitch += -tilt.y.at * 20 * pose.facing * travel;
+    roll += (lean.at + Math.sin(time * 1.65) * 0.7 * pose.facing) * travel * cart.here.at;
+    y += Math.sin(time * 1.65 + 0.6) * tall * 0.011 * pose.facing * travel;
     z += cart.punch.at * size;
     if (cart.fall) {
       x += cart.fall.x;
@@ -195,8 +203,11 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
     }
     if (isHero && thrown) {
       y += thrown.y;
-      roll += thrown.roll;
-      yaw += thrown.yaw;
+      // Thrown before it was out, it only spins once it is.
+      if (flight.at >= 1 || -thrown.y > layout.tall) {
+        roll += thrown.roll;
+        yaw += thrown.yaw;
+      }
       shadow *= clamp(1 + thrown.y / 200, 0, 1);
     }
     if (cart.slip) {
@@ -215,6 +226,7 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
       scale += by.scale * left;
     }
     cart.pose = { x, y, z, yaw, pitch, roll, scale };
+    cart.node.toggleAttribute("data-hero", isHero);
     cart.plain = plain;
     cart.haze = pose.haze;
 
@@ -232,6 +244,7 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
     const target = open ? 1 : 0;
     if (!ejecting) runPlayhead(flight, target, open ? RISE_MS : RETURN_MS, dt);
     runPlayhead(making, open || (!ejecting && flight.at > 0.86) ? 1 : 0, SHELL_MS, dt);
+    holdCase(dt);
     if (open) lift.at = Math.min(lift.at, 1 - smooth(flight.at * 1.6));
     else if (!ejecting) {
       advanceSpring(lift, 0, LOWERING, dt);
@@ -333,13 +346,13 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
         onGone(cart.id);
       }
     }
-    if (!open && !seated && !ejecting && flight.at < 0.04) {
+    if (!open && !seated && !ejecting && flight.at < 0.04 && held.at === 0 && making.at < 0.04) {
       seated = true;
       playSound("seat", { at: rig, loudness: 0.7 });
     }
     const clear = [...carts.values()].every((cart) => cart.id === hero || cart.fall || cart.here.at < 0.02);
     const landed = ejecting ? -thrown.y > layout.height + layout.tall : flight.at === 0 && lift.at === 0;
-    if (!open && making.at === 0 && landed && clear) {
+    if (!open && making.at === 0 && held.at === 0 && landed && clear) {
       dispose();
       onDone();
     }
@@ -348,7 +361,25 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
   function draw() {
     for (const cart of carts.values()) place(cart);
     view.draw([...carts.values()]);
-    slide.currentTime = smooth(making.at) * 999.9;
+    slide.currentTime = Math.max(smooth(making.at), Math.min(1, held.at / drop)) * 999.9;
+  }
+
+  // While the cartridge is turned, the case stays wholly below it. It comes up round it
+  // once it is square again.
+  function holdCase(dt) {
+    let under = 0;
+    const cart = carts.get(hero);
+    if (!open && !ejecting && cart?.pose && flight.at > STRAIGHT) {
+      const bottom = stage.getBoundingClientRect().top + layout.middle + cart.pose.y + layout.tall * cart.pose.scale / 2;
+      under = Math.max(0, bottom + GAP - rig.getBoundingClientRect().top);
+    }
+    if (under >= held.at) {
+      held.at = under;
+      held.speed = 0;
+    } else {
+      held.speed += CLOSING * dt;
+      held.at = Math.max(under, held.at - held.speed * dt);
+    }
   }
 
   // `list` is every cartridge in order. A `gone` one falls away.
@@ -415,7 +446,8 @@ export function createSaveRing({ look, stage, rig, onFront, onAct, onDismiss, on
     drag = null;
     seated = false;
     delete stage.dataset.dragging;
-    if (front !== hero) {
+    // One that has not left the slot yet just goes back.
+    if (front !== hero && flight.at >= STRAIGHT) {
       // Only one can be on its way, so a cartridge that has left the slot counts as
       // arrived once another takes over.
       // It joins the ring from wherever it had got to.

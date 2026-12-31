@@ -3,7 +3,7 @@ import { CGB_COMPATIBILITY_PALETTES, GAMEBOY_HEIGHT, GAMEBOY_WIDTH } from "./lib
 import { modelLabel } from "./lib/format";
 import { describeSkipped } from "./lib/saveArchive";
 import { saveStore } from "./lib/saveStore";
-import { ARRIVAL_MS, INSERTION_MS } from "./lib/seatImpact";
+import { ARRIVAL_MS, HOLD_MS, INSERTION_MS } from "./lib/seatImpact";
 import { createEmulator } from "./lib/session";
 import { CartridgeDock } from "./CartridgeControls";
 import { CataloguingOverlay } from "./CataloguingOverlay";
@@ -360,7 +360,7 @@ export default function Emulator() {
           className={`console-wrap model-${model} ${integerScaling ? "integer-scale" : "flexible-scale"} ${viewModeTransition ? `view-${viewModeTransition}` : ""} ${dragging ? "is-dragging" : ""} ${cartridgePresent ? "has-cartridge" : ""} ${cartridgeSwitching ? "cartridge-changing" : ""} ${cartridgeHovered ? "cartridge-hovered" : ""} ${cartridgePreflight ? "cartridge-preflight" : ""} ${cartridgeInserting ? "cartridge-inserting" : ""} ${showSaveTooltip || cartridgePreflight ? "tooltip-visible" : ""}`}
           style={{
             "--insert-duration": `${INSERTION_MS}ms`,
-            "--insert-delay": insertionHoldsGame ? `${ARRIVAL_MS}ms` : undefined,
+            "--insert-delay": `${insertionHoldsGame ? ARRIVAL_MS : HOLD_MS}ms`,
             "--console-scale": consoleScale,
             "--screen-only-scale": integerScaling ? 1 : manualScale / 100,
             "--console-offset-y": `${consoleOffsetY}px`,

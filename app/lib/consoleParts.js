@@ -34,7 +34,10 @@ export function captureCartridge(rig) {
   const copy = copyOf(source);
   Object.assign(copy.style, { left: "0", top: "0", width: "100%", height: "100%", transform: "none", transformOrigin: "50% 50%" });
   const layer = pageLayer(copy);
-  layer.dataset.hiddenBottom = Math.max(0, bounds.bottom - source.parentElement.getBoundingClientRect().bottom);
+  const seat = source.parentElement.getBoundingClientRect();
+  layer.dataset.hiddenBottom = Math.max(0, bounds.bottom - seat.bottom);
+  // How far it has to come up to be clear of the screen it stands behind.
+  layer.dataset.inSlot = Math.max(0, bounds.bottom - seat.top);
   Object.assign(layer.style, {
     left: `${bounds.left}px`, top: `${bounds.top}px`, width: `${bounds.width}px`, height: `${bounds.height}px`,
   });
