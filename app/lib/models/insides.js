@@ -57,9 +57,18 @@ export function board({ id, group, path, holes = [], at, thick, width, height, f
   return parts;
 }
 
-// Rubber mats: a sheet on the board, and a dome under each button.
+const boxOf = (path) => {
+  const [xs, ys] = [0, 1].map((axis) => rings(path)[0].map((p) => p[axis]));
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+};
+// Rubber mats: a sheet on the board, and a dome under each button. The underside is hollow
+// there, with a pill of carbon that closes the contact.
 export const mat = (id, sheets, domes, [board, sheet, button], [colour, dome]) => [
-  ...sheets.map((path, i) => ({ id: `${id}-sheet-${i + 1}`, group: id, layer: "inside", colour, sides: dome, plate: { path, z: [-board, -sheet] } })),
+  ...sheets.map((path, i) => ({
+    id: `${id}-sheet-${i + 1}`, group: id, layer: "inside", colour, sides: dome, plate: { path, z: [-board, -sheet] },
+    art: [["front", (r) => `<circle r="${r + 3}" fill="none" stroke="${dome}" stroke-width="1.5"/>`], ["back", (r) => `<circle r="${r}" fill="${dome}"/><circle r="${r * .72}" fill="#23202c"/>`]]
+      .map(([face, ring]) => ({ face, box: boxOf(path), markup: domes.map(([x, y, r]) => `<g transform="translate(${x} ${y})">${ring(r)}</g>`).join("") })),
+  })),
   ...domes.map(([x, y, r], i) => ({ id: `${id}-dome-${i + 1}`, group: id, layer: "inside", at: [x, y, 0], colour: dome, lathe: { axis: "z", profile: [[r, -sheet], [r * .8, -button - 1], [r * .55, -button]] } })),
 ];
 
@@ -113,8 +122,22 @@ export const casePosts = (screws, seam, mm) => screws.map((at) => [...at, meetin
   { id: `back-post-${i + 1}`, group: "back", layer: "inside", at: [x, y, 0], colour: "var(--back-deep, var(--back-film, var(--back, var(--case))))", clear: true, lathe: { axis: "z", profile: [[9.5, -floor + .5], [9.5, -meet]] } },
 ]);
 
-// The paper cone on the front of a speaker.
+// A ribbon's conductors are fine lines along it, on both sides and round its folds. `area` is
+// the middle of it, then its top, bottom and furthest back.
+const conductors = (width, count, colour, line, extra = () => "") => ([x, top, foot, back]) => {
+  const left = x - width / 2, pitch = width / count;
+  const along = (from, to) => `<path stroke="${colour}" stroke-width="${line}" d="${Array.from({ length: count - 1 }, (_, i) => `M${left + (i + 1) * pitch} ${from}V${to}`).join("")}"/>`;
+  return [...["front", "back"].map((face) => ({ face, box: [left, top, width, foot - top], markup: extra(face, left, top) + along(top, foot) })),
+    ...["top", "bottom"].map((face) => ({ face, box: [left, back, width, -back], markup: along(back, 0) }))];
+};
+// The Game Boy's has 21 wires in white plastic. The Color's is printed on clear amber film.
+export const WHITE = conductors(132, 21, "#cbc6b8", 1.3);
+export const TAPED = conductors(132, 21, "#cbc6b8", 1.3, (face, left, top) => (face === "back" ? `<path fill="#f0dc92" d="M${left} ${top}h132v24h-132z"/>` : ""));
+export const AMBER = conductors(128, 32, "#c06a1c", 1.4);
+
+// The front of a speaker: a clear film cone stained dark, with its copper coil showing.
 export const cone = (r) => ({
   face: "front", box: [-r, -r, 2 * r, 2 * r],
-  markup: `<circle r="${r * .76}" fill="#8f8a9c"/><circle r="${r * .6}" fill="none" stroke="#6b667a" stroke-width="${r * .05}"/><circle r="${r * .46}" fill="none" stroke="#6b667a" stroke-width="${r * .04}"/><circle r="${r * .22}" fill="#c98a5e"/>`,
+  markup: `<g transform="scale(${r})" fill="none"><circle r=".86" fill="#4a404c"/><circle r=".86" stroke="#1d1b26" stroke-width=".04"/><circle r=".66" stroke="#5d5260" stroke-width=".035"/><circle r=".5" stroke="#5d5260" stroke-width=".03"/>
+    <path d="M-.76 -.1A.76 .76 0 0 1 -.3 -.7M.76 .1A.76 .76 0 0 1 .3 .7" stroke="#8f8595" stroke-width=".05"/><circle r=".27" fill="#8a5a48"/><circle r=".25" stroke="#d98558" stroke-width=".06"/><circle r=".13" fill="#cfc3ae"/></g>`,
 });

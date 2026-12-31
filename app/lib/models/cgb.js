@@ -2,7 +2,7 @@ import { flush, rim } from "./art";
 import { backArt, doorArt, frontArt, LAMP_ON_BALL, lensArt, sideArt } from "./cgbPrints";
 import { cgbInsides } from "./cgbInsides";
 import { DOOR } from "./dmgPrints";
-import { button, CASE_SCREWS, CGB_PAD, CGB_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, MM, rubber, screw, wellsOf } from "./controls";
+import { button, CASE_SCREWS, CGB_PAD, CGB_TONES, doorScrews, dpad, lamp, lampGlow, lampLegs, linkSocket, MM, rubber, screw, wellsOf, wheel } from "./controls";
 import { blocks, caseBack, caseFront, circle, cross, facing, mouth, panel, pill, rect, slotIn } from "./solid";
 import { wideParts } from "./wide";
 import { casePath, CGB_LENS } from "../caseShape";
@@ -11,7 +11,9 @@ import { casePath, CGB_LENS } from "../caseShape";
 const WIDTH = 358, HEIGHT = 612, SEAM = 30;
 const PROFILE = [[0, 59], [99, 59], [107, 83], [114, 90], [124, 92], [280, 92], [304, 94], [360, 108], [406, 120], [442, 125], [469, 126], [496, 124],
   [525, 118], [552, 109], [565, 103], [578, 94], [584, 85], [589, 75], [592.5, 67], [594, 59], [612, 59]];
-const LINK = [155, -45], VOLUME = [222, -42], POWER = [168, -40.5], EYES = [78, -11.5];
+// The link socket is behind the board, clear of the parting line, and the volume wheel is
+// level with the case, as in Nintendo's own drawings (USD416291).
+const LINK = [155, -51], VOLUME = [222, -42], POWER = [168, -40.5], EYES = [78, -11.5];
 const GLASS = -11, LEAN = [0, 2.4];
 // In the underside, behind the parting line: headphones, then the 3 volt supply.
 const SOCKETS = [{ x: 199, z: -45, r: 9 }, { x: 146, z: -45, r: 6.5 }];
@@ -97,17 +99,13 @@ function outside(form, shell) {
     dpad(at.dpad, CGB_PAD, DEEP, true),
     button("b", at.b, at.cap, LEAN, CGB_TONES, DEEP, 32), button("a", at.a, at.cap, LEAN, CGB_TONES, DEEP, 32),
     rubber("select", at.select, [...size, 0], [0, -2], "#484259", DEEP), rubber("start", at.start, [...size, 0], [0, -2], "#484259", DEEP),
-    { id: "volume", layer: "outside", at: [26, VOLUME[0], 0], colour: "#34313f", sides: "#23212d", lathe: { axis: "z", notches: 60, profile: [[31, VOLUME[1] - 5], [31, VOLUME[1] + 5]] } },
+    wheel("volume", [32, VOLUME[0], 0], 31, [VOLUME[1] - 4.4, VOLUME[1] + 4.4], "cgb"),
     {
-      id: "power-switch", layer: "outside", colour: "#36354a", sides: "#23212d",
-      mesh: () => blocks(facing.right(WIDTH), [{ path: slotIn(POWER, 74, 20, 3), w: [-13, -8] },
-        ...Array.from({ length: 8 }, (_, i) => ({ path: rect(POWER[0] - 31 + i * 5, POWER[1] - 7, 4.95, 14), w: [-7.95, i % 2 ? 1 : 3] }))]),
+      id: "power-switch", layer: "outside", colour: "#36354a", sides: "#3d3a49",
+      mesh: () => blocks(facing.right(WIDTH), [{ path: slotIn(POWER, 74, 20, 3), w: [-13, -8.2] },
+        ...Array.from({ length: 8 }, (_, i) => ({ path: rect(POWER[0] - 31 + i * 5, POWER[1] - 7, 4.95, 14), w: [-8.15, i % 2 ? 1 : 3] }))]),
     },
-    {
-      id: "link-port", layer: "outside", colour: "#a4a2a8", sides: "#1a1921",
-      mesh: () => blocks(facing.left, [{ path: mouth(LINK, 48, 27, 6), holes: [mouth(LINK, 43, 22, 5)], w: [-24, -1] }, { path: mouth(LINK, 48, 27, 6), w: [-28, -24.05] }]),
-    },
-    { id: "link-tongue", layer: "outside", colour: "#3a3844", mesh: () => blocks(facing.left, [{ path: slotIn(LINK, 30, 5.4, 1), w: [-24, -4] }]) },
+    ...linkSocket("left", WIDTH, LINK, [48, 27, 6], [30, 5.4]),
     // What shows inside the two holes in the underside.
     ...SOCKETS.map(({ x, z, r }, i) => ({
       id: ["phones-port", "dc-port"][i], layer: "outside", colour: "#34313f", sides: "#23212d",

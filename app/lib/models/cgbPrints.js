@@ -77,10 +77,10 @@ export const collar = (long, deep) => {
   const x = long / 2, y = deep / 2;
   return pressed(`M${-x - 7} ${-y}V${y - 10}Q${-x - 6} ${y + 3} ${9 - x} ${y + 3}H${x - 9}Q${x + 6} ${y + 3} ${x + 7} ${y - 10}V${-y}`);
 };
-// The names lie in a row 21 units back.
+// The names lie in a row 21 units back, in front of the parting line.
 export const sideArt = {
   left: ({ link: [ly, lz], volume: [vy, vz] }) => grips
     + `<path fill="var(--edge)" d="${box(-39, 22, 18, 20, 5)}"/>`
-    + onSide("left", ly, lz, collar(48, 27) + moulded("EXT.", 50, -21 - lz)) + onSide("left", vy, vz, moulded("VOL.", 54, -21 - vz, true)),
-  right: ({ power: [y, z] }) => grips + onSide("right", y, z, moulded("OFF • ON", 0, -16 - z)),
+    + onSide("left", ly, lz, collar(48, 27) + moulded("EXT.", 50, lz + 21)) + onSide("left", vy, vz, moulded("VOL.", 54, vz + 21, true)),
+  right: ({ power: [y, z] }) => grips + onSide("right", y, z, moulded("OFF • ON", 67, z + 20)),
 };

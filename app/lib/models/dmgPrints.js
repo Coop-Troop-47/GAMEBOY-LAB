@@ -135,16 +135,21 @@ export function backArt(wells) {
 export const doorArt = () => reversed(397, ribs(RIBS.slice(4).map((y) => `M58 ${y}H339`).join("")));
 
 // Side art runs across both halves, so each half is given the whole of it. The names lie
-// in a row, 55 units back, whatever the depth of what they name.
+// in a row in front of the parting line, 55 units back, whatever the depth of what they name.
 const groove = bar(-66, 28.5, 70, 3, GROOVE) + bar(-66, 31.5, 70, 1, SHINE);
 const sideRibs = ribs(RIBS.map((y) => `M-69 ${y}h-60`).join(""));
 export const sideArt = {
   left: ({ contrast: [cy, cz], dc: [dy, dz] }) => groove + sideRibs
-    + onSide("left", cy, cz, scoop(54, 19) + moulded("CONTRAST", 64, -21))
+    + onSide("left", cy, cz, ahead(80, 15, -21) + moulded("CONTRAST", 0, -15.5))
     + onSide("left", dy, dz, `<circle r="15" fill="var(--shade)" stroke="var(--edge)" stroke-width="2"/>${moulded("DC 6V", 0, -29.5)}`),
   right: ({ link: [ly, lz], volume: [vy, vz] }) => groove + sideRibs
-    + onSide("right", ly, lz, collar(60, 31) + moulded("EXT. CONNECTOR", 92, -55 - lz))
-    + onSide("right", vy, vz, scoop(54, 23) + moulded("VOL", 55, -55 - vz, true)),
+    + onSide("right", ly, lz, collar(60, 31) + moulded("EXT. CONNECTOR", 92, lz + 55))
+    + onSide("right", vy, vz, scoop(64, 23) + moulded("VOL", 55, vz + 55, true)),
+};
+// The recess round the contrast wheel. It runs forward from the parting line, with the name in it.
+const ahead = (long, foot, top) => {
+  const x = long / 2, d = `M${-x} ${foot}V${top + 12}Q${-x} ${top} ${12 - x} ${top}H${x - 12}Q${x} ${top} ${x} ${top + 12}V${foot}`;
+  return `<path d="${d}Z" fill="var(--edge)" opacity=".18"/>${pressed(d)}`;
 };
 // The dished moulding behind a wheel, where the thumb rides, and the collar of the socket.
 export function scoop(long, deep) {
