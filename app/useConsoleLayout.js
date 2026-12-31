@@ -28,6 +28,8 @@ const SHELLS = {
     cgb: { width: 700, height: 300, lcd: 226, rim: 5, lens: [182, 22, 336, 264] },
   },
 };
+// How far the case's outline and shadow are drawn below it, in shell coordinates.
+const FOOT = 11;
 const LCD_BEZEL_RATIO = 0.03;
 const LCD_FRAME_RATIO = 1 + LCD_BEZEL_RATIO * 2;
 const LCD_FRAME_HEIGHT_RATIO = GAMEBOY_HEIGHT / GAMEBOY_WIDTH + LCD_BEZEL_RATIO * 2;
@@ -285,11 +287,11 @@ export function useConsoleLayout({
       const availableWidth = Math.max(1, stage?.clientWidth ?? window.innerWidth);
       const availableHeight = Math.max(1, stage?.clientHeight ?? window.innerHeight);
       // Manual 100% fits the complete resting silhouette: cartridge tip through
-      // shell bottom. Temporary reveals are still handled by the duck below.
+      // the shadow under the shell. Temporary reveals are still handled by the duck below.
       const insertedTipHeight = cartridgePresent ? 20 : 0;
       const fit = Math.min(
         availableWidth / shell.width,
-        availableHeight / (shell.height + insertedTipHeight),
+        availableHeight / (shell.height + insertedTipHeight + FOOT),
       );
       if (integerScaling) {
         const density = window.devicePixelRatio || 1;
@@ -322,11 +324,16 @@ export function useConsoleLayout({
       const wrap = consoleWrapRef.current;
       const rig = deviceRigRef.current;
       const collisionAnchor = rig?.querySelector(".cartridge-collision-anchor");
+      // The lowest the case can rest with its shadow still on the desk.
+      const lowest = wrap && viewMode !== "screen"
+        ? wrap.getBoundingClientRect().height / 2 - consoleScale * (shell.height / 2 + FOOT)
+        : Infinity;
       // Without a cartridge the rig is centred again. The arms wait for this
       // target, so leaving the old cartridge offset here stalls the next zoom.
       if (!wrap || !rig || !collisionAnchor) {
-        targetConsoleOffsetYRef.current = 0;
-        setConsoleOffsetY(0);
+        const resting = Math.min(0, lowest);
+        targetConsoleOffsetYRef.current = resting;
+        setConsoleOffsetY(resting);
         return;
       }
 
@@ -357,8 +364,8 @@ export function useConsoleLayout({
       const baselineCenterOffset = cartridgePresent
         ? viewMode === "screen"
           ? SCREEN_ONLY_CARTRIDGE_OVERHANG / 2 * screenOnlyScale
-          : 10 * visualScale
-        : 0;
+          : Math.min(10 * visualScale, lowest)
+        : Math.min(0, lowest);
       const hoverDuck = baselineCenterOffset
         + (cartridgeHovered
           ? 28 * (viewMode === "screen" ? screenOnlyScale : visualScale)

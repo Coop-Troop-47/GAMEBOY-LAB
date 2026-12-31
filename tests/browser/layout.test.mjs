@@ -186,3 +186,13 @@ test("the outline shows all round a console that fills the room beside the tray"
   };
   assert.ok(await inked(Math.floor(box.x) - 2), "left outline");
 });
+
+test("the largest console's shadow stays on the screen", async (t) => {
+  const page = await openDesk(t, { viewport: { width: 1280, height: 720 } });
+  await openMenu(page, "Emulation");
+  await page.getByLabel("Manual Game Boy scale").fill("100");
+  await closeMenu(page);
+  const box = await settled(page, ".device-rig .handheld");
+  const shadow = 10 * await page.locator(".device-rig .handheld").evaluate((node) => node.getBoundingClientRect().width / node.offsetWidth);
+  assert.ok(box.y + box.height + shadow <= 720, `the case ends at ${box.y + box.height}`);
+});
