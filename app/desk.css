@@ -121,7 +121,6 @@
 }
 /* Both consoles travel past the edges of the stage while they swap. */
 .console-wrap:has(.device-rig[data-swapping]) {
-  overflow: visible;
   z-index: 6;
 }
 .device-rig[data-swapping] :is(.handheld, .cartridge-visual-rig) {
@@ -651,11 +650,9 @@
 }
 /* The raised card can pass over the top bar before the original slide. */
 .console-wrap:is(.cartridge-preflight, .cartridge-inserting) {
-  overflow: visible;
   z-index: 6;
 }
 .console-wrap:has(.device-rig[data-lifting]) {
-  overflow: visible;
   z-index: 41;
   pointer-events: none;
 }

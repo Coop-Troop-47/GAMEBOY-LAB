@@ -118,7 +118,6 @@ input:focus-visible {
   height: 100%;
   min-height: 0;
   --cartridge-width: 252px;
-  overflow: clip;
 }
 
 .handheld {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  closeMenu, openDesk, openMenu, playCart, playing, recordSwap, resizeWindow, waitForControls,
+  closeMenu, openDesk, openMenu, playCart, playing, recordSwap, resizeWindow, waitForControls, waitForTable,
 } from "./helpers.mjs";
 
 const box = (page, selector) => page.locator(selector).first().evaluate((node) => node.getBoundingClientRect().toJSON());
@@ -162,4 +162,27 @@ test("the controls sit where they do on the real consoles, except on a phone", a
       assert.equal(off < 0.007, options !== phone, `${model} is out by ${off}`);
     }
   }
+});
+
+// At the largest size on a narrow window the console fills the room beside the
+// tray, and its outline is drawn just outside that room.
+test("the outline shows all round a console that fills the room beside the tray", async (t) => {
+  const page = await openDesk(t, { viewport: { width: 1150, height: 1100 } });
+  await openMenu(page, "Emulation");
+  await page.getByLabel("Manual Game Boy scale").fill("100");
+  await closeMenu(page);
+  await page.locator(".tray-handle").click();
+  await waitForTable(page);
+  const box = await settled(page, ".device-rig .handheld");
+  const inked = async (x) => {
+    const strip = await page.screenshot({ clip: { x, y: box.y + box.height / 8, width: 2, height: 100 } });
+    return page.evaluate(async (png) => {
+      const image = await window.createImageBitmap(await (await window.fetch(`data:image/png;base64,${png}`)).blob());
+      const ink = new window.OffscreenCanvas(image.width, image.height).getContext("2d");
+      ink.drawImage(image, 0, 0);
+      const { data } = ink.getImageData(0, 0, image.width, image.height);
+      return data.some((value, i) => i % 4 === 0 && value + data[i + 1] + data[i + 2] < 200);
+    }, strip.toString("base64"));
+  };
+  assert.ok(await inked(Math.floor(box.x) - 2), "left outline");
 });
